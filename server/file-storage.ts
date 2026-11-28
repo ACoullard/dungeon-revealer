@@ -1,4 +1,3 @@
-import once from "lodash/once";
 import * as path from "path";
 import * as fs from "fs-extra";
 import { randomUUID } from "crypto";
@@ -31,109 +30,49 @@ const createDatabaseInterface = (db: Database) => {
     path,
   });
 
-  const getInsertOneStatement = once(() =>
-    db.prepare(`
-      INSERT INTO "file_uploads" (
-        "id",
-        "title",
-        "path",
-        "created_at"
-      ) VALUES (
-        ?, ?, ?, ?
-      );
-    `),
-  );
-
   const createFileUploadRecord = ({
     id,
     title,
     path,
     createdAt,
   }: FileUploadRecord) =>
-    getInsertOneStatement().then((statement) =>
-      statement.run(id, title, path, createdAt),
+    db.run(
+      `INSERT INTO "file_uploads" ("id", "title", "path", "created_at") VALUES (?, ?, ?, ?);`,
+      id,
+      title,
+      path,
+      createdAt,
     );
 
-  const getSelectManyOffsetStatement = once(() =>
-    db.prepare(`
-      SELECT
-        "id",
-        "title",
-        "path",
-        "created_at"
-      FROM "file_uploads"
-      ORDER BY "created_at" DESC
-      LIMIT 20 OFFSET ?
-      ;
-    `),
-  );
+  const selectManyOffset = async ({ offset = 0 }: { offset?: number }) => {
+    const records = await db.all<Array<FileUploadRow>>(
+      `SELECT "id", "title", "path", "created_at" FROM "file_uploads" ORDER BY "created_at" DESC LIMIT 20 OFFSET ?;`,
+      offset,
+    );
+    return records.map(transformRecord);
+  };
 
-  const selectManyOffset = ({ offset = 0 }: { offset?: number }) =>
-    getSelectManyOffsetStatement()
-      .then((statement) => statement.all<Array<FileUploadRow>>(offset))
-      .then((records) => records.map(transformRecord));
+  const selectPath = async (id: string) => {
+    const record = await db.get<Pick<FileUploadRow, "path">>(
+      `SELECT "path" FROM "file_uploads" WHERE "id" = ?;`,
+      id,
+    );
+    return record ? record.path : null;
+  };
 
-  const getSelectPathStatement = once(() =>
-    db.prepare(`
-      SELECT "path"
-      FROM "file_uploads"
-      WHERE
-        "id" = ?
-      ;
-    `),
-  );
-
-  const selectPath = (id: string) =>
-    getSelectPathStatement()
-      .then((statement) => statement.get<Pick<FileUploadRow, "path">>(id))
-      .then((record) => (record ? record.path : null));
-
-  const getSelectRecordByIdStatement = once(() =>
-    db.prepare(`
-      SELECT
-        "id",
-        "title",
-        "path",
-        "created_at"
-      FROM "file_uploads"
-      WHERE
-        "id" = ?
-      ;
-  `),
-  );
-
-  const selectRecordById = (id: string) =>
-    getSelectRecordByIdStatement()
-      .then((statement) => statement.get<FileUploadRow>(id))
-      .then((record) => (record ? transformRecord(record) : null));
-
-  const getDeleteRecordByIdStatement = once(() =>
-    db.prepare(`
-      DELETE
-      FROM "file_uploads"
-      WHERE
-        "id" = ?
-    `),
-  );
+  const selectRecordById = async (id: string) => {
+    const record = await db.get<FileUploadRow>(
+      `SELECT "id", "title", "path", "created_at" FROM "file_uploads" WHERE "id" = ?;`,
+      id,
+    );
+    return record ? transformRecord(record) : null;
+  };
 
   const deleteRecordById = (id: string) =>
-    getDeleteRecordByIdStatement().then((statement) => statement.run(id));
-
-  const getUpdateTitleWhereIdStatement = once(() =>
-    db.prepare(`
-      UPDATE "file_uploads"
-      SET
-        "title" = ?
-      WHERE
-        "id" = ?
-      ;
-    `),
-  );
+    db.run(`DELETE FROM "file_uploads" WHERE "id" = ?;`, id);
 
   const updateTitleWhereId = (id: string, title: string) =>
-    getUpdateTitleWhereIdStatement().then((statement) =>
-      statement.run(title, id),
-    );
+    db.run(`UPDATE "file_uploads" SET "title" = ? WHERE "id" = ?;`, title, id);
 
   return {
     createFileUploadRecord,

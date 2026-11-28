@@ -286,6 +286,46 @@ describe("authorization", () => {
     ).toBe(401);
   });
 
+  it("lets only the DM manage the media library", async () => {
+    const app = request(server.httpServer);
+    const upload = await app
+      .post("/api/images")
+      .set(as("dm-secret"))
+      .attach("image", png, "handout.png");
+    expect(upload.status).toBe(200);
+    const id = upload.body.data.item.id;
+
+    expect((await app.get("/api/images").set(as("pc-secret"))).status).toBe(
+      401,
+    );
+    expect(
+      (
+        await app
+          .patch(`/api/images/${id}`)
+          .set(as("pc-secret"))
+          .send({ title: "renamed" })
+      ).status,
+    ).toBe(401);
+    expect(
+      (await app.delete(`/api/images/${id}`).set(as("pc-secret"))).status,
+    ).toBe(401);
+
+    // Shared images are embedded with plain <img> tags, which cannot send credentials.
+    expect((await app.get(`/api/images/${id}`)).status).toBe(200);
+
+    const list = await app.get("/api/images").set(as("dm-secret"));
+    expect(
+      list.body.data.list.map((item: { id: string }) => item.id),
+    ).toContain(id);
+    await app
+      .patch(`/api/images/${id}`)
+      .set(as("dm-secret"))
+      .send({ title: "renamed" })
+      .expect(200);
+    await app.delete(`/api/images/${id}`).set(as("dm-secret")).expect(200);
+    expect((await app.get(`/api/images/${id}`)).status).toBe(404);
+  });
+
   it("lets players move only unlocked tokens that are movable by players", async () => {
     const app = request(server.httpServer);
     const moved = await app

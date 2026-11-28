@@ -8,6 +8,7 @@ import { Modal } from "../../modal";
 import { buildApiUrl } from "../../public-url";
 import { sendRequest, ISendRequestTask } from "../../http-request";
 import { useGetIsMounted } from "../../hooks/use-get-is-mounted";
+import { useAccessToken } from "../../hooks/use-access-token";
 import { useInvokeOnScrollEnd } from "../../hooks/use-invoke-on-scroll-end";
 
 const Content = styled.div`
@@ -124,30 +125,36 @@ export const SelectLibraryImageModal: React.FC<{
 }> = ({ close, onSelect }) => {
   const [state, dispatch] = React.useReducer(stateReducer, initialState);
   const getIsMounted = useGetIsMounted();
+  const accessToken = useAccessToken();
 
   const selectedFile = React.useMemo(() => {
     if (state.mode === "LOADING") return null;
     return state.items.find((item) => item.id === state.selectedFileId) || null;
   }, [state]);
 
-  useAsyncEffect(function* (onCancel, cast) {
-    const task = sendRequest({
-      method: "GET",
-      headers: {},
-      url: buildApiUrl("/images"),
-    });
-    onCancel(task.abort);
-    const result = yield* cast(task.done);
-    if (result.type === "success") {
-      const jsonResponse = JSON.parse(result.data);
-      dispatch({
-        type: "LOAD_INITIAL_RESULT",
-        data: {
-          items: jsonResponse.data.list,
+  useAsyncEffect(
+    function* (onCancel, cast) {
+      const task = sendRequest({
+        method: "GET",
+        headers: {
+          Authorization: accessToken ? `Bearer ${accessToken}` : null,
         },
+        url: buildApiUrl("/images"),
       });
-    }
-  }, []);
+      onCancel(task.abort);
+      const result = yield* cast(task.done);
+      if (result.type === "success") {
+        const jsonResponse = JSON.parse(result.data);
+        dispatch({
+          type: "LOAD_INITIAL_RESULT",
+          data: {
+            items: jsonResponse.data.list,
+          },
+        });
+      }
+    },
+    [accessToken],
+  );
 
   const fetchMoreTask = React.useRef<ISendRequestTask | null>(null);
   React.useEffect(() => fetchMoreTask?.current?.abort, []);
@@ -158,7 +165,9 @@ export const SelectLibraryImageModal: React.FC<{
 
     const task = sendRequest({
       method: "GET",
-      headers: {},
+      headers: {
+        Authorization: accessToken ? `Bearer ${accessToken}` : null,
+      },
       url: buildApiUrl(`/images?offset=${state.items.length}`),
     });
     fetchMoreTask.current = task;
@@ -175,7 +184,7 @@ export const SelectLibraryImageModal: React.FC<{
         });
       }
     });
-  }, [state]);
+  }, [state, accessToken]);
 
   const onScroll = useInvokeOnScrollEnd(
     React.useCallback(() => {

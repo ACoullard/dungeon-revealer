@@ -4,6 +4,7 @@ import {
   handleUnexpectedError,
   receiveFileUpload,
   RoleMiddleware,
+  routeParam,
 } from "../util";
 
 export default ({
@@ -42,8 +43,8 @@ export default ({
       .catch(handleUnexpectedError(res));
   });
 
-  router.patch("/images/:id", (req, res) => {
-    const { id } = req.params;
+  router.patch("/images/:id", roleMiddleware.dm, (req, res) => {
+    const id = routeParam(req, "id");
 
     fileStorage
       .updateById(id, req.body)
@@ -58,8 +59,8 @@ export default ({
       .catch(handleUnexpectedError(res));
   });
 
-  router.delete("/images/:id", (req, res) => {
-    const { id } = req.params;
+  router.delete("/images/:id", roleMiddleware.dm, (req, res) => {
+    const id = routeParam(req, "id");
 
     fileStorage
       .deleteById(id)
@@ -74,7 +75,7 @@ export default ({
       .catch(handleUnexpectedError(res));
   });
 
-  router.get("/images", (req, res) => {
+  router.get("/images", roleMiddleware.dm, (req, res) => {
     const offsetParam = req.query.offset;
     let offset =
       typeof offsetParam === "string" ? parseInt(offsetParam, 10) : 0;
