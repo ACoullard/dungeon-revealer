@@ -23,3 +23,16 @@ the D3D11 backend.
 The 12000² test image is a flat PNG (560 KB); real maps of that size are tens of MB and decode
 more slowly. An earlier manual run in a browser with software WebGL showed a single 1.2 s task
 loading the 12000² map.
+
+## After the platform upgrade (2026-11-28)
+
+Same machine. Vite 8 production bundle, React 17, three.js renderer unchanged. Playwright 1.65
+(newer Chromium), so not strictly comparable with the baseline.
+
+| Map    | Map visible | Load longest | Load blocked | Fog save longest |
+| ------ | ----------- | ------------ | ------------ | ---------------- |
+| 2048²  | 734 ms      | 58 ms        | 61 ms        | 0 ms             |
+| 12000² | 1990 ms     | 916 ms       | 1109 ms      | 100 ms           |
+
+The 12000² map now shows the single long main-thread task (decoding and downscaling the full
+image) that the baseline run did not capture; this is what the Pixi renderer with tiles targets.
