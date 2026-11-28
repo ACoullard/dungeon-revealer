@@ -30,6 +30,58 @@ export const parseFileExtension = (fileName: string) => {
   return parts.pop() || null;
 };
 
+export type ReceivedFileUpload = {
+  filePath: string;
+  fileName: string;
+  fileExtension: string | null;
+};
+
+/**
+ * Pipes the request into busboy and stores the first uploaded file in a tmp file.
+ * Resolves once busboy has finished parsing AND the file is fully written to disk.
+ * Resolves with `null` if the request contained no file.
+ */
+export const receiveFileUpload = (
+  request: express.Request
+): Promise<ReceivedFileUpload | null> =>
+  new Promise((resolve, reject) => {
+    let upload: Promise<ReceivedFileUpload> | null = null;
+
+    request.busboy.once(
+      "file",
+      (
+        _fieldName: string,
+        file: NodeJS.ReadableStream,
+        info: { filename: string }
+      ) => {
+        const filePath = getTmpFile();
+        const writeStream = fs.createWriteStream(filePath);
+        upload = new Promise((resolveUpload, rejectUpload) => {
+          writeStream.once("close", () =>
+            resolveUpload({
+              filePath,
+              fileName: info.filename,
+              fileExtension: parseFileExtension(info.filename),
+            })
+          );
+          writeStream.once("error", rejectUpload);
+          file.once("error", rejectUpload);
+        });
+        file.pipe(writeStream);
+      }
+    );
+    request.busboy.once("error", reject);
+    request.busboy.once("close", () => {
+      if (upload === null) {
+        resolve(null);
+        return;
+      }
+      upload.then(resolve, reject);
+    });
+
+    request.pipe(request.busboy);
+  });
+
 /**
  * utility that ensures tasks on a given resource are executed in sequence in order to prevent race conditions etc.
  */
@@ -42,13 +94,16 @@ export const createResourceTaskProcessor = () => {
     queueMap.set(operationIdentifier, queue);
 
     // delete inactive queues if no futher task has been added
-    queue.finally(() =>
-      setTimeout(() => {
-        if (queueMap.get(operationIdentifier) === queue) {
-          queueMap.delete(operationIdentifier);
-        }
-      }, 500).unref()
-    );
+    // (failures are surfaced to the caller via the returned queue; the cleanup chain must not reject)
+    queue
+      .catch(() => undefined)
+      .finally(() =>
+        setTimeout(() => {
+          if (queueMap.get(operationIdentifier) === queue) {
+            queueMap.delete(operationIdentifier);
+          }
+        }, 500).unref()
+      );
 
     return queue;
   };

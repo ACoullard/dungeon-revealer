@@ -2,12 +2,7 @@
 
 const express = require("express");
 const path = require("path");
-const fs = require("fs");
-const {
-  handleUnexpectedError,
-  getTmpFile,
-  parseFileExtension,
-} = require("../util");
+const { handleUnexpectedError, receiveFileUpload } = require("../util");
 
 const mapToken = (token) => {
   if (!token.reference) return token;
@@ -105,90 +100,49 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
     return res.sendFile(path.join(maps.getBasePath(map), map.fogLivePath));
   });
 
+  const respondNoFileSent = (res) =>
+    res.status(422).json({ data: null, error: "No file was sent." });
+
   router.post("/map/:id/map", roleMiddleware.dm, (req, res) => {
-    const tmpFile = getTmpFile();
-    let writeStream = null;
-    let fileExtension = null;
-
-    req.pipe(req.busboy);
-
-    req.busboy.once("file", (fieldname, file, info) => {
-      const filename = info.filename;
-      fileExtension = parseFileExtension(filename);
-      writeStream = fs.createWriteStream(tmpFile);
-      file.pipe(writeStream);
-    });
-
-    req.once("end", () => {
-      if (writeStream !== null) return;
-      res.status(422).json({ data: null, error: "No file was sent." });
-    });
-
-    req.busboy.once("close", () => {
-      maps
-        .updateMapImage(req.params.id, { filePath: tmpFile, fileExtension })
-        .then((map) => {
-          res.status(200).json({ error: null, data: mapMap(map) });
-        })
-        .catch(handleUnexpectedError(res));
-    });
+    receiveFileUpload(req)
+      .then(async (upload) => {
+        if (upload === null) return respondNoFileSent(res);
+        const map = await maps.updateMapImage(req.params.id, {
+          filePath: upload.filePath,
+          fileExtension: upload.fileExtension,
+        });
+        res.status(200).json({ error: null, data: mapMap(map) });
+      })
+      .catch(handleUnexpectedError(res));
   });
 
   router.post("/map/:id/fog", roleMiddleware.dm, (req, res) => {
-    const tmpFile = getTmpFile();
-    let writeStream = null;
-    req.pipe(req.busboy);
-
-    req.busboy.once("file", (fieldname, file) => {
-      writeStream = fs.createWriteStream(tmpFile);
-      file.pipe(writeStream);
-    });
-
-    req.once("end", () => {
-      if (writeStream !== null) return;
-      res.status(422).json({ data: null, error: "No file was sent." });
-    });
-
-    req.busboy.once("close", () => {
-      maps
-        .updateFogProgressImage(req.params.id, tmpFile)
-        .then((map) => {
-          emitter.emit("invalidate", `Map:${map.id}`);
-          res.status(200).json({
-            error: null,
-            data: mapMap(map),
-          });
-        })
-        .catch(handleUnexpectedError(res));
-    });
+    receiveFileUpload(req)
+      .then(async (upload) => {
+        if (upload === null) return respondNoFileSent(res);
+        const map = await maps.updateFogProgressImage(
+          req.params.id,
+          upload.filePath
+        );
+        emitter.emit("invalidate", `Map:${map.id}`);
+        res.status(200).json({ error: null, data: mapMap(map) });
+      })
+      .catch(handleUnexpectedError(res));
   });
 
   router.post("/map/:id/send", roleMiddleware.dm, (req, res) => {
-    const tmpFile = getTmpFile();
-    let writeStream = null;
-
-    req.pipe(req.busboy);
-
-    req.busboy.once("file", (_, file) => {
-      writeStream = fs.createWriteStream(tmpFile);
-      file.pipe(writeStream);
-    });
-
-    req.once("end", () => {
-      if (writeStream !== null) return;
-      res.status(422).json({ data: null, error: "No file was sent." });
-    });
-
-    req.busboy.once("close", () => {
-      maps
-        .updateFogLiveImage(req.params.id, tmpFile)
-        .then((map) => {
-          settings.set("currentMapId", map.id);
-          emitter.emit("invalidate", "Query.activeMap");
-          res.json({ error: null, data: mapMap(map) });
-        })
-        .catch(handleUnexpectedError(res));
-    });
+    receiveFileUpload(req)
+      .then(async (upload) => {
+        if (upload === null) return respondNoFileSent(res);
+        const map = await maps.updateFogLiveImage(
+          req.params.id,
+          upload.filePath
+        );
+        settings.set("currentMapId", map.id);
+        emitter.emit("invalidate", "Query.activeMap");
+        res.json({ error: null, data: mapMap(map) });
+      })
+      .catch(handleUnexpectedError(res));
   });
 
   router.get("/map", roleMiddleware.pc, (req, res) => {

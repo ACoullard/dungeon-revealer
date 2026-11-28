@@ -1,50 +1,23 @@
 "use strict";
 
 const express = require("express");
-const fs = require("fs");
-const {
-  handleUnexpectedError,
-  getTmpFile,
-  parseFileExtension,
-} = require("../util");
+const { handleUnexpectedError, receiveFileUpload } = require("../util");
 
 module.exports = ({ roleMiddleware, fileStorage }) => {
   const router = express.Router();
 
   router.post("/images", roleMiddleware.dm, (req, res) => {
-    const tmpFile = getTmpFile();
-    let writeStream = null;
-    let fileExtension = null;
-    let fileName = null;
-
-    req.pipe(req.busboy);
-
-    req.busboy.once("file", (fieldname, file, info) => {
-      const filename = info.filename;
-      fileExtension = parseFileExtension(filename);
-      writeStream = fs.createWriteStream(tmpFile);
-      fileName = filename;
-      file.pipe(writeStream);
-    });
-
-    req.once("end", () => {
-      if (writeStream !== null) return;
-      res.status(422).json({ data: null, error: "No file was sent." });
-    });
-
-    req.busboy.once("close", () => {
-      fileStorage
-        .store({ filePath: tmpFile, fileExtension, fileName })
-        .then((record) => {
-          res.json({
-            error: null,
-            data: {
-              item: record,
-            },
-          });
-        })
-        .catch(handleUnexpectedError(res));
-    });
+    receiveFileUpload(req)
+      .then(async (upload) => {
+        if (upload === null) {
+          return res
+            .status(422)
+            .json({ data: null, error: "No file was sent." });
+        }
+        const record = await fileStorage.store(upload);
+        res.json({ error: null, data: { item: record } });
+      })
+      .catch(handleUnexpectedError(res));
   });
 
   router.get("/images/:id", (req, res) => {
