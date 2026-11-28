@@ -1,10 +1,8 @@
 name: Build Docker
 
+# Distribution is paused until the rewrite settles; run manually if needed.
 on:
-  push:
-    branches: [master]
-    tags:
-      - "v*"
+  workflow_dispatch:
 
 jobs:
   deploy:

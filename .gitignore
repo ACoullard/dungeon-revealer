@@ -52,3 +52,8 @@ node_modules
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Test artifacts #
+##################
+test-results
+playwright-report
