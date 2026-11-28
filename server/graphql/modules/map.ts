@@ -7,6 +7,7 @@ import * as Relay from "./relay-spec";
 import { t } from "../types-factory";
 import * as lib from "../../map-lib";
 import { MapEntity, MapGridEntity, MapTokenEntity } from "../../maps";
+import type { MapImageInfo, TileManifest } from "../../map-tiles";
 import { IntegerFromString } from "../../io-types/integer-from-string";
 import { applyDecoder } from "../../apply-decoder";
 import { decodeImageId, GraphQLTokenImageType } from "./token-image";
@@ -504,6 +505,51 @@ const GraphQLMapTokenType = t.objectType<MapTokenEntity>({
   ],
 });
 
+const GraphQLMapImageTilesType = t.objectType<
+  TileManifest & { baseUrl: string }
+>({
+  name: "MapImageTiles",
+  description:
+    "A DeepZoom tile pyramid of the map image. Tiles are located at `{baseUrl}/{level}/{column}_{row}.{format}`; level `maxLevel` has the full resolution and each level below halves it.",
+  fields: () => [
+    t.field({ name: "baseUrl", type: t.NonNull(t.String) }),
+    t.field({ name: "tileSize", type: t.NonNull(t.Int) }),
+    t.field({
+      name: "overlap",
+      description: "Pixels each tile shares with its neighbours.",
+      type: t.NonNull(t.Int),
+    }),
+    t.field({ name: "minLevel", type: t.NonNull(t.Int) }),
+    t.field({ name: "maxLevel", type: t.NonNull(t.Int) }),
+    t.field({ name: "format", type: t.NonNull(t.String) }),
+  ],
+});
+
+const GraphQLMapImageType = t.objectType<MapImageInfo & { mapId: string }>({
+  name: "MapImage",
+  fields: () => [
+    t.field({ name: "width", type: t.NonNull(t.Int) }),
+    t.field({ name: "height", type: t.NonNull(t.Int) }),
+    t.field({
+      name: "version",
+      description: "Changes whenever the image content changes.",
+      type: t.NonNull(t.String),
+    }),
+    t.field({
+      name: "tiles",
+      description: "Is 'null' while the tiles are being generated.",
+      type: GraphQLMapImageTilesType,
+      resolve: (source, _, context) =>
+        source.tiles
+          ? {
+              ...source.tiles,
+              baseUrl: `${context.publicUrl}/api/map/${source.mapId}/tiles/${source.version}`,
+            }
+          : null,
+    }),
+  ],
+});
+
 const GraphQLMapType = t.objectType<MapEntity>({
   name: "Map",
   description: "A map entity.",
@@ -532,6 +578,15 @@ const GraphQLMapType = t.objectType<MapEntity>({
               ? process.env["PC_PASSWORD"]
               : null) ?? "",
         )}`,
+    }),
+    t.field({
+      name: "mapImage",
+      description: "Is 'null' if the server cannot read the map image.",
+      type: GraphQLMapImageType,
+      resolve: async (source, _, context) => {
+        const info = await context.maps.getMapImage(source);
+        return info ? { ...info, mapId: source.id } : null;
+      },
     }),
     t.field({
       name: "fogProgressImageUrl",

@@ -15,6 +15,7 @@ import type { Server } from "http";
 import type { Server as SocketIOServer } from "socket.io";
 import type { Database } from "sqlite";
 import { bootstrapServer } from "./server";
+import type { Maps } from "./maps";
 import { getEnv } from "./env";
 
 const fixtureDirectory = path.join(__dirname, "..", "e2e", "fixtures", "data");
@@ -29,6 +30,7 @@ type TestServer = {
   httpServer: Server;
   io: SocketIOServer;
   db: Database;
+  maps: Maps;
   directory: string;
 };
 
@@ -58,8 +60,8 @@ const startServer = async (
     DM_PASSWORD: passwords.DM_PASSWORD ?? null,
     PC_PASSWORD: passwords.PC_PASSWORD ?? null,
   };
-  const { httpServer, io, db } = await bootstrapServer(env);
-  return { httpServer, io, db, directory };
+  const { httpServer, io, db, maps } = await bootstrapServer(env);
+  return { httpServer, io, db, maps, directory };
 };
 
 const stopServer = async ({ io, db, directory }: TestServer) => {
@@ -159,6 +161,66 @@ describe("map routes", () => {
       .put("/files/map-image/not-requested.png")
       .send(png);
     expect(response.status).toBeGreaterThanOrEqual(400);
+  });
+});
+
+/** Requests the map image and waits until its tiles are generated. */
+const waitForTiles = async (maps: Maps, mapId: string) => {
+  for (;;) {
+    const image = await maps.getMapImage(maps.get(mapId)!);
+    if (image?.tiles) return image;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+};
+
+describe("map tiles", () => {
+  let server: TestServer;
+  beforeAll(async () => {
+    server = await startServer({
+      DM_PASSWORD: "dm-secret",
+      PC_PASSWORD: "pc-secret",
+    });
+  });
+  afterAll(async () => {
+    await stopServer(server);
+  });
+
+  it("serves tiles to players with long-lived caching", async () => {
+    const { version } = await waitForTiles(server.maps, mapA);
+    const app = request(server.httpServer);
+    const url = `/api/map/${mapA}/tiles/${version}/2/0_0.webp`;
+
+    expect((await app.get(url)).status).toBe(401);
+    const tile = await app
+      .get(url)
+      .set({ Authorization: "Bearer pc-secret" })
+      .buffer(true);
+    expect(tile.status).toBe(200);
+    expect(tile.headers["content-type"]).toBe("image/webp");
+    expect(tile.headers["cache-control"]).toBe(
+      "private, max-age=31536000, immutable",
+    );
+  });
+
+  it("rejects unknown tiles and paths outside the tile directory", async () => {
+    const { version } = await waitForTiles(server.maps, mapA);
+    const app = request(server.httpServer);
+    const get = (path: string) =>
+      app.get(path).set({ Authorization: "Bearer pc-secret" });
+
+    expect(
+      (await get(`/api/map/${mapA}/tiles/${version}/2/9_9.webp`)).status,
+    ).toBe(404);
+    expect(
+      (await get(`/api/map/${mapA}/tiles/${version}/2/..%2F..%2Fmanifest.json`))
+        .status,
+    ).toBe(404);
+    expect(
+      (await get(`/api/map/${mapA}/tiles/..%2F..%2F/2/0_0.webp`)).status,
+    ).toBe(404);
+    expect(
+      (await get(`/api/map/unknown/tiles/${version}/2/0_0.webp`)).status,
+    ).toBe(404);
   });
 });
 

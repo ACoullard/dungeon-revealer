@@ -10,6 +10,7 @@ import once from "lodash/once";
 import createFilesRouter from "./routes/files";
 import createMapRouter from "./routes/map";
 import { Maps } from "./maps";
+import { MapTiles } from "./map-tiles";
 import { Settings } from "./settings";
 import { FileStorage } from "./file-storage";
 import { createResourceTaskProcessor, RequestWithRole } from "./util";
@@ -42,8 +43,15 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
   });
 
   const processTask = createResourceTaskProcessor();
-
-  const maps = new Maps({ processTask, dataDirectory: env.DATA_DIRECTORY });
+  const emitter = new EventEmitter();
+  const tiles = new MapTiles({
+    onTilesReady: (mapId) => emitter.emit("invalidate", `Map:${mapId}`),
+  });
+  const maps = new Maps({
+    processTask,
+    dataDirectory: env.DATA_DIRECTORY,
+    tiles,
+  });
   const settings = new Settings({ dataDirectory: env.DATA_DIRECTORY });
   const fileStorage = new FileStorage({
     dataDirectory: env.DATA_DIRECTORY,
@@ -138,8 +146,6 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
   };
 
   app.use(authorizationMiddleware);
-
-  const emitter = new EventEmitter();
 
   apiRouter.get("/auth", (req, res) => {
     return res.status(200).json({
@@ -324,5 +330,5 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
     });
   });
 
-  return { app, httpServer, io, db };
+  return { app, httpServer, io, db, maps };
 };

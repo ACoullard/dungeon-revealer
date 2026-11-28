@@ -2,6 +2,7 @@ import path from "path";
 import fs from "fs-extra";
 import junk from "junk";
 import { randomUUID } from "crypto";
+import type { MapTiles } from "./map-tiles";
 
 const isDirectory = (source: string) => fs.lstatSync(source).isDirectory();
 
@@ -120,20 +121,24 @@ export class Maps {
     operationIdentifier: string,
     process: () => unknown,
   ) => Promise<TReturnType>;
+  private _tiles: MapTiles;
 
   constructor({
     processTask,
     dataDirectory,
+    tiles,
   }: {
     processTask: <TReturnType = unknown>(
       operationIdentifier: string,
       process: () => unknown,
     ) => Promise<TReturnType>;
     dataDirectory: string;
+    tiles: MapTiles;
   }) {
     this._mapsDirectoryPath = path.join(dataDirectory, "maps");
     fs.mkdirpSync(this._mapsDirectoryPath);
     this._processTask = processTask;
+    this._tiles = tiles;
     this._maps = this._loadMaps();
   }
 
@@ -187,6 +192,15 @@ export class Maps {
     return this._maps;
   }
 
+  /** Returns the image dimensions and tiles, generating missing tiles in the background. */
+  getMapImage(map: MapEntity) {
+    return this._tiles.getMapImage({
+      mapId: map.id,
+      folder: this._buildMapFolderPath(map.id),
+      imagePath: path.join(this._buildMapFolderPath(map.id), map.mapPath),
+    });
+  }
+
   get(id: string) {
     return this._maps.find((map) => map.id === id) ?? null;
   }
@@ -227,6 +241,7 @@ export class Maps {
       );
 
       this._maps.push(map);
+      void this.getMapImage(map);
 
       return map;
     });
@@ -333,6 +348,7 @@ export class Maps {
       if (!map) {
         throw new Error(`Map with id "${id}" not found.`);
       }
+      await this._tiles.discard(map.id, this._buildMapFolderPath(map.id));
       if (map.mapPath) {
         await fs.remove(
           path.join(this._buildMapFolderPath(map.id), map.mapPath),
@@ -344,6 +360,7 @@ export class Maps {
       await fs.move(filePath, destination);
 
       const result = await this._updateMapSettings(map, { mapPath: fileName });
+      void this.getMapImage(result);
       return result;
     });
   }
@@ -596,6 +613,7 @@ export class Maps {
         throw new Error(`Map with id "${id}" not found.`);
       }
       this._maps.splice(mapIndex, 1);
+      await this._tiles.discard(id, this._buildMapFolderPath(id));
       await fs.remove(this._buildMapFolderPath(id));
     });
   }

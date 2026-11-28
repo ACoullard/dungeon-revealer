@@ -3,6 +3,7 @@ import * as path from "path";
 import type { EventEmitter } from "events";
 import type { MapEntity, Maps } from "../maps";
 import type { Settings } from "../settings";
+import { resolveTilePath } from "../map-tiles";
 import {
   handleUnexpectedError,
   receiveFileUpload,
@@ -52,6 +53,33 @@ export default ({
 
     return res.sendFile(path.join(maps.getBasePath(map), map.mapPath));
   });
+
+  router.get(
+    "/map/:id/tiles/:version/:level/:file",
+    roleMiddleware.pc,
+    (req, res) => {
+      const map = maps.get(routeParam(req, "id"));
+      if (!map) {
+        return respondMapDoesNotExist(res, routeParam(req, "id"));
+      }
+      const tilePath = resolveTilePath(
+        maps.getBasePath(map),
+        routeParam(req, "version"),
+        routeParam(req, "level"),
+        routeParam(req, "file"),
+      );
+      if (!tilePath) {
+        return res.status(404).end();
+      }
+      // Tile URLs contain the image hash, so their content never changes.
+      res.set("Cache-Control", "private, max-age=31536000, immutable");
+      return res.sendFile(tilePath, { cacheControl: false }, (error) => {
+        if (error && !res.headersSent) {
+          res.status(404).end();
+        }
+      });
+    },
+  );
 
   router.get("/map/:id/fog", roleMiddleware.dm, (req, res) => {
     const map = maps.get(routeParam(req, "id"));

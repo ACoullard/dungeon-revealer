@@ -298,6 +298,11 @@ type Map {
   mapImageUrl: String!
 
   """
+  Is 'null' if the server cannot read the map image.
+  """
+  mapImage: MapImage
+
+  """
   The URL of the fog progress image that is only accessible to the DM.
   """
   fogProgressImageUrl: String
@@ -314,6 +319,37 @@ type Map {
   showGrid: Boolean!
   showGridToPlayers: Boolean!
   tokens: [MapToken!]!
+}
+
+type MapImage {
+  width: Int!
+  height: Int!
+
+  """
+  Changes whenever the image content changes.
+  """
+  version: String!
+
+  """
+  Is 'null' while the tiles are being generated.
+  """
+  tiles: MapImageTiles
+}
+
+"""
+A DeepZoom tile pyramid of the map image. Tiles are located at `{baseUrl}/{level}/{column}_{row}.{format}`; level `maxLevel` has the full resolution and each level below halves it.
+"""
+type MapImageTiles {
+  baseUrl: String!
+  tileSize: Int!
+
+  """
+  Pixels each tile shares with its neighbours.
+  """
+  overlap: Int!
+  minLevel: Int!
+  maxLevel: Int!
+  format: String!
 }
 
 type MapGrid {
