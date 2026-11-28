@@ -9,9 +9,7 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 - `type-definitions.graphql`: schema used by relay-compiler. Regenerate with `npm run write-schema` after server schema changes.
 - `src/**/__generated__`, `server/version.ts`, `.env`, `public/monaco-editor`, `build/`: generated, gitignored.
 
-## Setup (Node 16 required)
-
-Native/old deps break on newer Node. Use nvm and put Node 16 on PATH for your shell only; don't change the global version.
+## Setup (Node 24, see `.nvmrc`)
 
 ```bash
 npm ci
