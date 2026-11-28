@@ -8,6 +8,7 @@ import {
   OrderedList,
   ListItem,
   Text,
+  TextProps,
   Divider,
   Checkbox,
 } from "@chakra-ui/react";
@@ -56,7 +57,7 @@ const components = {
   ol: OrderedList,
   li: ListItem,
   hr: Divider,
-  p: (props: React.ComponentProps<typeof Text>) => <Text {...props} as="div" />,
+  p: (props: TextProps) => <Text {...props} as="div" />,
 };
 
 const allowedTags = [

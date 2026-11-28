@@ -1037,6 +1037,7 @@ const MarkedAreaRenderer: React.FC<{
         attach="geometry"
         args={[initialRadius * (1 - 0.05), initialRadius, 128]}
       />
+      {/* @ts-expect-error: TS 5 cannot instantiate @react-spring/three's animated prop types here */}
       <animated.meshStandardMaterial
         attach="material"
         color={"red"}

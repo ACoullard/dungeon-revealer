@@ -1,7 +1,7 @@
 import * as React from "react";
-import { createPaginationContainer } from "react-relay";
+import { useFragment } from "relay-hooks";
 import graphql from "babel-plugin-relay/macro";
-import { chatUserList_data } from "./__generated__/chatUserList_data.graphql";
+import { chatUserList_data$key } from "./__generated__/chatUserList_data.graphql";
 import styled from "@emotion/styled/macro";
 
 const ChatUser = styled.div`
@@ -10,9 +10,29 @@ const ChatUser = styled.div`
   font-weight: bold;
 `;
 
-export const ChatUserListRenderer: React.FC<{ data: chatUserList_data }> = ({
-  data: { users },
-}) => {
+// Fetching more is not implemented. The connection exists so that new users
+// can be added to it via the ConnectionHandler.
+const ChatUserListFragment = graphql`
+  fragment chatUserList_data on Query
+  @argumentDefinitions(
+    count: { type: "Int", defaultValue: 10 }
+    cursor: { type: "ID" }
+  ) {
+    users(first: $count, after: $cursor)
+      @connection(key: "chatUserList_users") {
+      edges {
+        cursor
+        node {
+          id
+          name
+        }
+      }
+    }
+  }
+`;
+
+export const ChatUserList = (props: { data: chatUserList_data$key }) => {
+  const { users } = useFragment(ChatUserListFragment, props.data);
   return (
     <>
       {users.edges.map((edge) => (
@@ -21,37 +41,3 @@ export const ChatUserListRenderer: React.FC<{ data: chatUserList_data }> = ({
     </>
   );
 };
-
-// Fetching more is not implemented yet. These all are just dummy values.
-// We used a connection becaue it is easier documented how to add edges.
-export const ChatUserList = createPaginationContainer(
-  ChatUserListRenderer,
-  {
-    data: graphql`
-      fragment chatUserList_data on Query
-      @argumentDefinitions(
-        count: { type: "Int", defaultValue: 10 }
-        cursor: { type: "ID" }
-      ) {
-        users(first: $count, after: $cursor)
-          @connection(key: "chatUserList_users") {
-          edges {
-            cursor
-            node {
-              id
-              name
-            }
-          }
-        }
-      }
-    `,
-  },
-  {
-    getVariables: () => ({ count: 0, cursor: "NOT_IMPLEMENTED_YET" }),
-    query: graphql`
-      query chatUserListQuery($count: Int!, $cursor: ID) {
-        ...chatUserList_data @arguments(count: $count, cursor: $cursor)
-      }
-    `,
-  }
-);

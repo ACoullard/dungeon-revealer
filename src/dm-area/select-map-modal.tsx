@@ -535,7 +535,7 @@ export const SelectMapModal = ({
                   },
                 },
                 updater: (store, result) => {
-                  if (result.mapCreate.__typename !== "MapCreateSuccess") {
+                  if (result?.mapCreate.__typename !== "MapCreateSuccess") {
                     return;
                   }
 

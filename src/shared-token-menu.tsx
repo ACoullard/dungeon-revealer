@@ -252,7 +252,7 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
 
   const [, set] = useControls(
     () => {
-      const firstItem = selectedItems.values().next().value;
+      const [firstItem] = selectedItems.values();
 
       return {
         color: {

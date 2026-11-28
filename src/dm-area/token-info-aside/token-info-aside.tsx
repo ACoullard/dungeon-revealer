@@ -18,7 +18,7 @@ import { NoteEditorActiveItem } from "../note-editor/note-editor-active-item";
 import { useQuery, useMutation, useFragment } from "relay-hooks";
 import type {
   tokenInfoAside_nodeQuery,
-  tokenInfoAside_nodeQueryResponse,
+  tokenInfoAside_nodeQuery$data,
 } from "./__generated__/tokenInfoAside_nodeQuery.graphql";
 import { DraggableWindow } from "../../draggable-window";
 import * as Icon from "../../feather-icons";
@@ -81,7 +81,7 @@ const TokenInfoAside_noteUpdateAccessMutation = graphql`
 const TokenInfoAside_nodeUpdateIsEntryPointMutation = graphql`
   mutation tokenInfoAside_noteUpdateIsEntryPointMutation(
     $input: NoteUpdateIsEntryPointInput!
-  ) {
+  ) @raw_response_type {
     noteUpdateIsEntryPoint(input: $input) {
       note {
         id
@@ -129,7 +129,7 @@ const WindowContext = React.createContext("NON_EXISTING_WINDOW");
 export const useWindowContext = () => React.useContext(WindowContext);
 
 const extractNode = (
-  input: tokenInfoAside_nodeQueryResponse | null | undefined
+  input: tokenInfoAside_nodeQuery$data | null | undefined
 ) => {
   if (!input?.note) return null;
   return input.note;

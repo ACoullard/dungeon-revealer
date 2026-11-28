@@ -105,6 +105,9 @@ const TokenInfoSideBarRenderer = (props: {
         hasNextPage: data.notes.pageInfo.hasNextPage,
       },
       updater: (store, payload) => {
+        if (!payload) {
+          return;
+        }
         if (payload.notesUpdates.removedNoteId) {
           const connection = store.get(data.notes.__id);
           if (connection) {

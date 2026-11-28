@@ -1,9 +1,9 @@
 import React from "react";
-import { createPaginationContainer } from "react-relay";
+import { useFragment } from "relay-hooks";
 import styled from "@emotion/styled/macro";
 import graphql from "babel-plugin-relay/macro";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
-import { chatMessages_chat } from "./__generated__/chatMessages_chat.graphql";
+import { chatMessages_chat$key } from "./__generated__/chatMessages_chat.graphql";
 import { ChatMessage } from "./chat-message";
 import { ButtonBadge, IconButton } from "../chat-toggle-button";
 import * as Icon from "../feather-icons";
@@ -20,9 +20,26 @@ const FollowButtonContainer = styled.div<{ isVisible: boolean }>`
   opacity: ${(p) => (p.isVisible ? "1" : "0")};
 `;
 
-const ChatMessagesRenderer: React.FC<{ chat: chatMessages_chat }> = ({
-  chat: { chat },
-}) => {
+// Fetching more is not implemented. The connection exists so that new messages
+// can be added to it via the ConnectionHandler.
+const ChatMessagesFragment = graphql`
+  fragment chatMessages_chat on Query
+  @argumentDefinitions(
+    count: { type: "Int", defaultValue: 10 }
+    cursor: { type: "ID" }
+  ) {
+    chat(first: $count, after: $cursor) @connection(key: "chatMessages_chat") {
+      edges {
+        node {
+          ...chatMessage_message
+        }
+      }
+    }
+  }
+`;
+
+export const ChatMessages = (props: { chat: chatMessages_chat$key }) => {
+  const { chat } = useFragment(ChatMessagesFragment, props.chat);
   const [atBottom, setAtBottom] = React.useState(false);
   const showButtonTimeoutRef = React.useRef<(() => void) | null>(null);
   const [showButton, setShowButton] = React.useState(false);
@@ -126,35 +143,3 @@ const ChatMessagesRenderer: React.FC<{ chat: chatMessages_chat }> = ({
     </ChatMessageContainer>
   );
 };
-
-// Fetching more is not implemented yet. These all are just dummy values.
-// We used a connection becaue it is easier documented how to add edges.
-export const ChatMessages = createPaginationContainer(
-  ChatMessagesRenderer,
-  {
-    chat: graphql`
-      fragment chatMessages_chat on Query
-      @argumentDefinitions(
-        count: { type: "Int", defaultValue: 10 }
-        cursor: { type: "ID" }
-      ) {
-        chat(first: $count, after: $cursor)
-          @connection(key: "chatMessages_chat") {
-          edges {
-            node {
-              ...chatMessage_message
-            }
-          }
-        }
-      }
-    `,
-  },
-  {
-    getVariables: () => ({ count: 0, cursor: "NOT_IMPLEMENTED_YET" }),
-    query: graphql`
-      query chatMessagesQuery($count: Int!, $cursor: ID) {
-        ...chatMessages_chat @arguments(count: $count, cursor: $cursor)
-      }
-    `,
-  }
-);

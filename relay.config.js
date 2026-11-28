@@ -3,7 +3,7 @@
 module.exports = {
   src: "./src",
   schema: "./type-definitions.graphql",
-  exclude: ["**/node_modules/**", "**/__mocks__/**", "**/__generated__/**"],
-  include: ["**"],
   language: "typescript",
+  eagerEsModules: true,
+  excludes: ["**/node_modules/**", "**/__mocks__/**", "**/__generated__/**"],
 };

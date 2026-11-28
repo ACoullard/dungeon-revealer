@@ -1,7 +1,7 @@
 import * as React from "react";
-import { createFragmentContainer } from "react-relay";
+import { useFragment } from "relay-hooks";
 import graphql from "babel-plugin-relay/macro";
-import { chatSettings_data } from "./__generated__/chatSettings_data.graphql";
+import { chatSettings_data$key } from "./__generated__/chatSettings_data.graphql";
 import { Input } from "../input";
 import * as Button from "../button";
 import * as HorizontalNavigation from "../horizontal-navigation";
@@ -19,9 +19,15 @@ const LabelText = styled.div`
   padding-bottom: 8px;
 `;
 
-const ChatSettingsRenderer: React.FC<{ data: chatSettings_data }> = ({
-  data,
-}) => {
+const ChatSettingsFragment = graphql`
+  fragment chatSettings_data on User {
+    id
+    name
+  }
+`;
+
+export const ChatSettings = (props: { data: chatSettings_data$key }) => {
+  const data = useFragment(ChatSettingsFragment, props.data);
   const [name, setValue] = useResetState(data.name, [data.name]);
   const changeName = useChangeNameMutation();
   const soundSettings = useSoundSettings();
@@ -75,12 +81,3 @@ const ChatSettingsRenderer: React.FC<{ data: chatSettings_data }> = ({
     </>
   );
 };
-
-export const ChatSettings = createFragmentContainer(ChatSettingsRenderer, {
-  data: graphql`
-    fragment chatSettings_data on User {
-      id
-      name
-    }
-  `,
-});

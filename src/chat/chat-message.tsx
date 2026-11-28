@@ -1,5 +1,4 @@
 import React from "react";
-import { createFragmentContainer } from "react-relay";
 import graphql from "babel-plugin-relay/macro";
 import styled from "@emotion/styled/macro";
 import MarkdownView from "react-showdown";
@@ -28,7 +27,10 @@ import { SharableImage } from "../dm-area/components/sharable-image";
 import * as Icon from "../feather-icons";
 import * as Button from "../button";
 import { chatMessageComponents } from "../user-content-components";
-import type { chatMessage_message } from "./__generated__/chatMessage_message.graphql";
+import type {
+  chatMessage_message$data,
+  chatMessage_message$key,
+} from "./__generated__/chatMessage_message.graphql";
 import { chatMessage_SharedResourceChatMessageFragment$key } from "./__generated__/chatMessage_SharedResourceChatMessageFragment.graphql";
 import { DiceRoll, FormattedDiceRoll } from "./formatted-dice-roll";
 
@@ -107,7 +109,7 @@ const TextRenderer: React.FC<{ text: string }> = ({ text }) => {
 };
 
 type DiceRollResultArray = Extract<
-  chatMessage_message,
+  chatMessage_message$data,
   { __typename: "UserChatMessage" }
 >["diceRolls"];
 
@@ -303,9 +305,15 @@ const SharedResourceRenderer: React.FC<{
   );
 };
 
-const ChatMessageRenderer: React.FC<{
-  message: chatMessage_message;
-}> = React.memo(({ message }) => {
+export const ChatMessage = React.memo(
+  (props: { message: chatMessage_message$key }) => {
+    const message = useFragment(ChatMessageFragment, props.message);
+    return <ChatMessageRenderer message={message} />;
+  }
+);
+
+const ChatMessageRenderer = (props: { message: chatMessage_message$data }) => {
+  const { message } = props;
   switch (message.__typename) {
     case "UserChatMessage":
       return (
@@ -323,92 +331,93 @@ const ChatMessageRenderer: React.FC<{
         </Container>
       );
     case "SharedResourceChatMessage":
-      return <SharedResourceRenderer message={message} />;
+      return message.sharedResource ? (
+        <SharedResourceRenderer message={message.sharedResource} />
+      ) : null;
     default:
       return null;
   }
-});
+};
 
-export const ChatMessage = createFragmentContainer(ChatMessageRenderer, {
-  message: graphql`
-    fragment chatMessage_message on ChatMessage {
-      ... on UserChatMessage {
-        __typename
-        authorName
-        content
-        diceRolls {
-          rollId
-          result
-          detail {
-            ... on DiceRollOperatorNode {
-              __typename
-              content
-            }
-            ... on DiceRollConstantNode {
-              __typename
-              content
-            }
-            ... on DiceRollOpenParenNode {
-              __typename
-              content
-            }
-            ... on DiceRollCloseParenNode {
-              __typename
-              content
-            }
-            ... on DiceRollDiceRollNode {
-              __typename
-              content
-              rollResults {
-                dice
-                result
-                category
-                crossedOut
-              }
-            }
+const ChatMessageFragment = graphql`
+  fragment chatMessage_message on ChatMessage {
+    ... on UserChatMessage {
+      __typename
+      authorName
+      content
+      diceRolls {
+        rollId
+        result
+        detail {
+          ... on DiceRollOperatorNode {
+            __typename
+            content
           }
-        }
-        referencedDiceRolls {
-          rollId
-          result
-          detail {
-            ... on DiceRollOperatorNode {
-              __typename
-              content
-            }
-            ... on DiceRollConstantNode {
-              __typename
-              content
-            }
-            ... on DiceRollOpenParenNode {
-              __typename
-              content
-            }
-            ... on DiceRollCloseParenNode {
-              __typename
-              content
-            }
-            ... on DiceRollDiceRollNode {
-              __typename
-              content
-              rollResults {
-                dice
-                result
-                category
-                crossedOut
-              }
+          ... on DiceRollConstantNode {
+            __typename
+            content
+          }
+          ... on DiceRollOpenParenNode {
+            __typename
+            content
+          }
+          ... on DiceRollCloseParenNode {
+            __typename
+            content
+          }
+          ... on DiceRollDiceRollNode {
+            __typename
+            content
+            rollResults {
+              dice
+              result
+              category
+              crossedOut
             }
           }
         }
       }
-      ... on OperationalChatMessage {
-        __typename
-        content
-      }
-      ... on SharedResourceChatMessage {
-        __typename
-        ...chatMessage_SharedResourceChatMessageFragment
+      referencedDiceRolls {
+        rollId
+        result
+        detail {
+          ... on DiceRollOperatorNode {
+            __typename
+            content
+          }
+          ... on DiceRollConstantNode {
+            __typename
+            content
+          }
+          ... on DiceRollOpenParenNode {
+            __typename
+            content
+          }
+          ... on DiceRollCloseParenNode {
+            __typename
+            content
+          }
+          ... on DiceRollDiceRollNode {
+            __typename
+            content
+            rollResults {
+              dice
+              result
+              category
+              crossedOut
+            }
+          }
+        }
       }
     }
-  `,
-});
+    ... on OperationalChatMessage {
+      __typename
+      content
+    }
+    ... on SharedResourceChatMessage {
+      __typename
+      ...chatMessage_SharedResourceChatMessageFragment
+        @alias(as: "sharedResource")
+    }
+  }
+`;

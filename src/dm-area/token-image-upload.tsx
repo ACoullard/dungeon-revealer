@@ -5,11 +5,11 @@ import graphql from "babel-plugin-relay/macro";
 import { generateSHA256FileHash } from "../crypto";
 import {
   tokenImageUpload_RequestTokenImageUploadMutation,
-  tokenImageUpload_RequestTokenImageUploadMutationResponse,
+  tokenImageUpload_RequestTokenImageUploadMutation$data,
 } from "./__generated__/tokenImageUpload_RequestTokenImageUploadMutation.graphql";
 import {
   tokenImageUpload_TokenImageCreateMutation,
-  tokenImageUpload_TokenImageCreateMutationResponse,
+  tokenImageUpload_TokenImageCreateMutation$data,
 } from "./__generated__/tokenImageUpload_TokenImageCreateMutation.graphql";
 import { TokenImageCropper } from "./token-image-cropper";
 
@@ -109,7 +109,7 @@ export const useTokenImageUpload = () => {
       let tokenImageId: string;
 
       const { requestTokenImageUpload } =
-        await new Promise<tokenImageUpload_RequestTokenImageUploadMutationResponse>(
+        await new Promise<tokenImageUpload_RequestTokenImageUploadMutation$data>(
           (resolve) =>
             commitMutation<tokenImageUpload_RequestTokenImageUploadMutation>(
               environment,
@@ -138,7 +138,7 @@ export const useTokenImageUpload = () => {
           );
         }
         const { tokenImageCreate } =
-          await new Promise<tokenImageUpload_TokenImageCreateMutationResponse>(
+          await new Promise<tokenImageUpload_TokenImageCreateMutation$data>(
             (resolve) =>
               commitMutation<tokenImageUpload_TokenImageCreateMutation>(
                 environment,

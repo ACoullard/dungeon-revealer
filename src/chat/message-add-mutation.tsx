@@ -26,6 +26,7 @@ export const useMessageAddMutation = () => {
             showToast({
               title: `Error while evaluating template`,
               description: (
+                // @ts-expect-error: Chakra 1 prop types exceed TS 5's union complexity limit (TS2590)
                 <Code
                   overflowX="scroll"
                   display="block"
