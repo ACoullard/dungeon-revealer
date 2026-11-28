@@ -26,7 +26,7 @@ import {
   Text,
   VStack,
 } from "@chakra-ui/react";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import * as Icon from "../feather-icons";
 import { usePagination, useQuery } from "relay-hooks";
 import { levaPluginTokenImage_TokenImagesFragment$key } from "./__generated__/levaPluginTokenImage_TokenImagesFragment.graphql";

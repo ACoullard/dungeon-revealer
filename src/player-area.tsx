@@ -1,8 +1,8 @@
 import * as React from "react";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
 import { ReactRelayContext, useMutation, useQuery } from "relay-hooks";
-import graphql from "babel-plugin-relay/macro";
-import styled from "@emotion/styled/macro";
+import { graphql } from "react-relay";
+import styled from "@emotion/styled";
 import { Toolbar } from "./toolbar";
 import * as Icon from "./feather-icons";
 import { SplashScreen } from "./splash-screen";

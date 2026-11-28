@@ -1,6 +1,6 @@
 import React from "react";
-import graphql from "babel-plugin-relay/macro";
-import styled from "@emotion/styled/macro";
+import { graphql } from "react-relay";
+import styled from "@emotion/styled";
 import MarkdownView from "react-showdown";
 import _sanitizeHtml from "sanitize-html";
 import { useFragment } from "relay-hooks";

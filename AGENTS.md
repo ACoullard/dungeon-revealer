@@ -5,7 +5,7 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 ## Layout
 
 - `server/`: Express + Socket.IO + GraphQL (gqtx, live queries) backend, TypeScript. Data in SQLite + files under `DATA_DIRECTORY` (default `./data`).
-- `src/`: React 17 frontend (Vite 2, Relay via `relay-hooks`, Chakra 1 + Emotion). Map renderer: `src/map-view.tsx`, tools in `src/map-tools/`, DM UI in `src/dm-area/`.
+- `src/`: React 17 frontend (Vite 8, Relay 21 via `relay-hooks`, Chakra 1 + Emotion). `graphql` tags are compiled by `babel-plugin-relay` (see `vite.config.mts`, `relay.config.js`). Map renderer: `src/map-view.tsx`, tools in `src/map-tools/`, DM UI in `src/dm-area/`.
 - `type-definitions.graphql`: schema used by relay-compiler. Regenerate with `npm run write-schema` after server schema changes.
 - `src/**/__generated__`, `server/version.ts`, `.env`, `public/monaco-editor`, `build/`: generated, gitignored.
 
@@ -27,8 +27,8 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 ```
 
 - Open `http://localhost:4000/dm` (DM) and `http://localhost:4000/` (player). No auth unless `DM_PASSWORD`/`PC_PASSWORD` are set.
-- First load after starting Vite returns 408s while it re-bundles deps; reload once.
-- `:3000` serves the last `vite build` (production bundle). It's useful for perf comparisons; dev makes ~250 module requests vs 23.
+- The first load after starting Vite may re-optimize dependencies and reload the page; reload once if it stays blank.
+- `:3000` serves the last `vite build` (production bundle). It's useful for perf comparisons; dev serves hundreds of unbundled modules.
 - Use a scratch `DATA_DIRECTORY` for testing so `./data` isn't polluted.
 
 ## Checks

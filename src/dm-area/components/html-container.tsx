@@ -1,5 +1,5 @@
 import * as React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { ShowdownExtension } from "showdown";
 import MarkdownView from "react-showdown";
 import {

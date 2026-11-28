@@ -1,5 +1,5 @@
 import * as React from "react";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useMutation } from "relay-hooks";
 import { changeNameMutation } from "./__generated__/changeNameMutation.graphql";
 import * as userSession from "./user-session";

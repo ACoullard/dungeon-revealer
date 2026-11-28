@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as THREE from "three";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 // import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader";
 import {
   Canvas,
@@ -12,7 +12,7 @@ import {
 } from "react-three-fiber";
 import { animated, useSpring, SpringValue, to } from "@react-spring/three";
 import { useGesture } from "react-use-gesture";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { darken, lighten } from "polished";
 import debounce from "lodash/debounce";
 import { getOptimalDimensions, loadImage } from "./util";

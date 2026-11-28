@@ -1,10 +1,10 @@
 import * as React from "react";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import debounce from "lodash/debounce";
 import { useMutation, useFragment } from "relay-hooks";
 import type { noteEditorActiveItem_nodeFragment$key } from "./__generated__/noteEditorActiveItem_nodeFragment.graphql";
 import { noteEditorActiveItemNoteUpdateContentMutation } from "./__generated__/noteEditorActiveItemNoteUpdateContentMutation.graphql";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { HtmlContainer } from "../components/html-container";
 import { useStaticRef } from "../../hooks/use-static-ref";
 

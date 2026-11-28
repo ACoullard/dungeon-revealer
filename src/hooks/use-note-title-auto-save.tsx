@@ -2,7 +2,7 @@ import * as React from "react";
 import debounce from "lodash/debounce";
 import { useStaticRef } from "./use-static-ref";
 import { useMutation } from "relay-hooks";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useNoteTitleAutoSave_noteUpdateTitleMutation } from "./__generated__/useNoteTitleAutoSave_noteUpdateTitleMutation.graphql";
 
 const UseNoteTitleAutoSave_noteUpdateTitleMutation = graphql`

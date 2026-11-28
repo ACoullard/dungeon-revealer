@@ -1,7 +1,7 @@
 import React from "react";
 import { BackgroundImageContainer } from "./background-image-container";
 import { BrandLogoText } from "./brand-logo-text";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 
 const SplashScreenText = styled.div`
   text-align: center;

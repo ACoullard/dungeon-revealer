@@ -2,7 +2,7 @@ import * as React from "react";
 import { animated, to } from "@react-spring/web";
 import { Box } from "@chakra-ui/react";
 import { useControls, useCreateStore, LevaInputs } from "leva";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useMutation, useQuery } from "relay-hooks";
 import create from "zustand";
 import { persist } from "zustand/middleware";

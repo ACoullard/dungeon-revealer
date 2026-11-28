@@ -1,9 +1,9 @@
 import * as React from "react";
 import { Modal } from "../modal";
 import * as Button from "../button";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { HtmlContainer } from "./components/html-container";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useMutation, useQuery } from "relay-hooks";
 import { selectNoteModal_NotesQuery } from "./__generated__/selectNoteModal_NotesQuery.graphql";
 import { selectNoteModal_ActiveContentQuery } from "./__generated__/selectNoteModal_ActiveContentQuery.graphql";
@@ -101,11 +101,10 @@ export const SelectNoteModal: React.FC<{
     SelectNoteModal_ReferenceQuery,
     {}
   );
-  const [activeNoteId, setActiveNoteId] =
-    React.useState<{
-      id: string;
-      documentId: string;
-    } | null>(null);
+  const [activeNoteId, setActiveNoteId] = React.useState<{
+    id: string;
+    documentId: string;
+  } | null>(null);
   const [mutate] =
     useMutation<selectNoteModal_NoteCreateMutation>(NoteCreateMutation);
 

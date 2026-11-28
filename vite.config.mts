@@ -1,11 +1,18 @@
 import { defineConfig } from "vite";
-import macrosPlugin from "vite-plugin-babel-macros";
-import reactRefresh from "@vitejs/plugin-react-refresh";
+import react from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
 
-// https://vitejs.dev/config/
+// https://vite.dev/config/
 export default defineConfig({
-  plugins: [reactRefresh(), macrosPlugin()],
-
+  plugins: [
+    babel({
+      include: /[\\/]src[\\/].*\.[jt]sx?$/,
+      // relay compiles graphql`` tags (configured via relay.config.js),
+      // emotion enables component selectors and readable class names.
+      plugins: ["relay", "@emotion"],
+    }),
+    react(),
+  ],
   server: {
     port: 4000,
     proxy: {

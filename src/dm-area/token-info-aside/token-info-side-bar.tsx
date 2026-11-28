@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as ScrollableList from "../components/scrollable-list";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { usePagination, useQuery, useSubscription } from "relay-hooks";
 import { ConnectionHandler } from "relay-runtime";
 import {

@@ -1,4 +1,4 @@
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import * as BButton from "./button";
 
 type HorizontalNavigationButtonProps = React.ComponentProps<

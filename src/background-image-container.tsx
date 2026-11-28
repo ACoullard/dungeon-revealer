@@ -1,5 +1,5 @@
 import React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { buildUrl } from "./public-url";
 
 export const Container = styled.div`

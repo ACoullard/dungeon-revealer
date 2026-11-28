@@ -1,8 +1,8 @@
 import * as React from "react";
 import { useFragment } from "relay-hooks";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { chatUserList_data$key } from "./__generated__/chatUserList_data.graphql";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 
 const ChatUser = styled.div`
   padding-top: 4px;

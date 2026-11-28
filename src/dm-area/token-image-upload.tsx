@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useRelayEnvironment } from "relay-hooks";
 import { commitMutation } from "relay-runtime";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { generateSHA256FileHash } from "../crypto";
 import {
   tokenImageUpload_RequestTokenImageUploadMutation,

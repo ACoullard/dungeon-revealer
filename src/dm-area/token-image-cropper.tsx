@@ -18,7 +18,7 @@ import {
   GridItem,
   Heading,
 } from "@chakra-ui/react";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { loadImage } from "../util";
 import { tokenImageCropper_TokenLibraryImagesQuery } from "./__generated__/tokenImageCropper_TokenLibraryImagesQuery.graphql";
 import { useStaticRef } from "../hooks/use-static-ref";

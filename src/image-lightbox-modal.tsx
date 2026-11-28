@@ -1,6 +1,6 @@
 import React from "react";
 import { Modal } from "./modal";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 
 const LightBoxImage = styled.img`
   max-width: 90vw;

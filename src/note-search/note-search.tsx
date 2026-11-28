@@ -1,6 +1,6 @@
 import * as React from "react";
-import styled from "@emotion/styled/macro";
-import graphql from "babel-plugin-relay/macro";
+import styled from "@emotion/styled";
+import { graphql } from "react-relay";
 import { useQuery } from "relay-hooks";
 import { noteSearch_SearchQuery } from "./__generated__/noteSearch_SearchQuery.graphql";
 import { useNoteWindowActions } from "../dm-area/token-info-aside";

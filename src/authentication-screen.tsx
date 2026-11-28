@@ -1,5 +1,5 @@
 import * as React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { Input } from "@chakra-ui/react";
 import * as Button from "./button";
 import { BackgroundImageContainer } from "./background-image-container";

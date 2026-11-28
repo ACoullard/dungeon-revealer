@@ -8,7 +8,7 @@ import { ChatToggleButton, IconButton } from "./chat-toggle-button";
 import { Chat } from "./chat";
 import { useChatSoundsAndUnreadCount } from "./chat/chat";
 import { useLogInMutation } from "./chat/log-in-mutation";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { NoteSearch } from "./note-search/note-search";
 import {
   TokenInfoAside,

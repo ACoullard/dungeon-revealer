@@ -2,7 +2,7 @@
 // All icons are extracted from https://feather.netlify.com/
 //
 import React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { createIcon } from "@chakra-ui/icon";
 
 export const Label = styled.div`

@@ -1,5 +1,5 @@
 import * as React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { Flex, Box } from "@chakra-ui/react";
 import MonacoEditor from "@monaco-editor/react";
 import type * as monacoEditor from "monaco-editor/esm/vs/editor/editor.api";

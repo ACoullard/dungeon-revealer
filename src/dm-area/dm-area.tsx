@@ -1,11 +1,11 @@
 import "./offscreen-canvas-polyfill";
 import * as React from "react";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { Box, Center } from "@chakra-ui/react";
 import { commitMutation } from "relay-runtime";
 import { useQuery, useRelayEnvironment } from "relay-hooks";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { SelectMapModal } from "./select-map-modal";
 import { ImportFileModal } from "./import-file-modal";
 import { MediaLibrary } from "./media-library";

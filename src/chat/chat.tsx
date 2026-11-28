@@ -1,5 +1,5 @@
 import * as React from "react";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useQuery, useSubscription } from "relay-hooks";
 import { ConnectionHandler } from "relay-runtime";
 import { Stack } from "@chakra-ui/react";
@@ -16,7 +16,7 @@ import useSound from "use-sound";
 import diceRollSound from "./dice-roll.mp3";
 import notificationSound from "./notification.mp3";
 
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { ChatTextArea } from "./chat-textarea";
 import { chatUserUpdateSubscription } from "./__generated__/chatUserUpdateSubscription.graphql";
 import { ChatOnlineUserIndicator } from "./chat-online-user-indicator";

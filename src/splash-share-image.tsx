@@ -1,10 +1,10 @@
 import * as React from "react";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useQuery } from "relay-hooks";
 import { useSplashShareImageAction } from "./hooks/use-splash-share-image-action";
 import type { splashShareImageSharedSplashImageQuery } from "./__generated__/splashShareImageSharedSplashImageQuery.graphql";
 import { StyledModalBackdrop } from "./modal";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { buildApiUrl } from "./public-url";
 import { useToast } from "@chakra-ui/react";
 import { useViewerRole } from "./authenticated-app-shell";

@@ -1,13 +1,13 @@
 import * as React from "react";
 import { useFragment } from "relay-hooks";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { chatSettings_data$key } from "./__generated__/chatSettings_data.graphql";
 import { Input } from "../input";
 import * as Button from "../button";
 import * as HorizontalNavigation from "../horizontal-navigation";
 import { useResetState } from "../hooks/use-reset-state";
 import { useChangeNameMutation } from "./change-name-mutation";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import * as Icon from "../feather-icons";
 import { useSoundSettings } from "../sound-settings";
 

@@ -1,5 +1,5 @@
 import * as React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 
 const Box = styled.div`
   border: 0.5px solid lightgrey;

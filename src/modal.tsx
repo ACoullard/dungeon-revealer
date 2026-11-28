@@ -2,7 +2,7 @@ import React, { useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { disableBodyScroll, enableBodyScroll } from "body-scroll-lock";
 import FocusLock from "react-focus-lock";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { useStaticRef } from "./hooks/use-static-ref";
 
 const modalRoot = document.getElementById("modal");

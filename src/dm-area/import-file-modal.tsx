@@ -1,6 +1,6 @@
 import * as React from "react";
-import styled from "@emotion/styled/macro";
-import graphql from "babel-plugin-relay/macro";
+import styled from "@emotion/styled";
+import { graphql } from "react-relay";
 import { useMutation } from "relay-hooks";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import * as Button from "../button";

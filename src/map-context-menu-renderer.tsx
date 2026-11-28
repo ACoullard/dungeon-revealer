@@ -1,5 +1,5 @@
 import * as React from "react";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useFragment, useMutation } from "relay-hooks";
 import { Box, Menu, MenuItem, MenuList } from "@chakra-ui/react";
 import { MapTokenEntity } from "./map-typings";

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { keyframes } from "@emotion/react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 
 const blink = keyframes`
   50% {color: transparent;}

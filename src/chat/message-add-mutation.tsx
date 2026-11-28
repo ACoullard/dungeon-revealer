@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation } from "relay-hooks";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { messageAddMutation } from "./__generated__/messageAddMutation.graphql";
 import { useToast, Code } from "@chakra-ui/react";
 

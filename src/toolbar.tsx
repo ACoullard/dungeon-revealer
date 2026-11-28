@@ -1,5 +1,5 @@
 import React, { useMemo, useEffect } from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import type { ReactEventHandlers } from "react-use-gesture/dist/types";
 
 const MARGIN_2 = "4px";

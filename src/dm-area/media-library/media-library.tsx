@@ -7,7 +7,7 @@ import useAsyncEffect from "@n1ru4l/use-async-effect";
 import { buildApiUrl } from "../../public-url";
 import { useGetIsMounted } from "../../hooks/use-get-is-mounted";
 import { useInvokeOnScrollEnd } from "../../hooks/use-invoke-on-scroll-end";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { ImageLightBoxModal } from "../../image-lightbox-modal";
 import { useShareImageAction } from "../../hooks/use-share-image-action";
 import { useSplashShareImageAction } from "../../hooks/use-splash-share-image-action";

@@ -1,5 +1,5 @@
 import * as React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import * as io from "io-ts";
 import { pipe, identity } from "fp-ts/function";
 import * as E from "fp-ts/Either";
@@ -21,7 +21,7 @@ import {
   NumberDecrementStepper,
   useToast,
 } from "@chakra-ui/react";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { ReactRelayContext, useFragment, useMutation } from "relay-hooks";
 import * as Icon from "../feather-icons";
 import { Toolbar } from "../toolbar";

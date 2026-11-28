@@ -1,5 +1,5 @@
 import React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { buildApiUrl } from "../../public-url";
 import { useShareImageAction } from "../../hooks/use-share-image-action";
 import * as Icon from "../../feather-icons";

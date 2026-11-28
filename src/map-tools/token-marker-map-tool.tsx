@@ -3,7 +3,7 @@ import { animated, SpringValue } from "@react-spring/three";
 import * as io from "io-ts";
 import { identity, pipe } from "fp-ts/function";
 import * as E from "fp-ts/Either";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useMutation } from "relay-hooks";
 import {
   PersistedStateModel,

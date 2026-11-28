@@ -1,6 +1,6 @@
 import React from "react";
-import styled from "@emotion/styled/macro";
-import graphql from "babel-plugin-relay/macro";
+import styled from "@emotion/styled";
+import { graphql } from "react-relay";
 import {
   Input,
   Flex,

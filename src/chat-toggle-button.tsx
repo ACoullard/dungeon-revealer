@@ -1,5 +1,5 @@
 import * as React from "react";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import * as Icon from "./feather-icons";
 import { darken } from "polished";
 

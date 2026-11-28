@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useNoteWindowActions } from "../token-info-aside";
 import { useWindowContext } from "../token-info-aside/token-info-aside";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { lighten } from "polished";
 
 const LINK_COLOR = "#044e54";

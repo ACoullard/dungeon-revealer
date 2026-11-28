@@ -1,6 +1,6 @@
 import React from "react";
 import * as ReactDom from "react-dom";
-import styled from "@emotion/styled/macro";
+import styled from "@emotion/styled";
 import { parseDocument } from "htmlparser2";
 import MonacoEditor, { useMonaco, Monaco } from "@monaco-editor/react";
 import type * as monacoEditor from "monaco-editor/esm/vs/editor/editor.api";
@@ -13,7 +13,7 @@ import { transparentize } from "polished";
 import * as Icon from "../../feather-icons";
 import { useSelectFileDialog } from "../../hooks/use-select-file-dialog";
 import { useAccessToken } from "../../hooks/use-access-token";
-import graphql from "babel-plugin-relay/macro";
+import { graphql } from "react-relay";
 import { useMutation, useQuery } from "relay-hooks";
 import { markdownEditor_noteCreateMutation } from "./__generated__/markdownEditor_noteCreateMutation.graphql";
 import { markdownEditor_asideNoteQuery } from "./__generated__/markdownEditor_asideNoteQuery.graphql";
