@@ -16,7 +16,7 @@ npm ci
 node scripts/prebuild.js                  # server/version.ts + .env
 node scripts/copy-monaco-editor-files.js  # public/monaco-editor
 npm run relay-compiler                    # src/**/__generated__ (rerun after changing graphql`` tags)
-npx vite build --base=./                  # REQUIRED once: server reads build/index.html + favicon at boot
+npm run build:frontend                    # only needed for :3000 / e2e; dev uses Vite on :4000
 ```
 
 ## Run

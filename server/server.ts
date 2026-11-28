@@ -7,6 +7,7 @@ import fs from "fs-extra";
 import http from "http";
 import { Server as SocketIOServer } from "socket.io";
 import busboy from "connect-busboy";
+import once from "lodash/once";
 import createFilesRouter from "./routes/files";
 import createMapRouter from "./routes/map";
 import { Maps } from "./maps";
@@ -52,12 +53,17 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
 
   app.use(busboy());
 
-  // Not sure if this is needed, Chrome seems to grab the favicon just fine anyway
-  // Maybe for cross-browser support
   app.use(logger("dev"));
-  app.use(
-    favicon(path.resolve(env.PUBLIC_PATH, "images", "icons", "favicon.ico")),
+  // The frontend build is absent in development, where Vite serves it.
+  const faviconPath = path.resolve(
+    env.PUBLIC_PATH,
+    "images",
+    "icons",
+    "favicon.ico",
   );
+  if (fs.existsSync(faviconPath)) {
+    app.use(favicon(faviconPath));
+  }
 
   // Needed to handle JSON posts, size limit of 50mb
   app.use(bodyParser.json({ limit: "50mb" }));
@@ -216,19 +222,27 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
 
   app.use("/api", apiRouter);
 
-  const indexHtml = path.join(env.PUBLIC_PATH, "index.html");
-  const indexHtmlContent = fs
-    .readFileSync(indexHtml, "utf-8")
-    .replace(/__PUBLIC_URL_PLACEHOLDER__/g, env.PUBLIC_URL)
-    .replace(/<base href="\/" \/>/, `<base href="${env.PUBLIC_URL}/" />`);
+  const indexHtmlPath = path.join(env.PUBLIC_PATH, "index.html");
+  const readIndexHtml = once(() =>
+    fs
+      .readFileSync(indexHtmlPath, "utf-8")
+      .replace(/__PUBLIC_URL_PLACEHOLDER__/g, env.PUBLIC_URL)
+      .replace(/<base href="\/" \/>/, `<base href="${env.PUBLIC_URL}/" />`),
+  );
+  const sendIndexHtml: RequestHandler = (_, res) => {
+    if (!fs.existsSync(indexHtmlPath)) {
+      res
+        .status(404)
+        .send(
+          "The frontend has not been built. Run `npm run build:frontend`, or use the Vite dev server (port 4000) during development.",
+        );
+      return;
+    }
+    res.send(readIndexHtml());
+  };
 
-  app.get("/", (_, res) => {
-    res.send(indexHtmlContent);
-  });
-
-  app.get("/dm", (_, res) => {
-    res.send(indexHtmlContent);
-  });
+  app.get("/", sendIndexHtml);
+  app.get("/dm", sendIndexHtml);
 
   // Consider all URLs under /public/ as static files, and return them raw.
   app.use(
