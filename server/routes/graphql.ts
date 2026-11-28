@@ -152,9 +152,8 @@ export default ({
     },
   });
 
-  // TODO: this should definitely be moved somewhere else
-  router.put("/files/(*)", (req, res) => {
-    const filePath = req.params["0"];
+  router.put("/files/*splat", (req, res) => {
+    const filePath = ([] as Array<string>).concat(req.params.splat).join("/");
     if (filePath.includes("..")) {
       throw new Error("Invalid request.");
     }

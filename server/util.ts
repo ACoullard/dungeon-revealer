@@ -110,6 +110,15 @@ export const createResourceTaskProcessor = () => {
 
 export type RequestWithRole = express.Request & { role: "DM" | "PC" | null };
 
+/** Named route parameters are always strings; only wildcards (`*name`) yield arrays. */
+export const routeParam = (request: express.Request, name: string): string => {
+  const value = request.params[name];
+  if (typeof value !== "string") {
+    throw new Error(`Route parameter "${name}" is not a string.`);
+  }
+  return value;
+};
+
 export type RoleMiddleware = {
   dm: express.RequestHandler;
   pc: express.RequestHandler;

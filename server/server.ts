@@ -2,7 +2,6 @@ import express from "express";
 import path from "path";
 import favicon from "serve-favicon";
 import logger from "morgan";
-import bodyParser from "body-parser";
 import fs from "fs-extra";
 import http from "http";
 import { Server as SocketIOServer } from "socket.io";
@@ -66,8 +65,8 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
   }
 
   // Needed to handle JSON posts, size limit of 50mb
-  app.use(bodyParser.json({ limit: "50mb" }));
-  app.use(bodyParser.urlencoded({ limit: "50mb", extended: true }));
+  app.use(express.json({ limit: "50mb" }));
+  app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
   const getRole = (password: string) => {
     let role: RequestWithRole["role"] = null;

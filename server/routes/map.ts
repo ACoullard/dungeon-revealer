@@ -7,6 +7,7 @@ import {
   handleUnexpectedError,
   receiveFileUpload,
   RequestWithRole,
+  routeParam,
   RoleMiddleware,
 } from "../util";
 
@@ -36,14 +37,14 @@ export default ({
   const router = express.Router();
 
   router.get("/map/:id/map", roleMiddleware.pc, (req, res) => {
-    const map = maps.get(req.params.id);
+    const map = maps.get(routeParam(req, "id"));
     if (!map) {
-      return respondMapDoesNotExist(res, req.params.id);
+      return respondMapDoesNotExist(res, routeParam(req, "id"));
     } else if (!map.mapPath) {
       return res.status(404).json({
         data: null,
         error: {
-          message: `Map with id '${req.params.id}' does not have a map image yet.`,
+          message: `Map with id '${routeParam(req, "id")}' does not have a map image yet.`,
           code: "ERR_MAP_NO_IMAGE",
         },
       });
@@ -53,14 +54,14 @@ export default ({
   });
 
   router.get("/map/:id/fog", roleMiddleware.dm, (req, res) => {
-    const map = maps.get(req.params.id);
+    const map = maps.get(routeParam(req, "id"));
     if (!map) {
-      return respondMapDoesNotExist(res, req.params.id);
+      return respondMapDoesNotExist(res, routeParam(req, "id"));
     } else if (!map.fogProgressPath) {
       return res.status(404).json({
         data: null,
         error: {
-          message: `Map with id '${req.params.id}' does not have a fog image yet.`,
+          message: `Map with id '${routeParam(req, "id")}' does not have a fog image yet.`,
           code: "ERR_MAP_NO_FOG",
         },
       });
@@ -69,14 +70,14 @@ export default ({
   });
 
   router.get("/map/:id/fog-live", roleMiddleware.pc, (req, res) => {
-    const map = maps.get(req.params.id);
+    const map = maps.get(routeParam(req, "id"));
     if (!map) {
-      return respondMapDoesNotExist(res, req.params.id);
+      return respondMapDoesNotExist(res, routeParam(req, "id"));
     } else if (!map.fogLivePath) {
       return res.status(404).json({
         data: null,
         error: {
-          message: `Map with id '${req.params.id}' does not have a fog image yet.`,
+          message: `Map with id '${routeParam(req, "id")}' does not have a fog image yet.`,
           code: "ERR_MAP_NO_FOG",
         },
       });
@@ -89,7 +90,7 @@ export default ({
     receiveFileUpload(req)
       .then(async (upload) => {
         if (upload === null) return respondNoFileSent(res);
-        const map = await maps.updateMapImage(req.params.id, {
+        const map = await maps.updateMapImage(routeParam(req, "id"), {
           filePath: upload.filePath,
           fileExtension: upload.fileExtension,
         });
@@ -103,7 +104,7 @@ export default ({
       .then(async (upload) => {
         if (upload === null) return respondNoFileSent(res);
         const map = await maps.updateFogProgressImage(
-          req.params.id,
+          routeParam(req, "id"),
           upload.filePath,
         );
         emitter.emit("invalidate", `Map:${map.id}`);
@@ -117,7 +118,7 @@ export default ({
       .then(async (upload) => {
         if (upload === null) return respondNoFileSent(res);
         const map = await maps.updateFogLiveImage(
-          req.params.id,
+          routeParam(req, "id"),
           upload.filePath,
         );
         settings.set("currentMapId", map.id);
@@ -138,9 +139,9 @@ export default ({
   });
 
   router.get("/map/:id", roleMiddleware.dm, (req, res) => {
-    const map = maps.get(req.params.id);
+    const map = maps.get(routeParam(req, "id"));
     if (!map) {
-      return respondMapDoesNotExist(res, req.params.id);
+      return respondMapDoesNotExist(res, routeParam(req, "id"));
     }
 
     return res.status(200).json({
@@ -149,9 +150,9 @@ export default ({
   });
 
   router.patch("/map/:id", roleMiddleware.dm, (req, res) => {
-    const map = maps.get(req.params.id);
+    const map = maps.get(routeParam(req, "id"));
     if (!map) {
-      return respondMapDoesNotExist(res, req.params.id);
+      return respondMapDoesNotExist(res, routeParam(req, "id"));
     }
     const updates: Partial<MapEntity> & { gridColor?: string } = {};
 
@@ -189,17 +190,19 @@ export default ({
 
   router.patch("/map/:id/token/:tokenId", roleMiddleware.pc, (req, res) => {
     const { role } = req as RequestWithRole;
-    const map = maps.get(req.params.id);
+    const map = maps.get(routeParam(req, "id"));
     if (!map) {
-      return respondMapDoesNotExist(res, req.params.id);
+      return respondMapDoesNotExist(res, routeParam(req, "id"));
     }
 
-    const token = map.tokens.find((token) => token.id === req.params.tokenId);
+    const token = map.tokens.find(
+      (token) => token.id === routeParam(req, "tokenId"),
+    );
     if (!token || (role === "PC" && token.isVisibleForPlayers === false)) {
       return res.status(404).json({
         data: null,
         error: {
-          message: `Token with id '${req.params.tokenId}' does not exist.`,
+          message: `Token with id '${routeParam(req, "tokenId")}' does not exist.`,
           code: "ERR_TOKEN_DOES_NOT_EXIST",
         },
       });
@@ -235,7 +238,7 @@ export default ({
     }
 
     maps
-      .updateToken(map.id, req.params.tokenId, updates)
+      .updateToken(map.id, routeParam(req, "tokenId"), updates)
       .then(({ map }) => {
         res.json({
           error: null,
