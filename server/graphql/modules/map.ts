@@ -4,7 +4,7 @@ import { pipe } from "fp-ts/lib/function";
 import * as E from "fp-ts/lib/Either";
 import * as io from "io-ts";
 import * as Relay from "./relay-spec";
-import { t } from "..";
+import { t } from "../types-factory";
 import * as lib from "../../map-lib";
 import { MapEntity, MapGridEntity, MapTokenEntity } from "../../maps";
 import { IntegerFromString } from "../../io-types/integer-from-string";

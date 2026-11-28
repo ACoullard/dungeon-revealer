@@ -313,5 +313,5 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
     });
   });
 
-  return { app, httpServer, io };
+  return { app, httpServer, io, db };
 };

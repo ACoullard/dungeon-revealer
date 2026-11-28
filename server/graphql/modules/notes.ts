@@ -7,7 +7,7 @@ import * as io from "io-ts";
 import first from "lodash/first";
 import * as Relay from "./relay-spec";
 import type { SubscriptionField } from "gqtx";
-import { t } from "..";
+import { t } from "../types-factory";
 import * as notes from "../../notes-lib";
 import * as util from "../../markdown-to-plain-text";
 import { IntegerFromString } from "../../io-types/integer-from-string";

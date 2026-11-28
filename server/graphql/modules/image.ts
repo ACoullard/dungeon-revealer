@@ -1,4 +1,4 @@
-import { t } from "..";
+import { t } from "../types-factory";
 import * as Relay from "./relay-spec";
 import * as io from "io-ts";
 import { flow, pipe } from "fp-ts/lib/function";

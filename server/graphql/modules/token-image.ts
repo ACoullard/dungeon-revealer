@@ -7,7 +7,7 @@ import * as lib from "../../token-image-lib";
 import { IntegerFromString } from "../../io-types/integer-from-string";
 import { applyDecoder } from "../../apply-decoder";
 import { TokenImageType } from "../../token-image-db";
-import { t } from "..";
+import { t } from "../types-factory";
 import * as Relay from "./relay-spec";
 
 export const TOKEN_IMAGE_URI = "TokenImage" as const;
