@@ -600,6 +600,7 @@ const DMMapFragment = graphql`
     }
     ...mapView_MapFragment
     ...pixiMapView_MapFragment
+    ...sharedTokenMenu_MapFragment
     ...mapContextMenuRenderer_MapFragment
     ...dmMap_GridSettingButton_MapFragment
     ...dmMap_GridConfigurator_MapFragment
@@ -1017,7 +1018,7 @@ export const DmMap = (props: {
         />
       )}
       {confirmDialogNode}
-      <SharedTokenMenu currentMapId={map.id} />
+      <SharedTokenMenu map={map} />
       <ContextMenuRenderer map={map} />
     </FlatContextProvider>
   );

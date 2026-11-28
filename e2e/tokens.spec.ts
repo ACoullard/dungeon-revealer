@@ -8,6 +8,7 @@ import {
   selectDmTool,
   uploadMapViaLibrary,
 } from "./support/map";
+import { renderers, selectRenderer } from "./support/renderer";
 
 const expectNear = (token: MapToken, [x, y]: readonly [number, number]) => {
   expect(Math.abs(token.x - x), `token x ${token.x} is near ${x}`).toBeLessThan(
@@ -18,26 +19,41 @@ const expectNear = (token: MapToken, [x, y]: readonly [number, number]) => {
   );
 };
 
-test("the DM adds, moves and deletes a token", async ({ page, request }) => {
-  const title = uniqueTitle("tokens");
-  await openDm(page);
-  await uploadMapViaLibrary(page, image.filePath, title);
-  const { id: mapId } = await findMapByTitle(request, title);
-  const tokens = async () => (await getMap(request, mapId)).tokens;
+for (const renderer of renderers) {
+  test.describe(`${renderer} renderer`, () => {
+    test.beforeEach(async ({ page }) => {
+      await selectRenderer(page, renderer);
+    });
 
-  await selectDmTool(page, "Token");
-  await clickOnMap(page, image, [400, 300]);
-  await expect.poll(async () => (await tokens()).length).toBe(1);
-  const [added] = await tokens();
-  expectNear(added, [400, 300]);
+    test("the DM adds, selects, moves and deletes a token", async ({
+      page,
+      request,
+    }) => {
+      const title = uniqueTitle("tokens");
+      await openDm(page);
+      await uploadMapViaLibrary(page, image.filePath, title);
+      const { id: mapId } = await findMapByTitle(request, title);
+      const tokens = async () => (await getMap(request, mapId)).tokens;
 
-  await selectDmTool(page, "Move");
-  // Grab the token off-center so the drag starts on the token, not its label.
-  await dragOnMap(page, image, [400, 340], [700, 640]);
-  await expect.poll(async () => (await tokens())[0].x).toBeGreaterThan(650);
-  expectNear((await tokens())[0], [700, 600]);
+      await selectDmTool(page, "Token");
+      await clickOnMap(page, image, [400, 300]);
+      await expect.poll(async () => (await tokens()).length).toBe(1);
+      const [added] = await tokens();
+      expectNear(added, [400, 300]);
 
-  await clickOnMap(page, image, [700, 640], { button: "right" });
-  await page.getByText("Delete", { exact: true }).click();
-  await expect.poll(async () => (await tokens()).length).toBe(0);
-});
+      await selectDmTool(page, "Move");
+      await clickOnMap(page, image, [400, 340]);
+      await expect(page.getByText("Token Properties")).toBeVisible();
+      await clickOnMap(page, image, [100, 100]);
+      await expect(page.getByText("Token Properties")).toBeHidden();
+      // Grab the token off-center so the drag starts on the token, not its label.
+      await dragOnMap(page, image, [400, 340], [700, 640]);
+      await expect.poll(async () => (await tokens())[0].x).toBeGreaterThan(650);
+      expectNear((await tokens())[0], [700, 600]);
+
+      await clickOnMap(page, image, [700, 640], { button: "right" });
+      await page.getByText("Delete", { exact: true }).click();
+      await expect.poll(async () => (await tokens()).length).toBe(0);
+    });
+  });
+}

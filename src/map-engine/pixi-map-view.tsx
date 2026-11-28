@@ -1,8 +1,9 @@
 import * as React from "react";
 import { graphql } from "react-relay";
-import { useFragment } from "relay-hooks";
+import { useFragment, useMutation } from "relay-hooks";
 import { useAccessToken } from "../hooks/use-access-token";
 import { IsDungeonMasterContext } from "../is-dungeon-master-context";
+import { useShowContextMenu } from "../map-context-menu";
 import type { MapTool } from "../map-tools/map-tool";
 import {
   AreaSelectContext,
@@ -10,10 +11,24 @@ import {
 } from "../map-tools/area-select-map-tool";
 import { BrushMapTool, BrushToolContext } from "../map-tools/brush-map-tool";
 import { ConfigureGridMapToolContext } from "../map-tools/configure-grid-map-tool";
+import {
+  TokenMarkerContext,
+  TokenMarkerMapTool,
+} from "../map-tools/token-marker-map-tool";
+import {
+  useTokenSelectionActions,
+  useTokenSelectionIds,
+} from "../shared-token-state";
+import {
+  UpdateTokenContext,
+  useApplyTokenChangesLocally,
+} from "../update-token-context";
 import type { MapControlInterface } from "./map-control";
-import { MapEngine } from "./map-engine";
+import { MapEngine, MapEngineEvents, Vector2D } from "./map-engine";
+import type { TokenData } from "./token-layer";
 import type { EngineTool } from "./tools";
 import type { pixiMapView_MapFragment$key } from "./__generated__/pixiMapView_MapFragment.graphql";
+import type { pixiMapViewMapTokenAddManyMutation } from "./__generated__/pixiMapViewMapTokenAddManyMutation.graphql";
 
 const PixiMapViewFragment = graphql`
   fragment pixiMapView_MapFragment on Map {
@@ -34,46 +49,129 @@ const PixiMapViewFragment = graphql`
     }
     fogProgressImageUrl
     fogLiveImageUrl
+    grid {
+      columnWidth
+    }
+    tokens {
+      id
+      x
+      y
+      radius
+      rotation
+      color
+      label
+      isLocked
+      isMovableByPlayers
+      isVisibleForPlayers
+      tokenImage {
+        url
+      }
+    }
+  }
+`;
+
+const MapTokenAddManyMutation = graphql`
+  mutation pixiMapViewMapTokenAddManyMutation($input: MapTokenAddManyInput!) {
+    mapTokenAddMany(input: $input)
   }
 `;
 
 const PAN_TOOL: EngineTool = { type: "pan" };
 
+/** Size of token labels without a grid, in image pixels. */
+const DEFAULT_COLUMN_WIDTH = 150;
+
 /** Translates the DM's tool selection and settings into an engine tool. */
-const useEngineTool = (activeTool: MapTool | null): EngineTool => {
+const useEngineTool = (
+  activeTool: MapTool | null,
+  mapId: string,
+): EngineTool => {
   // The tool contexts are only provided in the DM area.
   const brush = React.useContext(BrushToolContext) ?? null;
   const areaSelect = React.useContext(AreaSelectContext) ?? null;
   const grid = React.useContext(ConfigureGridMapToolContext) ?? null;
+  const tokenMarker = React.useContext(TokenMarkerContext) ?? null;
+  const [addTokens] = useMutation<pixiMapViewMapTokenAddManyMutation>(
+    MapTokenAddManyMutation,
+  );
 
   const fogMode = brush?.state.fogMode;
   const brushShape = brush?.state.brushShape;
   const brushSize = brush?.state.brushSize;
   const snapToGrid = areaSelect?.state.snapToGrid ?? false;
   const gridState = grid?.state ?? null;
+  const tokenMarkerState = tokenMarker?.state ?? null;
+  const setTokenMarkerState = tokenMarker?.setState;
 
-  return React.useMemo(() => {
-    if (fogMode === undefined || brushShape === undefined || !brushSize) {
-      return PAN_TOOL;
-    }
+  return React.useMemo((): EngineTool => {
     switch (activeTool?.id) {
       case BrushMapTool.id:
-        return {
-          type: "brush",
-          mode: fogMode,
-          shape: brushShape,
-          getSize: () => brushSize.get(),
-        };
+        return fogMode && brushShape && brushSize
+          ? {
+              type: "brush",
+              mode: fogMode,
+              shape: brushShape,
+              getSize: () => brushSize.get(),
+            }
+          : PAN_TOOL;
       case AreaSelectMapTool.id:
+        return fogMode
+          ? { type: "area", mode: fogMode, snap: snapToGrid ? gridState : null }
+          : PAN_TOOL;
+      case TokenMarkerMapTool.id: {
+        if (!tokenMarkerState || !setTokenMarkerState) {
+          return PAN_TOOL;
+        }
+        const state = tokenMarkerState;
         return {
-          type: "area",
-          mode: fogMode,
-          snap: snapToGrid ? gridState : null,
+          type: "token",
+          color: state.tokenColor,
+          getRadius: () => state.tokenRadius.get(),
+          onPlace: ([x, y]) => {
+            const text = state.includeTokenText ? state.tokenText : "";
+            const label = state.includeTokenCounter
+              ? `${text} ${state.tokenCounter}`
+              : text;
+            if (state.includeTokenCounter) {
+              setTokenMarkerState((state) => ({
+                ...state,
+                tokenCounter: state.tokenCounter + 1,
+              }));
+            }
+            addTokens({
+              variables: {
+                input: {
+                  mapId,
+                  tokens: [
+                    {
+                      color: state.tokenColor,
+                      radius: state.tokenRadius.get(),
+                      x,
+                      y,
+                      label: label.trim(),
+                    },
+                  ],
+                },
+              },
+            });
+          },
         };
+      }
       default:
         return PAN_TOOL;
     }
-  }, [activeTool, fogMode, brushShape, brushSize, snapToGrid, gridState]);
+  }, [
+    activeTool,
+    mapId,
+    fogMode,
+    brushShape,
+    brushSize,
+    snapToGrid,
+    gridState,
+    tokenMarkerState,
+    setTokenMarkerState,
+    addTokens,
+  ]);
 };
 
 export const PixiMapView = (props: {
@@ -137,12 +235,67 @@ export const PixiMapView = (props: {
     engine?.setFog({ url: fogUrl, opacity: props.fogOpacity });
   }, [engine, fogUrl, props.fogOpacity]);
 
+  const selectedTokenIds = useTokenSelectionIds();
+  const columnWidth = map.grid?.columnWidth ?? DEFAULT_COLUMN_WIDTH;
+  const tokens = React.useMemo(
+    () =>
+      map.tokens.map(({ tokenImage, ...token }): TokenData => ({
+        ...token,
+        imageUrl: tokenImage?.url ?? null,
+      })),
+    [map.tokens],
+  );
+  React.useEffect(() => {
+    engine?.setTokens(tokens, {
+      isDungeonMaster,
+      selectedIds: selectedTokenIds,
+      labelSize: columnWidth / 4,
+    });
+  }, [engine, tokens, isDungeonMaster, selectedTokenIds, columnWidth]);
+
+  const selection = useTokenSelectionActions();
+  const showContextMenu = useShowContextMenu();
+  const updateToken = React.useContext(UpdateTokenContext);
+  const applyTokenChangesLocally = useApplyTokenChangesLocally();
   const { onFogChange } = props;
   React.useEffect(() => {
-    engine?.setFogChangeListener(onFogChange ?? null);
-  }, [engine, onFogChange]);
+    if (!engine) {
+      return;
+    }
+    const toPosition = ([x, y]: Vector2D) => ({ x, y });
+    const events: MapEngineEvents = {
+      onFogChange,
+      onMapPointerDown: () => selection?.clear(),
+      onMapContextMenu: (client, image) =>
+        showContextMenu({
+          clientPosition: toPosition(client),
+          imagePosition: toPosition(image),
+          target: null,
+        }),
+      onTokenSelect: (id, toggle) =>
+        toggle ? selection?.toggle(id) : selection?.select(id),
+      onTokenContextMenu: (id, client, image) =>
+        showContextMenu({
+          clientPosition: toPosition(client),
+          imagePosition: toPosition(image),
+          target: { type: "token", id },
+        }),
+      onTokenMove: (id, [x, y]) => {
+        applyTokenChangesLocally(id, { x, y });
+        updateToken(id, { x, y });
+      },
+    };
+    engine.setEventHandlers(events);
+  }, [
+    engine,
+    onFogChange,
+    selection,
+    showContextMenu,
+    updateToken,
+    applyTokenChangesLocally,
+  ]);
 
-  const tool = useEngineTool(isDungeonMaster ? props.activeTool : null);
+  const tool = useEngineTool(isDungeonMaster ? props.activeTool : null, map.id);
   React.useEffect(() => {
     engine?.setTool(tool);
   }, [engine, tool]);
@@ -162,6 +315,7 @@ export const PixiMapView = (props: {
         fill: (mode) => engine.fillFog(mode),
         exportImage: () => engine.exportFog(),
       },
+      clientToImage: (point) => engine.clientToImage(point),
       getContext: () => null,
     };
     return () => {
@@ -173,6 +327,7 @@ export const PixiMapView = (props: {
     <div
       ref={hostRef}
       style={{ height: "100%", overflow: "hidden", touchAction: "none" }}
+      onContextMenu={(event) => event.preventDefault()}
     />
   );
 };

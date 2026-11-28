@@ -14,6 +14,8 @@ export type MapControlInterface = {
     /** Encodes the current fog as PNG. */
     exportImage: () => Promise<Blob>;
   };
+  /** Converts a position relative to the page viewport to image coordinates. */
+  clientToImage: (point: [number, number]) => [number, number];
   /** The three.js tool state; `null` with the Pixi renderer. */
   getContext: () => SharedMapToolState | null;
 };

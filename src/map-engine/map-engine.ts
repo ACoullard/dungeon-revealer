@@ -15,6 +15,12 @@ import { FogLayer } from "./fog-layer";
 import type { Vector2D } from "./fog-operations";
 import { loadImageBitmap } from "./load-image-bitmap";
 import { TileLayer, TileSource } from "./tile-layer";
+import {
+  TokenData,
+  TokenDisplayOptions,
+  TokenEvents,
+  TokenLayer,
+} from "./token-layer";
 import { createToolController, EngineTool, ToolController } from "./tools";
 
 export type { Vector2D };
@@ -33,6 +39,16 @@ export type MapImageSource = {
   tiles: TileSource | null;
 };
 
+export type MapEngineEvents = TokenEvents & {
+  /** Called with the encoded fog after each edit made with a tool. */
+  onFogChange?: (image: Blob) => void;
+  onMapPointerDown?: () => void;
+  onMapContextMenu?: (
+    clientPosition: Vector2D,
+    imagePosition: Vector2D,
+  ) => void;
+};
+
 export type FogSource = {
   /** Changing the URL reloads the fog, discarding edits. */
   url: string | null;
@@ -45,6 +61,18 @@ const MAXIMUM_TEXTURE_SIDE_LENGTH = 4096;
 const FIT_RATIO = 0.95;
 const ZOOM_STEP = 1.1;
 const ANIMATION_TIME = 200;
+/** Longer presses are not taps. */
+const MAXIMUM_TAP_DURATION = 300;
+/** Screen pixels the pointer may move during a tap. */
+const TAP_DISTANCE = 4;
+
+type Press = {
+  pointerId: number;
+  button: number;
+  startedAt: number;
+  startX: number;
+  startY: number;
+};
 
 /** A sprite showing a downscaled image across the whole map. */
 class StretchedImage {
@@ -103,14 +131,19 @@ export class MapEngine {
 
   private fogSource: FogSource = { url: null, opacity: 1 };
   private fog: FogLayer | null = null;
-  private fogChangeListener: ((image: Blob) => void) | null = null;
+  private tokenLayer: TokenLayer | null = null;
+  private tokens: {
+    tokens: ReadonlyArray<TokenData>;
+    options: TokenDisplayOptions;
+  } | null = null;
+  private events: MapEngineEvents = {};
   private isSavingFog = false;
   private hasUnsavedFog = false;
 
   private tool: EngineTool = { type: "pan" };
   private toolController: ToolController | null = null;
   private pointer: Vector2D | null = null;
-  private activePointerId: number | null = null;
+  private press: Press | null = null;
   private isAltPressed = false;
 
   constructor(host: HTMLElement, options: { authorization: string | null }) {
@@ -134,9 +167,14 @@ export class MapEngine {
     }
   }
 
-  /** Called with the encoded fog after each edit made with a tool. */
-  setFogChangeListener(listener: ((image: Blob) => void) | null) {
-    this.fogChangeListener = listener;
+  setEventHandlers(events: MapEngineEvents) {
+    this.events = events;
+    this.tokenLayer?.setEvents(events);
+  }
+
+  setTokens(tokens: ReadonlyArray<TokenData>, options: TokenDisplayOptions) {
+    this.tokens = { tokens, options };
+    this.tokenLayer?.setTokens(tokens, options);
   }
 
   setTool(tool: EngineTool) {
@@ -180,10 +218,16 @@ export class MapEngine {
     this.zoomBy(1 / ZOOM_STEP);
   }
 
-  /** Converts a position relative to the canvas to image coordinates. */
-  screenToImage([x, y]: Vector2D): Vector2D {
-    const point = this.viewport?.toWorld(x, y);
-    return point ? [point.x, point.y] : [0, 0];
+  /** Converts a position relative to the page viewport to image coordinates. */
+  clientToImage([x, y]: Vector2D): Vector2D {
+    const viewport = this.viewport;
+    const canvas = this.renderer?.canvas;
+    if (!viewport || !canvas) {
+      return [0, 0];
+    }
+    const bounds = canvas.getBoundingClientRect();
+    const point = viewport.toWorld(x - bounds.left, y - bounds.top);
+    return [point.x, point.y];
   }
 
   destroy() {
@@ -205,6 +249,7 @@ export class MapEngine {
     this.tileLayer?.destroy();
     this.fallbackImage?.destroy();
     this.fog?.destroy();
+    this.tokenLayer?.destroy();
     this.stage.destroy({ children: true });
     this.renderer?.canvas.remove();
     this.renderer?.destroy();
@@ -234,13 +279,35 @@ export class MapEngine {
       ticker: this.ticker,
       passiveWheel: false,
     });
-    viewport.drag().pinch().wheel().decelerate({ friction: 0.9 });
+    // The right mouse button opens context menus.
+    viewport
+      .drag({ mouseButtons: "left-middle" })
+      .pinch()
+      .wheel()
+      .decelerate({ friction: 0.9 });
     this.fog = new FogLayer({
       renderer,
       authorization: this.authorization,
       onChange: this.requestRender,
     });
-    viewport.addChild(this.mapLayer, this.fog.sprite, this.preview);
+    this.tokenLayer = new TokenLayer({
+      authorization: this.authorization,
+      onChange: this.requestRender,
+      toImage: (point) => {
+        const world = viewport.toWorld(point);
+        return [world.x, world.y];
+      },
+    });
+    this.tokenLayer.setEvents(this.events);
+    if (this.tokens) {
+      this.tokenLayer.setTokens(this.tokens.tokens, this.tokens.options);
+    }
+    viewport.addChild(
+      this.mapLayer,
+      this.fog.sprite,
+      this.tokenLayer,
+      this.preview,
+    );
     this.stage.addChild(viewport);
     this.viewport = viewport;
 
@@ -276,6 +343,7 @@ export class MapEngine {
       viewport.getVisibleBounds(),
       viewport.scale.x * renderer.resolution,
     );
+    this.tokenLayer?.setResolution(viewport.scale.x * renderer.resolution);
     this.preview.clear();
     if (!this.isAltPressed) {
       this.toolController?.drawPreview(
@@ -297,31 +365,53 @@ export class MapEngine {
   }
 
   private onPointerDown = (event: FederatedPointerEvent) => {
-    if (
-      event.button !== 0 ||
-      this.isAltPressed ||
-      this.activePointerId !== null
-    ) {
+    if (this.press) {
       return;
     }
-    this.activePointerId = event.pointerId;
-    this.toolController?.pointerDown(this.toImage(event));
+    this.press = {
+      pointerId: event.pointerId,
+      button: event.button,
+      startedAt: performance.now(),
+      startX: event.global.x,
+      startY: event.global.y,
+    };
+    if (event.button !== 0) {
+      return;
+    }
+    this.events.onMapPointerDown?.();
+    if (!this.isAltPressed) {
+      this.toolController?.pointerDown(this.toImage(event));
+    }
   };
 
   private onPointerMove = (event: FederatedPointerEvent) => {
     this.pointer = this.toImage(event);
-    if (event.pointerId === this.activePointerId) {
+    if (
+      event.pointerId === this.press?.pointerId &&
+      this.press.button === 0 &&
+      !this.isAltPressed
+    ) {
       this.toolController?.pointerMove(this.pointer);
     }
     this.requestRender();
   };
 
   private onPointerUp = (event: FederatedPointerEvent) => {
-    if (event.pointerId !== this.activePointerId) {
+    const press = this.press;
+    if (event.pointerId !== press?.pointerId) {
       return;
     }
-    this.activePointerId = null;
-    this.toolController?.pointerUp(this.toImage(event));
+    this.press = null;
+    const isTap =
+      performance.now() - press.startedAt < MAXIMUM_TAP_DURATION &&
+      Math.hypot(event.global.x - press.startX, event.global.y - press.startY) <
+        TAP_DISTANCE;
+    const point = this.toImage(event);
+    if (press.button === 0 && !this.isAltPressed) {
+      this.toolController?.pointerUp(point, isTap);
+    } else if (press.button === 2 && isTap) {
+      this.events.onMapContextMenu?.([event.clientX, event.clientY], point);
+    }
     this.requestRender();
   };
 
@@ -332,7 +422,7 @@ export class MapEngine {
 
   private onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
-      this.activePointerId = null;
+      this.press = null;
       this.toolController?.cancel();
       this.requestRender();
     } else if (event.key === "Alt") {
@@ -375,7 +465,7 @@ export class MapEngine {
       return;
     }
     this.toolController?.cancel();
-    this.activePointerId = null;
+    this.press = null;
     this.toolController = createToolController(this.tool, {
       fog,
       onFogEdited: this.saveFog,
@@ -395,7 +485,7 @@ export class MapEngine {
     this.exportFog()
       .then((image) => {
         if (!this.destroyed) {
-          this.fogChangeListener?.(image);
+          this.events.onFogChange?.(image);
         }
       })
       .catch((error) => console.error(error))

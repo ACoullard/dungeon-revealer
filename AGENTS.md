@@ -6,8 +6,9 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 
 - `server/`: Express + Socket.IO + GraphQL (gqtx, live queries) backend, TypeScript. Data in SQLite + files under `DATA_DIRECTORY` (default `./data`).
 - Map tiles: `server/map-tiles.ts` generates DeepZoom pyramids (sharp) in the background into `maps/<id>/tiles/<content-hash>/`, exposed as `Map.mapImage.tiles`. Delete a `tiles/` folder to force regeneration.
+- Token selection (`src/shared-token-state.tsx`) holds token ids; `src/shared-token-menu.tsx` builds the property panel from Relay data and applies edits to the Relay store immediately (`useApplyTokenChangesLocally`).
 - `src/`: React 17 frontend (Vite 8, Relay 21 via `relay-hooks`, Chakra 1 + Emotion). `graphql` tags are compiled by `babel-plugin-relay` (see `vite.config.mts`, `relay.config.js`). Map renderer: `src/map-view.tsx` (three.js, default), tools in `src/map-tools/`, DM UI in `src/dm-area/`.
-- New map renderer: `src/map-engine/` (imperative PixiJS 8 `MapEngine` + `pixi-map-view.tsx` wrapper). Enable with `?renderer=pixi` (remembered in localStorage `mapRenderer`; `?renderer=three` switches back). So far: tiles, pan/zoom, fog editing (Brush, Area, Shroud/Clear All, Send). The fog is a GPU render texture mirrored by a worker (`fog.worker.ts`) that replays each edit on an OffscreenCanvas and encodes the PNG.
+- New map renderer: `src/map-engine/` (imperative PixiJS 8 `MapEngine` + `pixi-map-view.tsx` wrapper). Enable with `?renderer=pixi` (remembered in localStorage `mapRenderer`; `?renderer=three` switches back). So far: tiles, pan/zoom, fog editing (Brush, Area, Shroud/Clear All, Send), tokens (select, drag, context menu, Token tool). The fog is a GPU render texture mirrored by a worker (`fog.worker.ts`) that replays each edit on an OffscreenCanvas and encodes the PNG.
 - `type-definitions.graphql`: schema used by relay-compiler. Regenerate with `npm run write-schema` after server schema changes.
 - `src/**/__generated__`, `server/version.ts`, `.env`, `public/monaco-editor`, `build/`: generated, gitignored.
 

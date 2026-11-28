@@ -564,11 +564,11 @@ const TokenRenderer = (props: {
           firstTimeStamp.current = null;
 
           if (event.ctrlKey) {
-            tokenSelection.toggleItem(props.id, store);
+            tokenSelection.toggleItem(props.id);
           } else {
             // left mouse
             if (event.button === 0) {
-              tokenSelection.setSelectedItem(props.id, store);
+              tokenSelection.setSelectedItem(props.id);
             }
 
             if (event.button === 2) {
@@ -1567,6 +1567,8 @@ const MapViewRenderer = (props: {
           },
           exportImage: () => canvasToBlob(fogCanvas),
         },
+        clientToImage: (point) =>
+          toolContext.helper.coordinates.screenToImage(point),
         getContext: () => toolContext,
       };
     }

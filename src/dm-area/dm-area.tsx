@@ -353,15 +353,11 @@ const Content = ({
             if (!file?.type.match(/image/)) {
               return;
             }
-            const context = controlRef.current?.getContext();
-
-            if (!context) {
+            const control = controlRef.current;
+            if (!control) {
               return;
             }
-            const coords = context.helper.coordinates.screenToImage([
-              ev.clientX,
-              ev.clientY,
-            ]);
+            const coords = control.clientToImage([ev.clientX, ev.clientY]);
 
             const addTokenWithImageId = (tokenImageId: string) => {
               commitMutation<dmAreaTokenAddManyMutation>(relayEnvironment, {

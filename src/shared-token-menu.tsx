@@ -1,9 +1,9 @@
 import * as React from "react";
 import { animated, to } from "@react-spring/web";
 import { Box } from "@chakra-ui/react";
-import { useControls, useCreateStore, LevaInputs } from "leva";
+import { buttonGroup, useControls, useCreateStore, LevaInputs } from "leva";
 import { graphql } from "react-relay";
-import { useMutation, useQuery } from "relay-hooks";
+import { useFragment, useMutation, useQuery } from "relay-hooks";
 import create from "zustand";
 import { persist } from "zustand/middleware";
 import * as Json from "fp-ts/Json";
@@ -16,15 +16,19 @@ import { useSelectedItems } from "./shared-token-state";
 import { levaPluginTokenImage } from "./leva-plugin/leva-plugin-token-image";
 import type { sharedTokenMenuUpdateManyMapTokenMutation } from "./__generated__/sharedTokenMenuUpdateManyMapTokenMutation.graphql";
 import type { sharedTokenMenuReferenceNoteQuery } from "./__generated__/sharedTokenMenuReferenceNoteQuery.graphql";
-
-import { State, StoreType } from "leva/dist/declarations/src/types";
 import { levaPluginNotePreview } from "./leva-plugin/leva-plugin-note-preview";
-
-const firstMapValue = <TItemValue,>(map: Map<any, TItemValue>): TItemValue =>
-  map.values().next().value as TItemValue;
-
-const referenceIdSelector = (state: State): string | null =>
-  (state.data["referenceId"] as any)?.value ?? null;
+import { levaPluginNoteReference } from "./leva-plugin/leva-plugin-note-reference";
+import {
+  TokenChanges,
+  UpdateTokenContext,
+  useApplyTokenChangesLocally,
+} from "./update-token-context";
+import { useDebounceCallback } from "./hooks/use-debounce-callback";
+import type {
+  sharedTokenMenu_MapFragment$data,
+  sharedTokenMenu_MapFragment$key,
+} from "./__generated__/sharedTokenMenu_MapFragment.graphql";
+import type { sharedTokenMenu_TokenFragment$key } from "./__generated__/sharedTokenMenu_TokenFragment.graphql";
 
 const TokenMenuExpandedStateModel = io.type({
   isTokenNoteDescriptionExpanded: io.boolean,
@@ -94,9 +98,53 @@ const tokenNoteDescriptionStateSelector = (state: TokenMenuExpandedState) =>
 const useTokenNoteDescriptionState = () =>
   useTokenMenuExpandedState(tokenNoteDescriptionStateSelector);
 
-export const SharedTokenMenu = (props: { currentMapId: string }) => {
+const SharedTokenMenuMapFragment = graphql`
+  fragment sharedTokenMenu_MapFragment on Map {
+    id
+    grid {
+      columnWidth
+    }
+    tokens {
+      id
+      color
+      isVisibleForPlayers
+      isMovableByPlayers
+      tokenImage {
+        id
+      }
+      ...sharedTokenMenu_TokenFragment
+    }
+  }
+`;
+
+const SharedTokenMenuTokenFragment = graphql`
+  fragment sharedTokenMenu_TokenFragment on MapToken {
+    id
+    x
+    y
+    color
+    radius
+    label
+    rotation
+    isLocked
+    isMovableByPlayers
+    isVisibleForPlayers
+    tokenImage {
+      id
+    }
+    referenceId
+  }
+`;
+
+export const SharedTokenMenu = (props: {
+  map: sharedTokenMenu_MapFragment$key;
+}) => {
   const chatPosition = React.useContext(ChatPositionContext);
+  const map = useFragment(SharedTokenMenuMapFragment, props.map);
   const [selectedItems] = useSelectedItems();
+  const selectedTokens = map.tokens.filter((token) =>
+    selectedItems.has(token.id),
+  );
 
   return (
     <animated.div
@@ -113,10 +161,14 @@ export const SharedTokenMenu = (props: { currentMapId: string }) => {
       }}
       onKeyDown={(ev) => ev.stopPropagation()}
     >
-      {selectedItems.size === 0 ? null : selectedItems.size === 1 ? (
-        <SingleTokenPanels store={firstMapValue(selectedItems)} />
+      {selectedTokens.length === 0 ? null : selectedTokens.length === 1 ? (
+        <SingleTokenPanels
+          key={selectedTokens[0].id}
+          token={selectedTokens[0]}
+          columnWidth={map.grid?.columnWidth ?? null}
+        />
       ) : (
-        <MultiTokenPanel currentMapId={props.currentMapId} />
+        <MultiTokenPanel currentMapId={map.id} tokens={selectedTokens} />
       )}
     </animated.div>
   );
@@ -193,16 +245,222 @@ const NoteAsidePreview = (props: { noteId: string }) => {
   );
 };
 
-const SingleTokenPanels = (props: { store: StoreType }) => {
-  const referenceId = props.store.useStore(referenceIdSelector);
+type EditedField = "position" | "radius" | "rotation" | "color";
+
+const SingleTokenPanels = (props: {
+  token: sharedTokenMenu_TokenFragment$key;
+  columnWidth: number | null;
+}) => {
+  const token = useFragment(SharedTokenMenuTokenFragment, props.token);
+  const updateToken = React.useContext(UpdateTokenContext);
+  const applyLocally = useApplyTokenChangesLocally();
+  const tokenId = token.id;
+
+  /** Fields being edited in the panel are not overwritten by server updates. */
+  const editedFields = React.useRef(new Set<EditedField>()).current;
+  const pendingChanges = React.useRef<TokenChanges>({});
+  const save = useDebounceCallback(() => {
+    updateToken(tokenId, pendingChanges.current);
+    pendingChanges.current = {};
+  }, 100);
+  const change = (changes: TokenChanges) => {
+    applyLocally(tokenId, changes);
+    Object.assign(pendingChanges.current, changes);
+    save();
+  };
+  const changeRef = React.useRef(change);
+  const columnWidthRef = React.useRef(props.columnWidth ?? 150);
+  React.useEffect(() => {
+    changeRef.current = change;
+    columnWidthRef.current = props.columnWidth ?? 150;
+  });
+
+  const editHandlers = (field: EditedField) => ({
+    onEditStart: () => editedFields.add(field),
+    onEditEnd: () => editedFields.delete(field),
+  });
+
+  const store = useCreateStore();
+  const [, setValues] = useControls(
+    () => ({
+      position: {
+        type: LevaInputs.VECTOR2D,
+        label: "Position",
+        value: [token.x, token.y],
+        step: 1,
+        onChange: ([x, y]: [number, number], _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ x, y });
+          }
+        },
+        ...editHandlers("position"),
+      },
+      radius: {
+        type: LevaInputs.NUMBER,
+        label: "Size",
+        value: token.radius,
+        step: 1,
+        min: 1,
+        onChange: (radius: number, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ radius });
+          }
+        },
+        ...editHandlers("radius"),
+      },
+      radiusOptions: buttonGroup({
+        label: null,
+        opts: Object.fromEntries(
+          [0.25, 0.5, 1, 2, 3].map((factor) => [
+            `${factor}x`,
+            () =>
+              changeRef.current({
+                radius: (columnWidthRef.current / 2) * factor * 0.9,
+              }),
+          ]),
+        ),
+      }),
+      rotation: {
+        type: LevaInputs.NUMBER,
+        label: "Rotation",
+        min: 0,
+        max: 360,
+        step: 1,
+        value: token.rotation,
+        onChange: (rotation: number, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ rotation });
+          }
+        },
+        ...editHandlers("rotation"),
+      },
+      isLocked: {
+        type: LevaInputs.BOOLEAN,
+        label: "Position locked",
+        value: token.isLocked,
+        onChange: (isLocked: boolean, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ isLocked });
+          }
+        },
+        transient: false,
+      },
+      text: {
+        type: LevaInputs.STRING,
+        label: "Title",
+        value: token.label,
+        onChange: (label: string, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ label });
+          }
+        },
+        transient: false,
+      },
+      color: {
+        type: LevaInputs.COLOR,
+        label: "Color",
+        value: token.color ?? "rgb(255, 255, 255)",
+        onChange: (color: string, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ color });
+          }
+        },
+        transient: false,
+        ...editHandlers("color"),
+      },
+      isVisibleForPlayers: {
+        type: LevaInputs.BOOLEAN,
+        label: "Visible to players",
+        value: token.isVisibleForPlayers,
+        onChange: (isVisibleForPlayers: boolean, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ isVisibleForPlayers });
+          }
+        },
+        transient: false,
+      },
+      isMovableByPlayers: {
+        type: LevaInputs.BOOLEAN,
+        label: "Movable by players",
+        value: token.isMovableByPlayers,
+        onChange: (isMovableByPlayers: boolean, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ isMovableByPlayers });
+          }
+        },
+        transient: false,
+      },
+      referenceId: levaPluginNoteReference({
+        value: token.referenceId ?? null,
+        onChange: (referenceId: string | null, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({
+              reference: referenceId ? { type: "note", id: referenceId } : null,
+            });
+          }
+        },
+        transient: false,
+      }),
+      tokenImageId: levaPluginTokenImage({
+        value: token.tokenImage?.id ?? null,
+        onChange: (tokenImageId: null | string, _, { initial, fromPanel }) => {
+          if (!initial && fromPanel) {
+            changeRef.current({ tokenImageId });
+          }
+        },
+        transient: false,
+      }),
+    }),
+    { store },
+  );
+
+  React.useEffect(() => {
+    const values: Record<string, unknown> = {
+      text: token.label,
+      isLocked: token.isLocked,
+      isMovableByPlayers: token.isMovableByPlayers,
+      isVisibleForPlayers: token.isVisibleForPlayers,
+      referenceId: token.referenceId ?? null,
+      tokenImageId: token.tokenImage?.id ?? null,
+    };
+    if (!editedFields.has("position")) {
+      values.position = [token.x, token.y];
+    }
+    if (!editedFields.has("radius")) {
+      values.radius = token.radius;
+    }
+    if (!editedFields.has("rotation")) {
+      values.rotation = token.rotation;
+    }
+    if (!editedFields.has("color")) {
+      values.color = token.color;
+    }
+    setValues(values);
+  }, [
+    setValues,
+    editedFields,
+    token.x,
+    token.y,
+    token.radius,
+    token.rotation,
+    token.label,
+    token.color,
+    token.isLocked,
+    token.isMovableByPlayers,
+    token.isVisibleForPlayers,
+    token.referenceId,
+    token.tokenImage?.id,
+  ]);
 
   const [show, setShow] = useTokenMenuState();
 
   return (
     <>
-      {referenceId == null ? null : <NoteAsidePreview noteId={referenceId} />}
+      {token.referenceId == null ? null : (
+        <NoteAsidePreview noteId={token.referenceId} />
+      )}
       <ThemedLevaPanel
-        store={props.store}
+        store={store}
         fill={true}
         hideCopyButton
         titleBar={{
@@ -227,113 +485,94 @@ const SharedTokenMenuUpdateManyMapTokenMutation = graphql`
   }
 `;
 
-const MultiTokenPanel = (props: { currentMapId: string }) => {
+/** Lets the image picker offer any image while some selected tokens have one. */
+const SOME_TOKEN_IMAGE =
+  "__ID_THAT_WILL_NOT_COLLIDE_SO_WE_CAN_CHOOSE_ANY_IMAGE__";
+
+const MultiTokenPanel = (props: {
+  currentMapId: string;
+  tokens: sharedTokenMenu_MapFragment$data["tokens"];
+}) => {
   const store = useCreateStore();
-  const [selectedItems] = useSelectedItems();
-
-  const allSelectedItemsRef = React.useRef(selectedItems);
-  React.useEffect(() => {
-    allSelectedItemsRef.current = selectedItems;
-  });
-
-  let tokenImageId: null | string = null;
-  for (const store of selectedItems.values()) {
-    const currentTokenImageId = store.get("tokenImageId");
-    if (currentTokenImageId) {
-      tokenImageId = "__ID_THAT_WILL_NOT_COLLIDE_SO_WE_CAN_CHOOSE_ANY_IMAGE__";
-      break;
-    }
-  }
-
+  const applyLocally = useApplyTokenChangesLocally();
   const [mutate] = useMutation<sharedTokenMenuUpdateManyMapTokenMutation>(
     SharedTokenMenuUpdateManyMapTokenMutation,
   );
 
+  const tokenIdsRef = React.useRef(props.tokens.map((token) => token.id));
+  React.useEffect(() => {
+    tokenIdsRef.current = props.tokens.map((token) => token.id);
+  });
+
+  const tokenImageId = props.tokens.some((token) => token.tokenImage)
+    ? SOME_TOKEN_IMAGE
+    : null;
+
+  const update = (
+    properties: sharedTokenMenuUpdateManyMapTokenMutation["variables"]["input"]["properties"],
+  ) =>
+    mutate({
+      variables: {
+        input: {
+          mapId: props.currentMapId,
+          tokenIds: tokenIdsRef.current,
+          properties,
+        },
+      },
+    });
+  const applyToAll = (changes: TokenChanges) => {
+    for (const id of tokenIdsRef.current) {
+      applyLocally(id, changes);
+    }
+  };
+  const actionsRef = React.useRef({ update, applyToAll });
+  React.useEffect(() => {
+    actionsRef.current = { update, applyToAll };
+  });
+
   const [, set] = useControls(
     () => {
-      const [firstItem] = selectedItems.values();
-
+      const [firstToken] = props.tokens;
       return {
         color: {
           type: LevaInputs.COLOR,
           label: "Color",
-          value: firstItem.get("color"),
+          value: firstToken.color,
           onChange: (color: string, _, { initial, fromPanel }) => {
-            if (initial || !fromPanel) {
-              return;
-            }
-            for (const store of allSelectedItemsRef.current.values()) {
-              store.set({ color }, false);
+            if (!initial && fromPanel) {
+              actionsRef.current.applyToAll({ color });
             }
           },
-          onEditEnd: (color: string) => {
-            mutate({
-              variables: {
-                input: {
-                  mapId: props.currentMapId,
-                  tokenIds: Array.from(allSelectedItemsRef.current.keys()),
-                  properties: {
-                    color,
-                  },
-                },
-              },
-            });
-          },
+          onEditEnd: (color: string) => actionsRef.current.update({ color }),
         },
         isVisibleForPlayers: {
           type: LevaInputs.BOOLEAN,
           label: "Visible to players",
-          value: firstItem.get("isVisibleForPlayers"),
+          value: firstToken.isVisibleForPlayers,
           onChange: (
             isVisibleForPlayers: boolean,
             _,
             { initial, fromPanel },
           ) => {
-            if (initial || !fromPanel) {
-              return;
+            if (!initial && fromPanel) {
+              actionsRef.current.applyToAll({ isVisibleForPlayers });
+              actionsRef.current.update({ isVisibleForPlayers });
             }
-            for (const store of allSelectedItemsRef.current.values()) {
-              store.set({ isVisibleForPlayers }, false);
-            }
-            mutate({
-              variables: {
-                input: {
-                  mapId: props.currentMapId,
-                  tokenIds: Array.from(allSelectedItemsRef.current.keys()),
-                  properties: {
-                    isVisibleForPlayers,
-                  },
-                },
-              },
-            });
           },
         },
         isMovableByPlayers: {
           type: LevaInputs.BOOLEAN,
           label: "Movable by players",
-          value: firstItem.get("isMovableByPlayers"),
+          value: firstToken.isMovableByPlayers,
           onChange: (
             isMovableByPlayers: boolean,
             _,
             { initial, fromPanel },
           ) => {
-            if (initial || !fromPanel) {
-              return;
+            if (!initial && fromPanel) {
+              actionsRef.current.applyToAll({ isMovableByPlayers });
+              actionsRef.current.update({ isMovableByPlayers });
             }
-            for (const store of allSelectedItemsRef.current.values()) {
-              store.set({ isMovableByPlayers }, false);
-            }
-            mutate({
-              variables: {
-                input: {
-                  mapId: props.currentMapId,
-                  tokenIds: Array.from(allSelectedItemsRef.current.keys()),
-                  properties: {
-                    isMovableByPlayers,
-                  },
-                },
-              },
-            });
           },
         },
         tokenImageId: levaPluginTokenImage({
@@ -343,23 +582,9 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
             _,
             { initial, fromPanel },
           ) => {
-            if (initial || !fromPanel) {
-              return;
+            if (!initial && fromPanel) {
+              actionsRef.current.update({ tokenImageId });
             }
-            for (const store of allSelectedItemsRef.current.values()) {
-              store.set({ tokenImageId }, false);
-            }
-            mutate({
-              variables: {
-                input: {
-                  mapId: props.currentMapId,
-                  tokenIds: Array.from(allSelectedItemsRef.current.keys()),
-                  properties: {
-                    tokenImageId,
-                  },
-                },
-              },
-            });
           },
           transient: false,
         }),
@@ -368,10 +593,11 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
     { store },
   );
 
-  // Workaround as dependency array does not seem to work atm :(
   React.useEffect(() => {
     set({ tokenImageId });
-  }, [tokenImageId]);
+  }, [set, tokenImageId]);
+
+  const selectedCount = props.tokens.length;
 
   const [show, setShow] = useTokenMenuState();
 
@@ -383,7 +609,7 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
       titleBar={{
         filter: false,
         drag: false,
-        title: `${selectedItems.size} Token selected`,
+        title: `${selectedCount} Token selected`,
       }}
       collapsed={{
         collapsed: !show,

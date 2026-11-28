@@ -1,41 +1,41 @@
 import * as React from "react";
 import create from "zustand";
 import shallow from "zustand/shallow";
-import { StoreType as LevaStoreType } from "leva/dist/declarations/src/types";
 
 export type SharedTokenStateStore = {
-  selectedItems: Map<string, LevaStoreType>;
-  toggleSelectItem: (tokenId: string, store: LevaStoreType) => void;
-  setSelectedItem: (tokenId: string, store: LevaStoreType) => void;
+  /** Ids of the selected tokens. */
+  selectedItems: ReadonlySet<string>;
+  toggleSelectItem: (tokenId: string) => void;
+  setSelectedItem: (tokenId: string) => void;
   clearSelectedItems: () => void;
   removeSelectItem: (tokenId: string) => void;
 };
 
 const createStore = () =>
   create<SharedTokenStateStore>((set, get) => ({
-    selectedItems: new Map(),
-    toggleSelectItem: (tokenId, store) => {
-      const selectedItems = new Map(get().selectedItems);
+    selectedItems: new Set(),
+    toggleSelectItem: (tokenId) => {
+      const selectedItems = new Set(get().selectedItems);
       if (selectedItems.has(tokenId)) {
         selectedItems.delete(tokenId);
       } else {
-        selectedItems.set(tokenId, store);
+        selectedItems.add(tokenId);
       }
       set({ selectedItems });
     },
-    setSelectedItem: (tokenId, store) => {
-      set({ selectedItems: new Map([[tokenId, store]]) });
+    setSelectedItem: (tokenId) => {
+      set({ selectedItems: new Set([tokenId]) });
     },
     clearSelectedItems: () => {
       const state = get();
       if (state.selectedItems.size) {
-        set({ selectedItems: new Map() });
+        set({ selectedItems: new Set() });
       }
     },
     removeSelectItem: (tokenId) => {
       const state = get();
       if (state.selectedItems.has(tokenId)) {
-        const selectedItems = new Map(state.selectedItems);
+        const selectedItems = new Set(state.selectedItems);
         selectedItems.delete(tokenId);
         set({ selectedItems });
       }
@@ -125,3 +125,20 @@ const selectedItemsSelector = (store: SharedTokenStateStore) =>
   [store.selectedItems, store.clearSelectedItems] as const;
 export const useSelectedItems = () =>
   useSharedTokenStateStoreStrict()(selectedItemsSelector, shallow);
+
+const emptySelection: ReadonlySet<string> = new Set();
+const selectionSelector = (store: SharedTokenStateStore) => store.selectedItems;
+
+/** The selected token ids; empty where tokens cannot be selected. */
+export const useTokenSelectionIds = () =>
+  useSharedTokenStateStore()?.(selectionSelector) ?? emptySelection;
+
+const selectionActionsSelector = (store: SharedTokenStateStore) => ({
+  select: store.setSelectedItem,
+  toggle: store.toggleSelectItem,
+  clear: store.clearSelectedItems,
+});
+
+/** `null` where tokens cannot be selected. */
+export const useTokenSelectionActions = () =>
+  useSharedTokenStateStore()?.(selectionActionsSelector, shallow) ?? null;
