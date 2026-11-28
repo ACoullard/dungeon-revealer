@@ -226,8 +226,8 @@ const Content = ({
         return;
       }
 
-      if (sendLiveMapTaskRef.current) {
-        sendLiveMapTaskRef.current.abort();
+      if (sendProgressFogTaskRef.current) {
+        sendProgressFogTaskRef.current.abort();
       }
       const blob = await new Promise<Blob>((res) => {
         canvas.toBlob((blob) => {
