@@ -1567,6 +1567,13 @@ const MapViewRenderer = (props: {
           },
           exportImage: () => canvasToBlob(fogCanvas),
         },
+        exportImage: () => {
+          const canvas = new OffscreenCanvas(mapCanvas.width, mapCanvas.height);
+          const context = canvas.getContext("2d")!;
+          context.drawImage(mapCanvas, 0, 0);
+          context.drawImage(fogCanvas, 0, 0);
+          return canvas.convertToBlob();
+        },
         clientToImage: (point) =>
           toolContext.helper.coordinates.screenToImage(point),
         getContext: () => toolContext,

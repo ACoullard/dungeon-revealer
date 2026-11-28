@@ -12,6 +12,8 @@ import {
 import { Viewport } from "pixi-viewport";
 import type { FogMode } from "../canvas-draw-utilities";
 import { FogLayer } from "./fog-layer";
+import { GridLayer, GridSource } from "./grid-layer";
+import { PingLayer } from "./ping-layer";
 import type { Vector2D } from "./fog-operations";
 import { loadImageBitmap } from "./load-image-bitmap";
 import { TileLayer, TileSource } from "./tile-layer";
@@ -23,7 +25,7 @@ import {
 } from "./token-layer";
 import { createToolController, EngineTool, ToolController } from "./tools";
 
-export type { Vector2D };
+export type { GridSource, Vector2D };
 
 type Size = { width: number; height: number };
 
@@ -47,6 +49,8 @@ export type MapEngineEvents = TokenEvents & {
     clientPosition: Vector2D,
     imagePosition: Vector2D,
   ) => void;
+  /** Called when the map is pressed and held without moving. */
+  onMapHold?: (position: Vector2D) => void;
 };
 
 export type FogSource = {
@@ -119,7 +123,10 @@ export class MapEngine {
   private readonly ticker = new Ticker();
   private readonly stage = new Container();
   private readonly mapLayer = new Container();
+  private readonly gridLayer = new GridLayer();
+  private readonly pingLayer = new PingLayer();
   private readonly preview = new Graphics();
+  private grid: GridSource | null = null;
   private destroyed = false;
   private needsRender = true;
 
@@ -142,8 +149,10 @@ export class MapEngine {
 
   private tool: EngineTool = { type: "pan" };
   private toolController: ToolController | null = null;
+  private toolType: EngineTool["type"] | null = null;
   private pointer: Vector2D | null = null;
   private press: Press | null = null;
+  private cancelHold: (() => void) | null = null;
   private isAltPressed = false;
 
   constructor(host: HTMLElement, options: { authorization: string | null }) {
@@ -170,6 +179,41 @@ export class MapEngine {
   setEventHandlers(events: MapEngineEvents) {
     this.events = events;
     this.tokenLayer?.setEvents(events);
+  }
+
+  /** `null` hides the grid. */
+  setGrid(grid: GridSource | null) {
+    this.grid = grid;
+    this.drawGrid();
+  }
+
+  /** Marks a position with an animated ring. */
+  showPing(position: Vector2D) {
+    this.pingLayer.add(position);
+    this.requestRender();
+  }
+
+  /** Renders the map with the fog as players see it, at up to 4096 pixels on the long edge. */
+  async exportImage(): Promise<Blob> {
+    const source = this.mapSource;
+    if (!source || !this.fog) {
+      throw new Error("The map is not ready.");
+    }
+    const [{ bitmap: map }, fog] = await Promise.all([
+      loadImageBitmap(source.url, {
+        authorization: this.authorization,
+        maximumSideLength: MAXIMUM_TEXTURE_SIDE_LENGTH,
+        size: this.imageSize ?? undefined,
+      }),
+      this.fog.exportImage().then((image) => createImageBitmap(image)),
+    ]);
+    const canvas = new OffscreenCanvas(map.width, map.height);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(map, 0, 0);
+    context.drawImage(fog, 0, 0, map.width, map.height);
+    map.close();
+    fog.close();
+    return canvas.convertToBlob({ type: "image/png" });
   }
 
   setTokens(tokens: ReadonlyArray<TokenData>, options: TokenDisplayOptions) {
@@ -237,6 +281,7 @@ export class MapEngine {
     this.destroyed = true;
     this.viewport = null;
     this.resizeObserver?.disconnect();
+    this.cancelHold?.();
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
@@ -304,8 +349,10 @@ export class MapEngine {
     }
     viewport.addChild(
       this.mapLayer,
+      this.gridLayer,
       this.fog.sprite,
       this.tokenLayer,
+      this.pingLayer,
       this.preview,
     );
     this.stage.addChild(viewport);
@@ -334,7 +381,11 @@ export class MapEngine {
   private renderFrame = () => {
     const viewport = this.viewport;
     const renderer = this.renderer;
-    if (!viewport || !renderer || (!viewport.dirty && !this.needsRender)) {
+    if (
+      !viewport ||
+      !renderer ||
+      (!viewport.dirty && !this.needsRender && !this.pingLayer.isAnimating)
+    ) {
       return;
     }
     viewport.dirty = false;
@@ -344,8 +395,9 @@ export class MapEngine {
       viewport.scale.x * renderer.resolution,
     );
     this.tokenLayer?.setResolution(viewport.scale.x * renderer.resolution);
+    this.pingLayer.animate(1 / viewport.scale.x);
     this.preview.clear();
-    if (!this.isAltPressed) {
+    if (this.toolController?.dragMode !== "tool" || !this.isAltPressed) {
       this.toolController?.drawPreview(
         this.preview,
         this.pointer,
@@ -378,20 +430,43 @@ export class MapEngine {
     if (event.button !== 0) {
       return;
     }
+    const point = this.toImage(event);
     this.events.onMapPointerDown?.();
-    if (!this.isAltPressed) {
-      this.toolController?.pointerDown(this.toImage(event));
+    const holdTimeout = setTimeout(
+      () => this.events.onMapHold?.(point),
+      MAXIMUM_TAP_DURATION,
+    );
+    this.cancelHold = () => clearTimeout(holdTimeout);
+    if (this.isToolHandlingPointer()) {
+      this.toolController?.pointerDown(point);
     }
   };
 
+  /** Whether pointer input goes to the tool rather than only panning the map. */
+  private isToolHandlingPointer() {
+    return this.toolController?.dragMode === "alt"
+      ? this.isAltPressed
+      : !this.isAltPressed;
+  }
+
   private onPointerMove = (event: FederatedPointerEvent) => {
     this.pointer = this.toImage(event);
-    if (
-      event.pointerId === this.press?.pointerId &&
-      this.press.button === 0 &&
-      !this.isAltPressed
-    ) {
-      this.toolController?.pointerMove(this.pointer);
+    const press = this.press;
+    if (event.pointerId === press?.pointerId) {
+      if (
+        Math.hypot(
+          event.global.x - press.startX,
+          event.global.y - press.startY,
+        ) >= TAP_DISTANCE
+      ) {
+        this.cancelHold?.();
+      }
+      if (press.button === 0 && this.isToolHandlingPointer()) {
+        this.toolController?.pointerMove(this.pointer);
+      }
+    } else if (this.press) {
+      // A second pointer starts a pinch.
+      this.cancelHold?.();
     }
     this.requestRender();
   };
@@ -402,12 +477,13 @@ export class MapEngine {
       return;
     }
     this.press = null;
+    this.cancelHold?.();
     const isTap =
       performance.now() - press.startedAt < MAXIMUM_TAP_DURATION &&
       Math.hypot(event.global.x - press.startX, event.global.y - press.startY) <
         TAP_DISTANCE;
     const point = this.toImage(event);
-    if (press.button === 0 && !this.isAltPressed) {
+    if (press.button === 0 && this.isToolHandlingPointer()) {
       this.toolController?.pointerUp(point, isTap);
     } else if (press.button === 2 && isTap) {
       this.events.onMapContextMenu?.([event.clientX, event.clientY], point);
@@ -452,7 +528,10 @@ export class MapEngine {
     if (!viewport) {
       return;
     }
-    if (this.toolController?.capturesDrag && !this.isAltPressed) {
+    if (
+      this.toolController?.dragMode !== "pan" &&
+      this.isToolHandlingPointer()
+    ) {
       viewport.plugins.pause("drag");
     } else {
       viewport.plugins.resume("drag");
@@ -464,12 +543,18 @@ export class MapEngine {
     if (!fog) {
       return;
     }
-    this.toolController?.cancel();
-    this.press = null;
-    this.toolController = createToolController(this.tool, {
-      fog,
-      onFogEdited: this.saveFog,
-    });
+    if (this.toolController && this.toolType === this.tool.type) {
+      this.toolController.update(this.tool);
+    } else {
+      this.toolController?.cancel();
+      this.press = null;
+      this.toolType = this.tool.type;
+      this.toolController = createToolController(this.tool, {
+        fog,
+        onFogEdited: this.saveFog,
+        getImageSize: () => this.imageSize,
+      });
+    }
     this.updateDragMode();
     this.requestRender();
   }
@@ -539,6 +624,14 @@ export class MapEngine {
     viewport.setZoom(this.fitScale(size));
     viewport.moveCenter(size.width / 2, size.height / 2);
     this.applyFog();
+    this.drawGrid();
+  }
+
+  private drawGrid() {
+    if (this.imageSize) {
+      this.gridLayer.setGrid(this.grid, this.imageSize);
+    }
+    this.requestRender();
   }
 
   private resize() {

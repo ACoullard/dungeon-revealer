@@ -44,6 +44,8 @@ export type TokenEvents = {
     imagePosition: Vector2D,
   ) => void;
   onTokenMove?: (id: string, position: Vector2D) => void;
+  /** Called when a token is pressed and held without moving. */
+  onTokenHold?: (id: string, position: Vector2D) => void;
 };
 
 /** Longer presses are not clicks. */
@@ -62,6 +64,7 @@ type Press = {
   /** From the pointer to the token center, in image coordinates. */
   offset: Vector2D;
   isDragging: boolean;
+  cancelHold: () => void;
 };
 
 /** Shares token image textures between tokens. */
@@ -368,6 +371,10 @@ export class TokenLayer extends Container {
       return;
     }
     const [x, y] = this.toImage(event.global);
+    const holdTimeout = setTimeout(
+      () => this.events.onTokenHold?.(view.data.id, [x, y]),
+      MAXIMUM_CLICK_DURATION,
+    );
     view.press = {
       pointerId: event.pointerId,
       button: event.button,
@@ -376,6 +383,7 @@ export class TokenLayer extends Container {
       startScreen: event.global.clone(),
       offset: [view.data.x - x, view.data.y - y],
       isDragging: false,
+      cancelHold: () => clearTimeout(holdTimeout),
     };
   }
 
@@ -389,7 +397,11 @@ export class TokenLayer extends Container {
         event.global.x - press.startScreen.x,
         event.global.y - press.startScreen.y,
       );
-      if (distance < DRAG_THRESHOLD || press.button !== 0 || !view.isMovable) {
+      if (distance < DRAG_THRESHOLD) {
+        return;
+      }
+      press.cancelHold();
+      if (press.button !== 0 || !view.isMovable) {
         return;
       }
       press.isDragging = true;
@@ -405,6 +417,7 @@ export class TokenLayer extends Container {
       return;
     }
     view.press = null;
+    press.cancelHold();
     if (press.isDragging) {
       this.events.onTokenMove?.(view.data.id, [view.x, view.y]);
       return;

@@ -647,18 +647,12 @@ export const DmMap = (props: {
   const asyncClipBoardApi = useAsyncClipboardApi();
 
   const copyMapToClipboard = () => {
-    const mapContext = controlRef.current?.getContext();
-    if (!mapContext || !asyncClipBoardApi) {
+    const control = controlRef.current;
+    if (!control || !asyncClipBoardApi) {
       return;
     }
-    const { mapCanvas, fogCanvas } = mapContext;
-    const canvas = new OffscreenCanvas(mapCanvas.width, mapCanvas.height);
-    const context = canvas.getContext("2d")!;
-    context.drawImage(mapCanvas, 0, 0);
-    context.drawImage(fogCanvas, 0, 0);
-
     const { clipboard, ClipboardItem } = asyncClipBoardApi;
-    canvas.convertToBlob().then((blob) => {
+    control.exportImage().then((blob) => {
       clipboard
         .write([
           new ClipboardItem({

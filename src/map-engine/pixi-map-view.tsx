@@ -1,6 +1,6 @@
 import * as React from "react";
 import { graphql } from "react-relay";
-import { useFragment, useMutation } from "relay-hooks";
+import { useFragment, useMutation, useSubscription } from "relay-hooks";
 import { useAccessToken } from "../hooks/use-access-token";
 import { IsDungeonMasterContext } from "../is-dungeon-master-context";
 import { useShowContextMenu } from "../map-context-menu";
@@ -10,7 +10,14 @@ import {
   AreaSelectMapTool,
 } from "../map-tools/area-select-map-tool";
 import { BrushMapTool, BrushToolContext } from "../map-tools/brush-map-tool";
-import { ConfigureGridMapToolContext } from "../map-tools/configure-grid-map-tool";
+import {
+  ConfigureGridMapTool,
+  ConfigureGridMapToolContext,
+} from "../map-tools/configure-grid-map-tool";
+import {
+  MarkAreaMapTool,
+  MarkAreaToolContext,
+} from "../map-tools/mark-area-map-tool";
 import {
   TokenMarkerContext,
   TokenMarkerMapTool,
@@ -29,6 +36,7 @@ import type { TokenData } from "./token-layer";
 import type { EngineTool } from "./tools";
 import type { pixiMapView_MapFragment$key } from "./__generated__/pixiMapView_MapFragment.graphql";
 import type { pixiMapViewMapTokenAddManyMutation } from "./__generated__/pixiMapViewMapTokenAddManyMutation.graphql";
+import type { pixiMapViewMapPingSubscription } from "./__generated__/pixiMapViewMapPingSubscription.graphql";
 
 const PixiMapViewFragment = graphql`
   fragment pixiMapView_MapFragment on Map {
@@ -50,8 +58,14 @@ const PixiMapViewFragment = graphql`
     fogProgressImageUrl
     fogLiveImageUrl
     grid {
+      color
+      offsetX
+      offsetY
       columnWidth
+      columnHeight
     }
+    showGrid
+    showGridToPlayers
     tokens {
       id
       x
@@ -76,6 +90,16 @@ const MapTokenAddManyMutation = graphql`
   }
 `;
 
+const MapPingSubscription = graphql`
+  subscription pixiMapViewMapPingSubscription($mapId: ID!) {
+    mapPing(mapId: $mapId) {
+      id
+      x
+      y
+    }
+  }
+`;
+
 const PAN_TOOL: EngineTool = { type: "pan" };
 
 /** Size of token labels without a grid, in image pixels. */
@@ -91,6 +115,7 @@ const useEngineTool = (
   const areaSelect = React.useContext(AreaSelectContext) ?? null;
   const grid = React.useContext(ConfigureGridMapToolContext) ?? null;
   const tokenMarker = React.useContext(TokenMarkerContext) ?? null;
+  const markArea = React.useContext(MarkAreaToolContext) ?? null;
   const [addTokens] = useMutation<pixiMapViewMapTokenAddManyMutation>(
     MapTokenAddManyMutation,
   );
@@ -102,6 +127,8 @@ const useEngineTool = (
   const gridState = grid?.state ?? null;
   const tokenMarkerState = tokenMarker?.state ?? null;
   const setTokenMarkerState = tokenMarker?.setState;
+  const setGridState = grid?.setState;
+  const onMarkArea = markArea?.onMarkArea;
 
   return React.useMemo((): EngineTool => {
     switch (activeTool?.id) {
@@ -157,6 +184,12 @@ const useEngineTool = (
           },
         };
       }
+      case MarkAreaMapTool.id:
+        return onMarkArea ? { type: "mark", onMark: onMarkArea } : PAN_TOOL;
+      case ConfigureGridMapTool.id:
+        return gridState && setGridState
+          ? { type: "grid", grid: gridState, onChange: setGridState }
+          : PAN_TOOL;
       default:
         return PAN_TOOL;
     }
@@ -170,6 +203,8 @@ const useEngineTool = (
     gridState,
     tokenMarkerState,
     setTokenMarkerState,
+    setGridState,
+    onMarkArea,
     addTokens,
   ]);
 };
@@ -253,7 +288,31 @@ export const PixiMapView = (props: {
     });
   }, [engine, tokens, isDungeonMaster, selectedTokenIds, columnWidth]);
 
+  const visibleGrid =
+    map.grid && (isDungeonMaster ? map.showGrid : map.showGridToPlayers)
+      ? map.grid
+      : null;
+  React.useEffect(() => {
+    engine?.setGrid(visibleGrid);
+  }, [engine, visibleGrid]);
+
+  useSubscription<pixiMapViewMapPingSubscription>(
+    React.useMemo(
+      () => ({
+        subscription: MapPingSubscription,
+        variables: { mapId: map.id },
+        onNext: (data) => {
+          if (data) {
+            engine?.showPing([data.mapPing.x, data.mapPing.y]);
+          }
+        },
+      }),
+      [engine, map.id],
+    ),
+  );
+
   const selection = useTokenSelectionActions();
+  const onMarkArea = React.useContext(MarkAreaToolContext)?.onMarkArea;
   const showContextMenu = useShowContextMenu();
   const updateToken = React.useContext(UpdateTokenContext);
   const applyTokenChangesLocally = useApplyTokenChangesLocally();
@@ -284,6 +343,11 @@ export const PixiMapView = (props: {
         applyTokenChangesLocally(id, { x, y });
         updateToken(id, { x, y });
       },
+      // Everyone can mark a token by holding it; players can also mark the map.
+      onTokenHold: (_, position) => onMarkArea?.(position),
+      onMapHold: isDungeonMaster
+        ? undefined
+        : (position) => onMarkArea?.(position),
     };
     engine.setEventHandlers(events);
   }, [
@@ -293,6 +357,8 @@ export const PixiMapView = (props: {
     showContextMenu,
     updateToken,
     applyTokenChangesLocally,
+    onMarkArea,
+    isDungeonMaster,
   ]);
 
   const tool = useEngineTool(isDungeonMaster ? props.activeTool : null, map.id);
@@ -315,6 +381,7 @@ export const PixiMapView = (props: {
         fill: (mode) => engine.fillFog(mode),
         exportImage: () => engine.exportFog(),
       },
+      exportImage: () => engine.exportImage(),
       clientToImage: (point) => engine.clientToImage(point),
       getContext: () => null,
     };

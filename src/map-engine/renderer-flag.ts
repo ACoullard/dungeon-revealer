@@ -14,8 +14,8 @@ export const getMapRenderer = (): MapRenderer => {
       return parameter;
     }
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    return isMapRenderer(stored) ? stored : "three";
+    return isMapRenderer(stored) ? stored : "pixi";
   } catch {
-    return isMapRenderer(parameter) ? parameter : "three";
+    return isMapRenderer(parameter) ? parameter : "pixi";
   }
 };

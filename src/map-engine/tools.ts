@@ -3,7 +3,7 @@ import { BrushShape, FogMode } from "../canvas-draw-utilities";
 import type { FogLayer } from "./fog-layer";
 import type { Vector2D } from "./fog-operations";
 
-export type GridSnap = {
+export type GridGeometry = {
   offsetX: number;
   offsetY: number;
   columnWidth: number;
@@ -19,25 +19,40 @@ export type EngineTool =
       /** Brush size in fog pixels; read on every stroke, as it changes without re-rendering. */
       getSize: () => number;
     }
-  | { type: "area"; mode: FogMode; snap: GridSnap | null }
+  | { type: "area"; mode: FogMode; snap: GridGeometry | null }
   | {
       type: "token";
       color: string;
       /** Token radius in image pixels; read on every placement. */
       getRadius: () => number;
       onPlace: (position: Vector2D) => void;
+    }
+  | { type: "mark"; onMark: (position: Vector2D) => void }
+  | {
+      type: "grid";
+      grid: GridGeometry;
+      onChange: (grid: GridGeometry) => void;
     };
 
 export type ToolContext = {
   fog: FogLayer;
   /** Called once an edit is complete. */
   onFogEdited: () => void;
+  getImageSize: () => { width: number; height: number } | null;
 };
+
+/**
+ * Who handles dragging: "pan" pans the map and gives the tool taps; "tool"
+ * gives drags to the tool unless Alt is held; "alt" gives drags to the tool
+ * only while Alt is held.
+ */
+export type DragMode = "pan" | "tool" | "alt";
 
 /** Handles pointer input in image coordinates. */
 export interface ToolController {
-  /** Whether dragging is used by the tool instead of panning the map. */
-  readonly capturesDrag: boolean;
+  readonly dragMode: DragMode;
+  /** Applies new settings of the same tool type, keeping the current gesture. */
+  update(tool: EngineTool): void;
   pointerDown(point: Vector2D): void;
   pointerMove(point: Vector2D): void;
   /** @param isTap whether the pointer was released quickly without moving */
@@ -54,28 +69,48 @@ export interface ToolController {
   ): void;
 }
 
+type ToolOf<TType extends EngineTool["type"]> = Extract<
+  EngineTool,
+  { type: TType }
+>;
+
 const PREVIEW_COLOR = 0xff0000;
 const SNAP_COLOR = 0x00ffff;
 
-class PanController implements ToolController {
-  readonly capturesDrag = false;
-  pointerDown() {}
-  pointerMove() {}
-  pointerUp() {}
-  cancel() {}
-  drawPreview() {}
-}
-
-class BrushController implements ToolController {
-  readonly capturesDrag = true;
-  private lastPoint: Vector2D | null = null;
+abstract class BaseController<
+  TTool extends EngineTool,
+> implements ToolController {
+  abstract readonly dragMode: DragMode;
 
   constructor(
-    private tool: Extract<EngineTool, { type: "brush" }>,
-    private context: ToolContext,
+    protected tool: TTool,
+    protected context: ToolContext,
   ) {}
 
-  pointerDown(point: Vector2D) {
+  update(tool: EngineTool) {
+    this.tool = tool as TTool;
+  }
+
+  pointerDown(_point: Vector2D) {}
+  pointerMove(_point: Vector2D) {}
+  pointerUp(_point: Vector2D, _isTap: boolean) {}
+  cancel() {}
+  drawPreview(
+    _graphics: Graphics,
+    _pointer: Vector2D | null,
+    _pixelSize: number,
+  ) {}
+}
+
+class PanController extends BaseController<ToolOf<"pan">> {
+  readonly dragMode = "pan";
+}
+
+class BrushController extends BaseController<ToolOf<"brush">> {
+  readonly dragMode = "tool";
+  private lastPoint: Vector2D | null = null;
+
+  override pointerDown(point: Vector2D) {
     if (!this.context.fog.isReady) {
       return;
     }
@@ -91,7 +126,7 @@ class BrushController implements ToolController {
     ]);
   }
 
-  pointerMove(point: Vector2D) {
+  override pointerMove(point: Vector2D) {
     if (!this.lastPoint) {
       return;
     }
@@ -109,7 +144,7 @@ class BrushController implements ToolController {
     this.lastPoint = to;
   }
 
-  pointerUp() {
+  override pointerUp() {
     if (!this.lastPoint) {
       return;
     }
@@ -117,11 +152,15 @@ class BrushController implements ToolController {
     this.context.onFogEdited();
   }
 
-  cancel() {
+  override cancel() {
     this.pointerUp();
   }
 
-  drawPreview(graphics: Graphics, pointer: Vector2D | null, pixelSize: number) {
+  override drawPreview(
+    graphics: Graphics,
+    pointer: Vector2D | null,
+    pixelSize: number,
+  ) {
     if (!pointer) {
       return;
     }
@@ -135,7 +174,7 @@ class BrushController implements ToolController {
   }
 }
 
-const snapToGrid = (point: Vector2D, grid: GridSnap): Vector2D => [
+const snapToGrid = (point: Vector2D, grid: GridGeometry): Vector2D => [
   grid.offsetX +
     Math.round((point[0] - grid.offsetX) / grid.columnWidth) * grid.columnWidth,
   grid.offsetY +
@@ -155,24 +194,31 @@ const rectangleBetween = (
     Math.abs(y2 - y1),
   );
 
-class AreaController implements ToolController {
-  readonly capturesDrag = true;
+const drawCrosshair = (
+  graphics: Graphics,
+  [x, y]: Vector2D,
+  pixelSize: number,
+) => {
+  const length = 10 * pixelSize;
+  graphics
+    .moveTo(x - length, y)
+    .lineTo(x + length, y)
+    .moveTo(x, y - length)
+    .lineTo(x, y + length)
+    .stroke({ width: pixelSize, color: PREVIEW_COLOR });
+};
+
+class AreaController extends BaseController<ToolOf<"area">> {
+  readonly dragMode = "tool";
   private start: Vector2D | null = null;
 
-  constructor(
-    private tool: Extract<EngineTool, { type: "area" }>,
-    private context: ToolContext,
-  ) {}
-
-  pointerDown(point: Vector2D) {
+  override pointerDown(point: Vector2D) {
     if (this.context.fog.isReady) {
       this.start = point;
     }
   }
 
-  pointerMove() {}
-
-  pointerUp(point: Vector2D) {
+  override pointerUp(point: Vector2D) {
     if (!this.start) {
       return;
     }
@@ -189,22 +235,20 @@ class AreaController implements ToolController {
     this.context.onFogEdited();
   }
 
-  cancel() {
+  override cancel() {
     this.start = null;
   }
 
-  drawPreview(graphics: Graphics, pointer: Vector2D | null, pixelSize: number) {
+  override drawPreview(
+    graphics: Graphics,
+    pointer: Vector2D | null,
+    pixelSize: number,
+  ) {
     if (!pointer) {
       return;
     }
     if (!this.start) {
-      const length = 10 * pixelSize;
-      graphics
-        .moveTo(pointer[0] - length, pointer[1])
-        .lineTo(pointer[0] + length, pointer[1])
-        .moveTo(pointer[0], pointer[1] - length)
-        .lineTo(pointer[0], pointer[1] + length)
-        .stroke({ width: pixelSize, color: PREVIEW_COLOR });
+      drawCrosshair(graphics, pointer, pixelSize);
       return;
     }
     if (this.tool.snap) {
@@ -226,23 +270,16 @@ class AreaController implements ToolController {
   }
 }
 
-class TokenController implements ToolController {
-  readonly capturesDrag = false;
+class TokenController extends BaseController<ToolOf<"token">> {
+  readonly dragMode = "pan";
 
-  constructor(private tool: Extract<EngineTool, { type: "token" }>) {}
-
-  pointerDown() {}
-  pointerMove() {}
-
-  pointerUp(point: Vector2D, isTap: boolean) {
+  override pointerUp(point: Vector2D, isTap: boolean) {
     if (isTap) {
       this.tool.onPlace(point);
     }
   }
 
-  cancel() {}
-
-  drawPreview(graphics: Graphics, pointer: Vector2D | null) {
+  override drawPreview(graphics: Graphics, pointer: Vector2D | null) {
     if (!pointer) {
       return;
     }
@@ -253,18 +290,114 @@ class TokenController implements ToolController {
   }
 }
 
+class MarkController extends BaseController<ToolOf<"mark">> {
+  readonly dragMode = "pan";
+
+  override pointerUp(point: Vector2D, isTap: boolean) {
+    if (isTap) {
+      this.tool.onMark(point);
+    }
+  }
+}
+
+/** Shows the grid being configured; dragging with Alt moves it. */
+class GridController extends BaseController<ToolOf<"grid">> {
+  readonly dragMode = "alt";
+  private drag: { origin: Vector2D; grid: GridGeometry } | null = null;
+
+  override update(tool: EngineTool) {
+    const { grid } = this.tool;
+    super.update(tool);
+    // Updates from earlier moves would undo later ones.
+    if (this.drag) {
+      this.tool = { ...this.tool, grid };
+    }
+  }
+
+  override pointerDown(point: Vector2D) {
+    this.drag = { origin: point, grid: this.tool.grid };
+  }
+
+  override pointerMove(point: Vector2D) {
+    if (!this.drag) {
+      return;
+    }
+    const { origin, grid: startGrid } = this.drag;
+    const grid = {
+      ...startGrid,
+      offsetX: startGrid.offsetX + Math.round(point[0] - origin[0]),
+      offsetY: startGrid.offsetY + Math.round(point[1] - origin[1]),
+    };
+    this.tool = { ...this.tool, grid };
+    this.tool.onChange(grid);
+  }
+
+  override pointerUp() {
+    this.drag = null;
+  }
+
+  override cancel() {
+    this.drag = null;
+  }
+
+  override drawPreview(
+    graphics: Graphics,
+    _pointer: Vector2D | null,
+    pixelSize: number,
+  ) {
+    const size = this.context.getImageSize();
+    const { offsetX, offsetY, columnWidth, columnHeight } = this.tool.grid;
+    if (!size || columnWidth <= 0 || columnHeight <= 0) {
+      return;
+    }
+    drawGridLines(graphics, this.tool.grid, size);
+    graphics.stroke({ width: pixelSize, color: PREVIEW_COLOR });
+    graphics
+      .rect(offsetX, offsetY, columnWidth, columnHeight)
+      .stroke({ width: pixelSize * 3, color: PREVIEW_COLOR });
+  }
+}
+
+/** Adds the lines of a grid covering the map to the current path. */
+export const drawGridLines = (
+  graphics: Graphics,
+  grid: GridGeometry,
+  size: { width: number; height: number },
+) => {
+  const { columnWidth, columnHeight } = grid;
+  const firstX =
+    grid.offsetX - Math.floor(grid.offsetX / columnWidth) * columnWidth;
+  const firstY =
+    grid.offsetY - Math.floor(grid.offsetY / columnHeight) * columnHeight;
+  for (let x = firstX; x <= size.width; x += columnWidth) {
+    graphics.moveTo(x, 0).lineTo(x, size.height);
+  }
+  for (let y = firstY; y <= size.height; y += columnHeight) {
+    graphics.moveTo(0, y).lineTo(size.width, y);
+  }
+};
+
+const controllers: {
+  [TType in EngineTool["type"]]: new (
+    tool: ToolOf<TType>,
+    context: ToolContext,
+  ) => ToolController;
+} = {
+  pan: PanController,
+  brush: BrushController,
+  area: AreaController,
+  token: TokenController,
+  mark: MarkController,
+  grid: GridController,
+};
+
 export const createToolController = (
   tool: EngineTool,
   context: ToolContext,
-): ToolController => {
-  switch (tool.type) {
-    case "pan":
-      return new PanController();
-    case "brush":
-      return new BrushController(tool, context);
-    case "area":
-      return new AreaController(tool, context);
-    case "token":
-      return new TokenController(tool);
-  }
-};
+): ToolController =>
+  new (
+    controllers[tool.type] as new (
+      tool: EngineTool,
+      context: ToolContext,
+    ) => ToolController
+  )(tool, context);

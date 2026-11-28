@@ -63,3 +63,14 @@ Same machine. Fog edits are drawn on the GPU and replayed in a worker, which als
 | 12000² | three    | 2418 ms     | 1154 ms      | 1470 ms      | 105 ms           |
 | 2048²  | pixi     | 871 ms      | 85 ms        | 85 ms        | 0 ms             |
 | 12000² | pixi     | 1063 ms     | 79 ms        | 133 ms       | 0 ms             |
+
+## Pixi renderer as the default (2026-11-28)
+
+Same machine, with grid, tokens and pings in the Pixi renderer.
+
+| Map    | Renderer | Map visible | Load longest | Load blocked | Fog save longest |
+| ------ | -------- | ----------- | ------------ | ------------ | ---------------- |
+| 2048²  | three    | 843 ms      | 68 ms        | 68 ms        | 0 ms             |
+| 12000² | three    | 1854 ms     | 870 ms       | 1179 ms      | 68 ms            |
+| 2048²  | pixi     | 933 ms      | 61 ms        | 61 ms        | 0 ms             |
+| 12000² | pixi     | 753 ms      | 62 ms        | 62 ms        | 0 ms             |
