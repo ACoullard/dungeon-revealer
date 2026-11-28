@@ -1,6 +1,6 @@
 import * as React from "react";
 import debounce from "lodash/debounce";
-import { SpringValue } from "react-spring";
+import { SpringValue } from "@react-spring/web";
 
 const getDimensions = () => ({
   width: window.innerWidth,

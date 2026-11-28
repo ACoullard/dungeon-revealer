@@ -1,6 +1,6 @@
 import * as React from "react";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
-import { ReactRelayContext, useMutation, useQuery } from "relay-hooks";
+import { useMutation, useQuery } from "relay-hooks";
 import { graphql } from "react-relay";
 import styled from "@emotion/styled";
 import { Toolbar } from "./toolbar";
@@ -10,21 +10,17 @@ import { AuthenticationScreen } from "./authentication-screen";
 import { buildApiUrl } from "./public-url";
 import { AuthenticatedAppShell } from "./authenticated-app-shell";
 import { useSocket } from "./socket";
-import { animated, useSpring, to } from "react-spring";
+import { animated, useSpring, to } from "@react-spring/web";
 import type { MapControlInterface } from "./map-engine/map-control";
 import { useGesture } from "react-use-gesture";
 import { useWindowDimensions } from "./hooks/use-window-dimensions";
 import { usePersistedState } from "./hooks/use-persisted-state";
-import { PlayerMapTool } from "./map-tools/player-map-tool";
 import {
   ComponentWithPropsTuple,
   FlatContextProvider,
 } from "./flat-context-provider";
 import { MarkAreaToolContext } from "./map-tools/mark-area-map-tool";
-import {
-  NoteWindowActionsContext,
-  useNoteWindowActions,
-} from "./dm-area/token-info-aside";
+import { useNoteWindowActions } from "./dm-area/token-info-aside";
 import { playerArea_PlayerMap_ActiveMapQuery } from "./__generated__/playerArea_PlayerMap_ActiveMapQuery.graphql";
 import { playerArea_MapPingMutation } from "./__generated__/playerArea_MapPingMutation.graphql";
 import { UpdateTokenContext } from "./update-token-context";
@@ -52,7 +48,6 @@ const PlayerMap_ActiveMapQuery = graphql`
   query playerArea_PlayerMap_ActiveMapQuery @live {
     activeMap {
       id
-      ...mapView_MapFragment
       ...pixiMapView_MapFragment
     }
   }
@@ -225,14 +220,8 @@ const PlayerMap = ({
             <React.Suspense fallback={null}>
               <LazyLoadedMapView
                 map={currentMap.data.activeMap}
-                activeTool={PlayerMapTool}
+                activeTool={null}
                 controlRef={controlRef}
-                sharedContexts={[
-                  MarkAreaToolContext,
-                  NoteWindowActionsContext,
-                  ReactRelayContext,
-                  UpdateTokenContext,
-                ]}
                 fogOpacity={1}
               />
             </React.Suspense>

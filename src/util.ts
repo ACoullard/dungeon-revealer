@@ -1,12 +1,5 @@
 import * as React from "react";
 
-export const canvasToBlob = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((blob) =>
-      blob ? resolve(blob) : reject(new Error("Failed to encode the canvas.")),
-    ),
-  );
-
 export type LoadImageTask = {
   promise: Promise<HTMLImageElement>;
   cancel: () => void;
@@ -45,35 +38,6 @@ export const loadImage = (src: string) => {
   });
 
   return { promise, cancel };
-};
-
-/**
- * calculate the optimal dimensions for an area while kepping the aspect ratio
- * @param {number} idealWidth
- * @param {number} idealHeight
- * @param {number} maxWidth
- * @param {number} maxHeight
- */
-export const getOptimalDimensions = (
-  idealWidth: number,
-  idealHeight: number,
-  maxWidth: number,
-  maxHeight: number,
-) => {
-  const ratio = Math.min(maxWidth / idealWidth, maxHeight / idealHeight);
-  if (ratio > 1) {
-    return {
-      ratio: 1,
-      width: idealWidth,
-      height: idealHeight,
-    };
-  }
-
-  return {
-    ratio: ratio,
-    width: idealWidth * ratio,
-    height: idealHeight * ratio,
-  };
 };
 
 export const ConditionalWrap: React.FC<{

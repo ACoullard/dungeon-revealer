@@ -22,7 +22,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ["react-spring", "@react-spring/web", "@react-spring/three"],
+    exclude: ["@react-spring/web"],
   },
   build: {
     outDir: "build",

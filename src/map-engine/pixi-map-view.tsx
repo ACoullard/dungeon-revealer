@@ -111,11 +111,11 @@ const useEngineTool = (
   mapId: string,
 ): EngineTool => {
   // The tool contexts are only provided in the DM area.
-  const brush = React.useContext(BrushToolContext) ?? null;
-  const areaSelect = React.useContext(AreaSelectContext) ?? null;
-  const grid = React.useContext(ConfigureGridMapToolContext) ?? null;
-  const tokenMarker = React.useContext(TokenMarkerContext) ?? null;
-  const markArea = React.useContext(MarkAreaToolContext) ?? null;
+  const brush = React.useContext(BrushToolContext);
+  const areaSelect = React.useContext(AreaSelectContext);
+  const grid = React.useContext(ConfigureGridMapToolContext);
+  const tokenMarker = React.useContext(TokenMarkerContext);
+  const markArea = React.useContext(MarkAreaToolContext);
   const [addTokens] = useMutation<pixiMapViewMapTokenAddManyMutation>(
     MapTokenAddManyMutation,
   );
@@ -133,12 +133,12 @@ const useEngineTool = (
   return React.useMemo((): EngineTool => {
     switch (activeTool?.id) {
       case BrushMapTool.id:
-        return fogMode && brushShape && brushSize
+        return fogMode && brushShape && brushSize !== undefined
           ? {
               type: "brush",
               mode: fogMode,
               shape: brushShape,
-              getSize: () => brushSize.get(),
+              size: brushSize,
             }
           : PAN_TOOL;
       case AreaSelectMapTool.id:
@@ -153,7 +153,7 @@ const useEngineTool = (
         return {
           type: "token",
           color: state.tokenColor,
-          getRadius: () => state.tokenRadius.get(),
+          radius: state.tokenRadius,
           onPlace: ([x, y]) => {
             const text = state.includeTokenText ? state.tokenText : "";
             const label = state.includeTokenCounter
@@ -172,7 +172,7 @@ const useEngineTool = (
                   tokens: [
                     {
                       color: state.tokenColor,
-                      radius: state.tokenRadius.get(),
+                      radius: state.tokenRadius,
                       x,
                       y,
                       label: label.trim(),
@@ -383,7 +383,6 @@ export const PixiMapView = (props: {
       },
       exportImage: () => engine.exportImage(),
       clientToImage: (point) => engine.clientToImage(point),
-      getContext: () => null,
     };
     return () => {
       controlRef.current = null;

@@ -16,15 +16,15 @@ export type EngineTool =
       type: "brush";
       mode: FogMode;
       shape: BrushShape;
-      /** Brush size in fog pixels; read on every stroke, as it changes without re-rendering. */
-      getSize: () => number;
+      /** In fog pixels. */
+      size: number;
     }
   | { type: "area"; mode: FogMode; snap: GridGeometry | null }
   | {
       type: "token";
       color: string;
-      /** Token radius in image pixels; read on every placement. */
-      getRadius: () => number;
+      /** In image pixels. */
+      radius: number;
       onPlace: (position: Vector2D) => void;
     }
   | { type: "mark"; onMark: (position: Vector2D) => void }
@@ -120,7 +120,7 @@ class BrushController extends BaseController<ToolOf<"brush">> {
         type: "dot",
         mode: this.tool.mode,
         shape: this.tool.shape,
-        size: this.tool.getSize(),
+        size: this.tool.size,
         at: this.lastPoint,
       },
     ]);
@@ -136,7 +136,7 @@ class BrushController extends BaseController<ToolOf<"brush">> {
         type: "line",
         mode: this.tool.mode,
         shape: this.tool.shape,
-        size: this.tool.getSize(),
+        size: this.tool.size,
         from: this.lastPoint,
         to,
       },
@@ -164,7 +164,7 @@ class BrushController extends BaseController<ToolOf<"brush">> {
     if (!pointer) {
       return;
     }
-    const size = this.tool.getSize() / this.context.fog.scale;
+    const size = this.tool.size / this.context.fog.scale;
     if (this.tool.shape === BrushShape.circle) {
       graphics.circle(pointer[0], pointer[1], size / 2);
     } else {
@@ -283,7 +283,7 @@ class TokenController extends BaseController<ToolOf<"token">> {
     if (!pointer) {
       return;
     }
-    const radius = this.tool.getRadius();
+    const { radius } = this.tool;
     graphics
       .circle(pointer[0], pointer[1], radius * 0.975)
       .stroke({ width: radius * 0.05, color: this.tool.color });

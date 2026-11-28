@@ -22,11 +22,11 @@ import {
   useToast,
 } from "@chakra-ui/react";
 import { graphql } from "react-relay";
-import { ReactRelayContext, useFragment, useMutation } from "relay-hooks";
+import { useFragment, useMutation } from "relay-hooks";
 import * as Icon from "../feather-icons";
 import { Toolbar } from "../toolbar";
-import type { MapTool } from "../map-tools/map-tool";
-import { DragPanZoomMapTool } from "../map-tools/drag-pan-zoom-map-tool";
+import { DragPanZoomMapTool, MapTool } from "../map-tools/map-tool";
+import { useRequiredContext } from "../hooks/use-required-context";
 import {
   BrushMapTool,
   BrushToolContext,
@@ -42,7 +42,7 @@ import {
   ConfigureMapToolState,
 } from "../map-tools/configure-grid-map-tool";
 import type { MapControlInterface } from "../map-engine/map-control";
-import { canvasToBlob, ConditionalWrap } from "../util";
+import { ConditionalWrap } from "../util";
 import { BrushShape, FogMode } from "../canvas-draw-utilities";
 import {
   AreaSelectContext,
@@ -69,20 +69,13 @@ import {
   TokenMarkerContextProvider,
   TokenMarkerMapTool,
 } from "../map-tools/token-marker-map-tool";
-import { NoteWindowActionsContext } from "./token-info-aside";
 import { ColorPickerInput } from "../color-picker-input";
 import { buttonGroup, useControls, useCreateStore, LevaInputs } from "leva";
 import { levaPluginIconPicker } from "../leva-plugin/leva-plugin-icon-picker";
 import { ThemedLevaPanel } from "../themed-leva-panel";
-import {
-  ContextMenuStoreProvider,
-  ContextMenuStoreContext,
-} from "../map-context-menu";
+import { ContextMenuStoreProvider } from "../map-context-menu";
 import { ContextMenuRenderer } from "../map-context-menu-renderer";
-import {
-  SharedTokenStateProvider,
-  SharedTokenStateStoreContext,
-} from "../shared-token-state";
+import { SharedTokenStateProvider } from "../shared-token-state";
 import { SharedTokenMenu } from "../shared-token-menu";
 import { dmMap_DMMapFragment$key } from "./__generated__/dmMap_DMMapFragment.graphql";
 import { dmMap_ShowGridSettingsPopupMapFragment$key } from "./__generated__/dmMap_ShowGridSettingsPopupMapFragment.graphql";
@@ -103,7 +96,7 @@ type ToolMapRecord = {
 };
 
 const BrushSettings = (): React.ReactElement => {
-  const { state, setState } = React.useContext(BrushToolContext);
+  const { state, setState } = useRequiredContext(BrushToolContext);
 
   const store = useCreateStore();
   useControls(
@@ -111,12 +104,12 @@ const BrushSettings = (): React.ReactElement => {
       brushSize: {
         type: LevaInputs.NUMBER,
         label: "Brush Size",
-        value: state.brushSize.get(),
-        onChange: (value, _, { initial }) => {
+        value: state.brushSize,
+        onChange: (brushSize: number, _, { initial }) => {
           if (initial) {
             return;
           }
-          state.brushSize.set(value);
+          setState((state) => ({ ...state, brushSize }));
         },
         min: 1,
         max: 300,
@@ -170,7 +163,7 @@ const BrushSettings = (): React.ReactElement => {
 };
 
 const AreaSelectSettings = (): React.ReactElement => {
-  const { state, setState } = React.useContext(AreaSelectContext);
+  const { state, setState } = useRequiredContext(AreaSelectContext);
 
   const store = useCreateStore();
   useControls(
@@ -205,7 +198,7 @@ const AreaSelectSettings = (): React.ReactElement => {
 };
 
 const ShroudRevealSettings = (): React.ReactElement => {
-  const { state, setState } = React.useContext(BrushToolContext);
+  const { state, setState } = useRequiredContext(BrushToolContext);
   return (
     <>
       <Toolbar.Item isActive={state.fogMode === FogMode.clear}>
@@ -413,8 +406,8 @@ const GridSettingButton = (props: {
 };
 
 const TokenMarkerSettings = (): React.ReactElement => {
-  const tokenMarkerContext = React.useContext(TokenMarkerContext);
-  const configureGridContext = React.useContext(ConfigureGridMapToolContext);
+  const tokenMarkerContext = useRequiredContext(TokenMarkerContext);
+  const configureGridContext = useRequiredContext(ConfigureGridMapToolContext);
 
   const updateRadiusRef = React.useRef<null | ((radius: number) => void)>(null);
 
@@ -424,10 +417,12 @@ const TokenMarkerSettings = (): React.ReactElement => {
       radius: {
         type: LevaInputs.NUMBER,
         label: "Size",
-        value: tokenMarkerContext.state.tokenRadius.get(),
+        value: tokenMarkerContext.state.tokenRadius,
         step: 1,
-        onChange: (value) => {
-          tokenMarkerContext.state.tokenRadius.set(value);
+        onChange: (tokenRadius: number, _, { initial }) => {
+          if (!initial) {
+            tokenMarkerContext.setState((state) => ({ ...state, tokenRadius }));
+          }
         },
       },
       radiusShortcuts: buttonGroup({
@@ -491,17 +486,22 @@ const TokenMarkerSettings = (): React.ReactElement => {
       },
     }),
     { store },
-    [tokenMarkerContext.state],
+    // The radius is left out, so dragging its slider does not rebuild the controls.
+    [
+      tokenMarkerContext.state.tokenColor,
+      tokenMarkerContext.state.tokenText,
+      tokenMarkerContext.state.includeTokenText,
+      tokenMarkerContext.state.tokenCounter,
+      tokenMarkerContext.state.includeTokenCounter,
+    ],
   );
 
   React.useEffect(() => {
     updateRadiusRef.current = (factor) => {
-      tokenMarkerContext.state.tokenRadius.set(
-        (configureGridContext.state.columnWidth / 2) * factor * 0.9,
-      );
-      set({
-        radius: tokenMarkerContext.state.tokenRadius.get(),
-      });
+      const tokenRadius =
+        (configureGridContext.state.columnWidth / 2) * factor * 0.9;
+      tokenMarkerContext.setState((state) => ({ ...state, tokenRadius }));
+      set({ radius: tokenRadius });
     };
   });
 
@@ -598,7 +598,6 @@ const DMMapFragment = graphql`
       columnWidth
       columnHeight
     }
-    ...mapView_MapFragment
     ...pixiMapView_MapFragment
     ...sharedTokenMenu_MapFragment
     ...mapContextMenuRenderer_MapFragment
@@ -775,18 +774,7 @@ export const DmMap = (props: {
         ] as ComponentWithPropsTuple<
           React.ComponentProps<typeof MarkAreaToolContext.Provider>
         >,
-        [
-          BrushToolContextProvider,
-          {
-            onDrawEnd: (canvas) => {
-              canvasToBlob(canvas)
-                .then(props.saveFogProgress)
-                .catch(console.error);
-            },
-          },
-        ] as ComponentWithPropsTuple<
-          React.ComponentProps<typeof BrushToolContextProvider>
-        >,
+        [BrushToolContextProvider, {}],
         [
           ConfigureGridMapToolContext.Provider,
           {
@@ -799,12 +787,7 @@ export const DmMap = (props: {
           React.ComponentProps<typeof ConfigureGridMapToolContext.Provider>
         >,
         [AreaSelectContextProvider, {}],
-        [
-          TokenMarkerContextProvider,
-          { currentMapId: map.id },
-        ] as ComponentWithPropsTuple<
-          React.ComponentProps<typeof TokenMarkerContextProvider>
-        >,
+        [TokenMarkerContextProvider, {}],
         [
           UpdateTokenContext.Provider,
           { value: props.updateToken },
@@ -824,19 +807,6 @@ export const DmMap = (props: {
           map={map}
           activeTool={activeTool}
           controlRef={controlRef}
-          sharedContexts={[
-            MarkAreaToolContext,
-            BrushToolContext,
-            ConfigureGridMapToolContext,
-            AreaSelectContext,
-            TokenMarkerContext,
-            NoteWindowActionsContext,
-            ReactRelayContext,
-            UpdateTokenContext,
-            IsDungeonMasterContext,
-            ContextMenuStoreContext,
-            SharedTokenStateStoreContext,
-          ]}
           fogOpacity={0.5}
           onFogChange={props.saveFogProgress}
         />
@@ -1098,7 +1068,7 @@ const GridConfigurator = (props: {
     MapUpdateGridMutation,
   );
 
-  const { state, setState } = React.useContext(ConfigureGridMapToolContext);
+  const { state, setState } = useRequiredContext(ConfigureGridMapToolContext);
 
   return (
     <Stack

@@ -1,6 +1,6 @@
 import * as React from "react";
 import styled from "@emotion/styled";
-import { animated, useSpring } from "react-spring";
+import { animated, useSpring } from "@react-spring/web";
 import { useDrag, useGesture } from "react-use-gesture";
 import { Tooltip } from "@chakra-ui/react";
 import * as Icon from "./feather-icons";

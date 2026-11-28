@@ -20,8 +20,6 @@ type Sample = {
   fogSaveLongTasks: Array<number>;
 };
 
-type Renderer = "three" | "pixi";
-
 const maps: Array<MapSize & { name: string; file: string }> = [
   { name: "2048²", file: "map-small-2048.png", width: 2048, height: 2048 },
   { name: "12000²", file: "map-large-12000.png", width: 12000, height: 12000 },
@@ -37,7 +35,6 @@ const measure = async (
   baseURL: string,
   mapId: string,
   map: MapSize,
-  renderer: Renderer,
 ): Promise<Sample> => {
   const context = await browser.newContext({
     baseURL,
@@ -58,7 +55,7 @@ const measure = async (
     page.evaluate(() => (window as any).__longTasks.splice(0) as number[]);
 
   const start = Date.now();
-  await page.goto(`/dm?renderer=${renderer}`);
+  await page.goto("/dm");
   await expect(page.locator("canvas").first()).toBeVisible({
     timeout: 120_000,
   });
@@ -86,44 +83,42 @@ const measure = async (
   return { mapVisibleMs, loadLongTasks, fogSaveLongTasks };
 };
 
-for (const renderer of ["three", "pixi"] as const)
-  for (const map of maps) {
-    test(`DM area with a ${map.name} map (${renderer})`, async ({
-      page,
-      browser,
-      request,
-      baseURL,
-    }, testInfo) => {
-      const title = uniqueTitle(`perf-${map.width}`);
-      await openDm(page);
-      await uploadMapViaLibrary(page, assetPath(map.file), title);
-      const { id } = await findMapByTitle(request, title);
+for (const map of maps) {
+  test(`DM area with a ${map.name} map`, async ({
+    page,
+    browser,
+    request,
+    baseURL,
+  }, testInfo) => {
+    const title = uniqueTitle(`perf-${map.width}`);
+    await openDm(page);
+    await uploadMapViaLibrary(page, assetPath(map.file), title);
+    const { id } = await findMapByTitle(request, title);
 
-      const samples: Array<Sample> = [];
-      for (let run = 0; run < RUNS; run++) {
-        samples.push(await measure(browser, baseURL!, id, map, renderer));
-      }
+    const samples: Array<Sample> = [];
+    for (let run = 0; run < RUNS; run++) {
+      samples.push(await measure(browser, baseURL!, id, map));
+    }
 
-      const longest = (tasks: Array<number>) => Math.max(0, ...tasks);
-      const total = (tasks: Array<number>) => tasks.reduce((a, b) => a + b, 0);
-      const result = {
-        map: map.name,
-        renderer,
-        runs: RUNS,
-        medianMapVisibleMs: median(samples.map((s) => s.mapVisibleMs)),
-        medianLoadLongestTaskMs: median(
-          samples.map((s) => longest(s.loadLongTasks)),
-        ),
-        medianLoadBlockedMs: median(samples.map((s) => total(s.loadLongTasks))),
-        medianFogSaveLongestTaskMs: median(
-          samples.map((s) => longest(s.fogSaveLongTasks)),
-        ),
-        samples,
-      };
-      console.log(`PERF ${JSON.stringify(result)}`);
-      await testInfo.attach("perf.json", {
-        body: JSON.stringify(result, null, 2),
-        contentType: "application/json",
-      });
+    const longest = (tasks: Array<number>) => Math.max(0, ...tasks);
+    const total = (tasks: Array<number>) => tasks.reduce((a, b) => a + b, 0);
+    const result = {
+      map: map.name,
+      runs: RUNS,
+      medianMapVisibleMs: median(samples.map((s) => s.mapVisibleMs)),
+      medianLoadLongestTaskMs: median(
+        samples.map((s) => longest(s.loadLongTasks)),
+      ),
+      medianLoadBlockedMs: median(samples.map((s) => total(s.loadLongTasks))),
+      medianFogSaveLongestTaskMs: median(
+        samples.map((s) => longest(s.fogSaveLongTasks)),
+      ),
+      samples,
+    };
+    console.log(`PERF ${JSON.stringify(result)}`);
+    await testInfo.attach("perf.json", {
+      body: JSON.stringify(result, null, 2),
+      contentType: "application/json",
     });
-  }
+  });
+}

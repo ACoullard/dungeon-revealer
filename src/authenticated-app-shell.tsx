@@ -16,8 +16,8 @@ import {
 } from "./dm-area/token-info-aside";
 import * as Icon from "./feather-icons";
 import { SoundSettingsProvider } from "./sound-settings";
-import { animated, useSpring } from "react-spring";
-import type { SpringValue } from "react-spring";
+import { animated, useSpring } from "@react-spring/web";
+import type { SpringValue } from "@react-spring/web";
 import { useWindowDimensions } from "./hooks/use-window-dimensions";
 import { SplashShareImage } from "./splash-share-image";
 import { usePersistedState } from "./hooks/use-persisted-state";

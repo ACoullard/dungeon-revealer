@@ -74,3 +74,14 @@ Same machine, with grid, tokens and pings in the Pixi renderer.
 | 12000² | three    | 1854 ms     | 870 ms       | 1179 ms      | 68 ms            |
 | 2048²  | pixi     | 933 ms      | 61 ms        | 61 ms        | 0 ms             |
 | 12000² | pixi     | 753 ms      | 62 ms        | 62 ms        | 0 ms             |
+
+## three.js removed (2026-11-28)
+
+Same machine. The Pixi renderer is the only renderer. No main-thread task over 50 ms was recorded.
+
+| Map    | Map visible | Load longest | Load blocked | Fog save longest |
+| ------ | ----------- | ------------ | ------------ | ---------------- |
+| 2048²  | 900 ms      | 0 ms         | 0 ms         | 0 ms             |
+| 12000² | 689 ms      | 0 ms         | 0 ms         | 0 ms             |
+
+Production JavaScript: 3.41 MB (999 KB gzipped) before, 2.54 MB (760 KB gzipped) after.

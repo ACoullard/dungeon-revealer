@@ -15,7 +15,6 @@ import {
   selectDmTool,
   clickOnMap,
 } from "./support/map";
-import { selectRenderer } from "./support/renderer";
 
 const shareOfChangedPixels = (a: Buffer, b: Buffer) => {
   const first = PNG.sync.read(a);
@@ -51,10 +50,9 @@ const expectMarkAt = async (page: Page, point: readonly [number, number]) => {
     .toBeGreaterThan(0);
 };
 
-test.describe("Pixi renderer", () => {
-  test.beforeEach(async ({ page, request }) => {
+test.describe("map rendering", () => {
+  test.beforeEach(async ({ request }) => {
     await setActiveMap(request, mapA.id);
-    await selectRenderer(page, "pixi");
   });
 
   test("players see only the revealed part of the active map", async ({
@@ -135,7 +133,6 @@ test.describe("Pixi renderer", () => {
 
   test("players see marks made by the DM", async ({ page, browser }) => {
     const player = await browser.newPage();
-    await selectRenderer(player, "pixi");
     await openPlayerMap(player);
     await expectMapBrightness(
       player,

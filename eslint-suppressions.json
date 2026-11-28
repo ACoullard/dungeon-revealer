@@ -74,17 +74,6 @@
       "count": 1
     }
   },
-  "src/canvas-text.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 3
-    },
-    "@typescript-eslint/interface-name-prefix": {
-      "count": 1
-    },
-    "@typescript-eslint/no-namespace": {
-      "count": 1
-    }
-  },
   "src/chat/chat-message.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -197,11 +186,6 @@
       "count": 1
     }
   },
-  "src/hooks/use-context-bridge.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
   "src/hooks/use-note-title-auto-save.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -238,60 +222,6 @@
     },
     "@typescript-eslint/no-non-null-asserted-optional-chain": {
       "count": 1
-    }
-  },
-  "src/map-tools/area-select-map-tool.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    }
-  },
-  "src/map-tools/brush-map-tool.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/map-tools/configure-grid-map-tool.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/map-tools/mark-area-map-tool.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/map-tools/token-marker-map-tool.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/map-view.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 5
-    },
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 9
     }
   },
   "src/modal.tsx": {
@@ -334,11 +264,6 @@
       "count": 1
     }
   },
-  "src/troika-three-text.d.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/user-content-components.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -347,11 +272,6 @@
   "src/user-style-sheet-orchestrator.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/utilities/spring/animatable-value.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
     }
   }
 }
