@@ -162,6 +162,74 @@ describe("map routes", () => {
   });
 });
 
+describe("note import", () => {
+  let server: TestServer;
+  beforeEach(async () => {
+    server = await startServer();
+  });
+  afterEach(async () => {
+    await stopServer(server);
+  });
+
+  /** The import route streams one JSON progress report per line. */
+  const lastReport = (body: string) => {
+    const lines = body.trim().split("\n");
+    return JSON.parse(lines[lines.length - 1]);
+  };
+
+  it("imports the markdown notes of a zip archive", async () => {
+    const response = await request(server.httpServer)
+      .post("/api/notes/import")
+      .attach(
+        "file",
+        path.join(
+          __dirname,
+          "..",
+          "e2e",
+          "fixtures",
+          "assets",
+          "notes-import.zip",
+        ),
+      )
+      .buffer(true)
+      .parse((res, done) => {
+        let body = "";
+        res.on("data", (chunk: Buffer) => (body += chunk.toString()));
+        res.on("end", () => done(null, body));
+      });
+    expect(response.status).toBe(200);
+    expect(lastReport(response.body)).toMatchObject({
+      amountOfImportedRecords: 2,
+      amountOfFailedRecords: 1,
+    });
+    const titles = await server.db.all<Array<{ title: string }>>(
+      `SELECT "title" FROM "notes" WHERE "id" IN ('imported-first', 'imported-second') ORDER BY "title"`,
+    );
+    expect(titles.map((row) => row.title)).toEqual([
+      "Imported First",
+      "Imported Second",
+    ]);
+  });
+
+  it("imports a single markdown note", async () => {
+    const note =
+      "---\nid: imported-single\ntitle: Imported Single\nis_entry_point: false\n---\n\nHello.\n";
+    const response = await request(server.httpServer)
+      .post("/api/notes/import")
+      .attach("file", Buffer.from(note), "single.md")
+      .buffer(true)
+      .parse((res, done) => {
+        let body = "";
+        res.on("data", (chunk: Buffer) => (body += chunk.toString()));
+        res.on("end", () => done(null, body));
+      });
+    expect(lastReport(response.body)).toMatchObject({
+      amountOfImportedRecords: 1,
+      amountOfFailedRecords: 0,
+    });
+  });
+});
+
 describe("authorization", () => {
   let server: TestServer;
   beforeAll(async () => {

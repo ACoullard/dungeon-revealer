@@ -7,8 +7,6 @@ import { flow } from "fp-ts/lib/function";
 import * as RTE from "fp-ts/lib/ReaderTaskEither";
 import * as RT from "fp-ts/lib/ReaderTask";
 import * as util from "../util";
-import { iterateStream } from "../iterate-stream";
-import { Readable } from "stream";
 
 type ImportNoteResult =
   | {
@@ -42,29 +40,9 @@ const importNoteWithReport = (name: string) =>
     ),
   );
 
-export const resolveStreamContentString = (input: Readable) =>
-  new Promise<string>((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
-    input.on("data", (chunk) => {
-      chunks.push(chunk);
-    });
-    input.on("end", () => {
-      const content = Buffer.concat(chunks).toString();
-      resolve(content);
-    });
-    input.on("error", (err) => {
-      reject(err);
-    });
-  });
-
-type RoleMiddleware = {
-  dm: express.RequestHandler;
-  pc: express.RequestHandler;
-};
-
 type Dependencies = {
   db: Database;
-  roleMiddleware: RoleMiddleware;
+  roleMiddleware: util.RoleMiddleware;
 };
 
 export default ({ db, roleMiddleware }: Dependencies) => {
@@ -119,15 +97,13 @@ export default ({ db, roleMiddleware }: Dependencies) => {
         } else if (filename.endsWith(".zip")) {
           const tmpFile = util.getTmpFile(".zip");
           file.pipe(fs.createWriteStream(tmpFile)).on("finish", async () => {
-            const unzipStream = unzipper.Parse({ forceStream: true });
+            const entries = fs
+              .createReadStream(tmpFile)
+              .pipe(unzipper.Parse({ forceStream: true }));
 
-            const contentIterator = iterateStream<unzipper.Entry>(unzipStream);
-
-            fs.createReadStream(tmpFile).pipe(unzipStream);
-
-            for await (const entry of contentIterator) {
+            for await (const entry of entries as AsyncIterable<unzipper.Entry>) {
               if (entry.type === "File" && entry.path.endsWith(".md")) {
-                const noteContents = await resolveStreamContentString(entry);
+                const noteContents = (await entry.buffer()).toString();
 
                 const result = await importNoteWithReport(entry.path)(
                   noteContents,

@@ -36,6 +36,7 @@ node_modules
 *.rar
 *.tar
 *.zip
+!e2e/fixtures/assets/*.zip
 
 # Logs and databases #
 ######################
