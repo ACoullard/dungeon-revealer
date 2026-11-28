@@ -1,0 +1,249 @@
+import * as fs from "fs-extra";
+import * as os from "os";
+import * as path from "path";
+import request from "supertest";
+import type { Server } from "http";
+import type { Server as SocketIOServer } from "socket.io";
+import type { Database } from "sqlite";
+import { bootstrapServer } from "./server";
+import { getEnv } from "./env";
+
+const fixtureDirectory = path.join(__dirname, "..", "e2e", "fixtures", "data");
+const mapA = "187a3ed1-2c29-419b-a79e-1d3f0fbe641e";
+const mapB = "59e838db-c4ce-435e-8318-d7ab569b142a";
+const goblinToken = "a98aa9e9-e014-44fc-b530-4ff035d6cc58";
+const png = fs.readFileSync(
+  path.join(__dirname, "..", "e2e", "fixtures", "assets", "upload-map.png")
+);
+
+type TestServer = {
+  httpServer: Server;
+  io: SocketIOServer;
+  db: Database;
+  directory: string;
+};
+
+const startServer = async (
+  passwords: { DM_PASSWORD?: string; PC_PASSWORD?: string } = {}
+): Promise<TestServer> => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "dr-routes-"));
+  const dataDirectory = path.join(directory, "data");
+  const publicDirectory = path.join(directory, "public");
+  fs.copySync(fixtureDirectory, dataDirectory);
+  fs.mkdirSync(path.join(publicDirectory, "images", "icons"), {
+    recursive: true,
+  });
+  fs.writeFileSync(
+    path.join(publicDirectory, "index.html"),
+    '<html><head><base href="/" /></head></html>'
+  );
+  fs.writeFileSync(
+    path.join(publicDirectory, "images", "icons", "favicon.ico"),
+    ""
+  );
+
+  const env = {
+    ...getEnv({}),
+    DATA_DIRECTORY: dataDirectory,
+    PUBLIC_PATH: publicDirectory,
+    DM_PASSWORD: passwords.DM_PASSWORD ?? null,
+    PC_PASSWORD: passwords.PC_PASSWORD ?? null,
+  };
+  const { httpServer, io, db } = await bootstrapServer(env);
+  return { httpServer, io, db, directory };
+};
+
+const stopServer = async ({ io, db, directory }: TestServer) => {
+  await new Promise<void>((resolve) => io.close(() => resolve()));
+  await db.close();
+  fs.removeSync(directory);
+};
+
+describe("map routes", () => {
+  let server: TestServer;
+  beforeEach(async () => {
+    server = await startServer();
+  });
+  afterEach(async () => {
+    await stopServer(server);
+  });
+
+  it("lists the stored maps and the active map", async () => {
+    const response = await request(server.httpServer).get("/api/map");
+    expect(response.status).toBe(200);
+    expect(response.body.data.currentMapId).toBe(mapA);
+    expect(
+      response.body.data.maps.map((map: { id: string }) => map.id).sort()
+    ).toEqual([mapA, mapB].sort());
+  });
+
+  it("serves map and fog images", async () => {
+    const app = request(server.httpServer);
+    expect((await app.get(`/api/map/${mapA}/map`)).status).toBe(200);
+    expect((await app.get(`/api/map/${mapA}/fog`)).status).toBe(200);
+    expect((await app.get(`/api/map/${mapA}/fog-live`)).status).toBe(200);
+    expect((await app.get(`/api/map/${mapB}/fog-live`)).body.error.code).toBe(
+      "ERR_MAP_NO_FOG"
+    );
+    expect((await app.get(`/api/map/unknown/map`)).body.error.code).toBe(
+      "ERR_MAP_DOES_NOT_EXIST"
+    );
+  });
+
+  it("stores uploaded fog progress", async () => {
+    const app = request(server.httpServer);
+    const before = (await app.get(`/api/map/${mapB}`)).body.data;
+    const response = await app
+      .post(`/api/map/${mapB}/fog`)
+      .attach("image", png, "fog.png");
+    expect(response.status).toBe(200);
+    expect(response.body.data.fogProgressRevision).not.toBe(
+      before.fogProgressRevision
+    );
+    const fog = await app.get(`/api/map/${mapB}/fog`);
+    expect(fog.status).toBe(200);
+    expect(Buffer.compare(fog.body, png)).toBe(0);
+  });
+
+  it("rejects fog uploads without a file", async () => {
+    const response = await request(server.httpServer)
+      .post(`/api/map/${mapB}/fog`)
+      .field("nothing", "here");
+    expect(response.status).toBe(422);
+  });
+
+  it("makes a map active when its fog is sent to players", async () => {
+    const app = request(server.httpServer);
+    const response = await app
+      .post(`/api/map/${mapB}/send`)
+      .attach("image", png, "fog.png");
+    expect(response.status).toBe(200);
+    expect((await app.get("/api/map")).body.data.currentMapId).toBe(mapB);
+    expect((await app.get(`/api/map/${mapB}/fog-live`)).status).toBe(200);
+  });
+
+  it("sets the active map", async () => {
+    const app = request(server.httpServer);
+    await app.post("/api/active-map").send({ mapId: mapB }).expect(200);
+    expect((await app.get("/api/active-map")).body.data.activeMap.id).toBe(
+      mapB
+    );
+  });
+
+  it("updates tokens", async () => {
+    const app = request(server.httpServer);
+    const response = await app
+      .patch(`/api/map/${mapA}/token/${goblinToken}`)
+      .send({ x: 10, y: 20, label: "Moved" });
+    expect(response.status).toBe(200);
+    const token = (await app.get(`/api/map/${mapA}`)).body.data.tokens.find(
+      (token: { id: string }) => token.id === goblinToken
+    );
+    expect(token).toMatchObject({ x: 10, y: 20, label: "Moved" });
+    expect(
+      (await app.patch(`/api/map/${mapA}/token/unknown`).send({ x: 1 })).status
+    ).toBe(404);
+  });
+
+  it("only accepts file uploads that were requested", async () => {
+    const response = await request(server.httpServer)
+      .put("/files/map-image/not-requested.png")
+      .send(png);
+    expect(response.status).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe("authorization", () => {
+  let server: TestServer;
+  beforeAll(async () => {
+    server = await startServer({
+      DM_PASSWORD: "dm-secret",
+      PC_PASSWORD: "pc-secret",
+    });
+  });
+  afterAll(async () => {
+    await stopServer(server);
+  });
+
+  const as = (password: string) => ({ Authorization: `Bearer ${password}` });
+
+  it("reports the role for a password", async () => {
+    const app = request(server.httpServer);
+    expect((await app.get("/api/auth")).body.data.role).toBe(null);
+    expect(
+      (await app.get("/api/auth").set(as("pc-secret"))).body.data.role
+    ).toBe("PC");
+    expect(
+      (await app.get("/api/auth").set(as("dm-secret"))).body.data.role
+    ).toBe("DM");
+  });
+
+  it("requires the player role for player routes", async () => {
+    const app = request(server.httpServer);
+    expect((await app.get("/api/map")).status).toBe(401);
+    expect((await app.get("/api/map").set(as("pc-secret"))).status).toBe(200);
+    expect(
+      (
+        await app
+          .get(`/api/map/${mapA}/map`)
+          .query({ authorization: "pc-secret" })
+      ).status
+    ).toBe(200);
+  });
+
+  it("requires the DM role for DM routes", async () => {
+    const app = request(server.httpServer);
+    expect(
+      (await app.get(`/api/map/${mapA}`).set(as("pc-secret"))).status
+    ).toBe(401);
+    expect(
+      (await app.get(`/api/map/${mapA}`).set(as("dm-secret"))).status
+    ).toBe(200);
+    expect(
+      (
+        await app
+          .post(`/api/map/${mapA}/fog`)
+          .set(as("pc-secret"))
+          .attach("image", png, "fog.png")
+      ).status
+    ).toBe(401);
+  });
+
+  it("lets players move only unlocked tokens that are movable by players", async () => {
+    const app = request(server.httpServer);
+    const moved = await app
+      .patch(`/api/map/${mapA}/token/${goblinToken}`)
+      .set(as("pc-secret"))
+      .send({ x: 5, y: 6, label: "Renamed by a player" });
+    expect(moved.status).toBe(200);
+    const goblin = (
+      await app.get(`/api/map/${mapA}`).set(as("dm-secret"))
+    ).body.data.tokens.find(
+      (token: { id: string }) => token.id === goblinToken
+    );
+    expect(goblin).toMatchObject({ x: 5, y: 6, label: "Goblin" });
+
+    const lockedToken = "f1d431b9-824c-45a2-83f0-32c6d89f210e";
+    await app
+      .patch(`/api/map/${mapA}/token/${lockedToken}`)
+      .set(as("pc-secret"))
+      .send({ x: 1, y: 1 })
+      .expect(200);
+    const locked = (
+      await app.get(`/api/map/${mapA}`).set(as("dm-secret"))
+    ).body.data.tokens.find(
+      (token: { id: string }) => token.id === lockedToken
+    );
+    expect(locked.x).not.toBe(1);
+
+    const hiddenToken = "e95842f3-741b-464e-9f76-3126431cf602";
+    expect(
+      (
+        await app
+          .patch(`/api/map/${mapA}/token/${hiddenToken}`)
+          .set(as("pc-secret"))
+          .send({ x: 1, y: 1 })
+      ).status
+    ).toBe(404);
+  });
+});

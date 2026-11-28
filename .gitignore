@@ -21,7 +21,7 @@ server/version.ts
 
 # Runtime Data/ Persisted Data #
 ################################
-data
+/data
 
 # Packages #
 ############
@@ -42,6 +42,7 @@ node_modules
 *.log
 *.sql
 *.sqlite
+!e2e/fixtures/data/db.sqlite
 
 # OS generated files #
 ######################

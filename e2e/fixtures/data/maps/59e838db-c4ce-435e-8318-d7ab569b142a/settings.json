@@ -1,0 +1,13 @@
+{
+  "id": "59e838db-c4ce-435e-8318-d7ab569b142a",
+  "title": "fixture-map-b",
+  "mapPath": "map.png",
+  "fogProgressPath": "fog.progress.png",
+  "fogLivePath": null,
+  "showGrid": false,
+  "showGridToPlayers": false,
+  "grid": null,
+  "tokens": [],
+  "fogProgressRevision": "508bbffc-0487-473e-bdef-4a5d8a75709f",
+  "fogLiveRevision": "2fe94b43-819b-4c5b-a9bd-7584f833f0c2"
+}

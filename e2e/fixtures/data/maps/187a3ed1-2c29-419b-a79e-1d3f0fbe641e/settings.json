@@ -1,0 +1,87 @@
+{
+  "id": "187a3ed1-2c29-419b-a79e-1d3f0fbe641e",
+  "title": "fixture-map-a",
+  "mapPath": "map.png",
+  "fogProgressPath": "fog.progress.png",
+  "fogLivePath": "fog.live.png",
+  "showGrid": true,
+  "showGridToPlayers": true,
+  "grid": {
+    "color": "rgba(255, 0, 0, 0.4)",
+    "offsetX": 0,
+    "offsetY": 0,
+    "columnWidth": 50,
+    "columnHeight": 50
+  },
+  "tokens": [
+    {
+      "id": "a98aa9e9-e014-44fc-b530-4ff035d6cc58",
+      "x": 350.6364671377063,
+      "y": 410.52632240156964,
+      "radius": 100,
+      "color": "#2f855a",
+      "label": "Goblin",
+      "isVisibleForPlayers": true,
+      "isMovableByPlayers": true,
+      "isLocked": false,
+      "type": "entity",
+      "tokenImageId": null,
+      "rotation": 0,
+      "title": "",
+      "reference": {
+        "type": "note",
+        "id": "ccfdd140-1102-46e4-9aa4-a3dec0b9f698"
+      }
+    },
+    {
+      "id": "e95842f3-741b-464e-9f76-3126431cf602",
+      "x": 575.318200508373,
+      "y": 410.52632240156964,
+      "radius": 100,
+      "color": "#c53030",
+      "label": "Hidden",
+      "isVisibleForPlayers": false,
+      "isMovableByPlayers": false,
+      "isLocked": false,
+      "type": "entity",
+      "tokenImageId": null,
+      "rotation": 0,
+      "title": "",
+      "reference": null
+    },
+    {
+      "id": "f1d431b9-824c-45a2-83f0-32c6d89f210e",
+      "x": 687.6591002541867,
+      "y": 915.7894736842104,
+      "radius": 60,
+      "color": "#2b6cb0",
+      "label": "Locked",
+      "isVisibleForPlayers": true,
+      "isMovableByPlayers": false,
+      "isLocked": true,
+      "type": "entity",
+      "tokenImageId": null,
+      "rotation": 45,
+      "title": "",
+      "reference": null
+    },
+    {
+      "id": "a66c13e5-e3de-43e8-89a3-01fa7eee0e5d",
+      "x": 1024.2484427191475,
+      "y": 915.2478107790919,
+      "radius": 50,
+      "color": "red",
+      "label": "Orc",
+      "isVisibleForPlayers": true,
+      "isMovableByPlayers": false,
+      "isLocked": false,
+      "type": "entity",
+      "tokenImageId": "MDElM0FUb2tlbkltYWdlJTNBMQ==",
+      "rotation": 0,
+      "title": "",
+      "reference": null
+    }
+  ],
+  "fogProgressRevision": "5abbc192-b1ed-4538-a1c4-dcdb9ebd3338",
+  "fogLiveRevision": "5abbc192-b1ed-4538-a1c4-dcdb9ebd3338"
+}

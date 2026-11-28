@@ -35,12 +35,22 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 
 ## Checks
 
-- `npx tsc --noEmit -p .` (frontend, ~30s) and `npx tsc --noEmit -p server` (~8s)
-- `npm test`: Jest, fast
+- `npx tsc --noEmit -p .` (frontend, ~30s), `npx tsc --noEmit -p server` (~8s), `npx tsc -p e2e`
+- `npm test`: Jest unit tests plus `server/routes.spec.ts` (supertest against the real server on a copy of the e2e fixture data)
 - `npm run eslint` only lints `.js` files; TS is not linted.
+- `npm run test:e2e`: builds the frontend, then runs Playwright (`e2e/`). Rerun without rebuilding via `npx playwright test --project=e2e` when only tests changed. ~3 min.
+- `npm run test:perf`: map load / fog save timings for 2048² and 12000² maps. Log notable changes in `e2e/PERF.md`.
 
-## Browser testing (Playwright)
+## E2E suite
 
+- `e2e/start-server.js` serves `build/` from a backend on a temp copy of `e2e/fixtures/data` (created with 1.17.1: two maps with fog, tokens, grid, a token image, a note). Servers: `:3100` open, `:3101` with `DM_PASSWORD=dm-secret` / `PC_PASSWORD=pc-secret`. `e2e/support/fixture.ts` documents ids and sample points.
+- Map assertions sample screenshot pixels at image coordinates (`imageToScreen` assumes the initial fitted view: map centered in 95% of the canvas). Don't pan or zoom in tests.
+- Tests that change data create their own map via the Map Library; tests reading fixture maps reset the active map first.
+- On Windows the config forces GPU WebGL (D3D11); without it headless Chromium uses SwiftShader and each screenshot takes ~3.5s (as in CI).
+
+## Browser testing (Playwright MCP)
+
+- MCP scripts can only touch files under the repo (use `.playwright-mcp/`). Its file-chooser interception breaks `waitForEvent('filechooser')` in `browser_run_code`; set files on the input or use `browser_file_upload`.
 - DM flow: Map Library → Create New Map (file chooser) → Create Map → Load Map. Toolbar: Move, Brush, Area, Mark, Token, Reveal/Shroud, Shroud All (confirm dialog), Clear All.
 - Send fog to players: Ctrl+S in the DM view (`POST /api/map/:id/send`). Verify by opening `/` in a separate browser context; only revealed areas are visible.
 - The DM's map comes from localStorage `loadedMapId`, JSON-encoded: `localStorage.setItem('loadedMapId', JSON.stringify(id))` via `addInitScript`. Otherwise it defaults to the live map.
