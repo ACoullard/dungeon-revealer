@@ -28,8 +28,7 @@ test("the DM creates a note and finds it again", async ({ page }) => {
   const titleInput = page.locator('input[value="<Untitled Note>"]');
   await titleInput.fill(title);
   await page.locator(".monaco-editor").first().click();
-  // The search index skips the first line of the content (it used to hold the title).
-  await page.keyboard.type(`# ${title}\n\nA note about the ${word}.`);
+  await page.keyboard.type(`A note about the ${word}.`);
 
   // Edits are saved in the background; wait until the search index has them.
   await expect(async () => {

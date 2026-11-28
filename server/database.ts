@@ -5,10 +5,8 @@ import * as migration0 from "./migrations/0";
 import * as migration1 from "./migrations/1";
 import * as migration2 from "./migrations/2";
 import * as migration3 from "./migrations/3";
+import * as migration4 from "./migrations/4";
 
-/**
- * @param {{ dataPath: string }}
- */
 const loadDatabase = ({ databasePath }: { databasePath: string }) =>
   sqlite.open({
     filename: databasePath,
@@ -40,6 +38,10 @@ const runMigrations = async (
     // falls through
     case 3: {
       await migration3.migrate({ db });
+    }
+    // falls through
+    case 4: {
+      await migration4.migrate({ db });
     }
   }
 

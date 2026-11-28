@@ -2,8 +2,6 @@ import * as RTE from "fp-ts/lib/ReaderTaskEither";
 import * as E from "fp-ts/lib/Either";
 import { flow, pipe } from "fp-ts/lib/function";
 import { randomUUID } from "crypto";
-import sanitizeHtml from "sanitize-html";
-import showdown from "showdown";
 import type { PubSub } from "@graphql-yoga/subscription";
 import { map, filter } from "@graphql-yoga/subscription";
 import * as db from "./notes-db";
@@ -11,28 +9,13 @@ import * as noteImport from "./note-import";
 import type { SocketSessionRecord } from "./socket-session-store";
 import { invalidateResources } from "./live-query-store";
 import * as auth from "./auth";
+import { markdownToPlainText } from "./markdown-to-plain-text";
 
 export type NoteModelType = db.NoteModelType;
 export const decodeNote = db.decodeNote;
 export const NoteModel = db.NoteModel;
 
 export type NoteSearchMatchType = db.NoteSearchMatchType;
-
-const sanitizeNoteContent = (content: string) => {
-  const [, ...contentLines] = content.split("\n");
-
-  const converter = new showdown.Converter({
-    tables: true,
-  });
-  const sanitizedContent = sanitizeHtml(
-    converter.makeHtml(contentLines.join("\n")),
-    {
-      allowedTags: [],
-    },
-  );
-
-  return sanitizedContent;
-};
 
 const applyNoteVisibility = (note: db.NoteModelType) => {
   switch (note.type) {
@@ -120,7 +103,7 @@ export const createNote = ({
         title,
         content,
         access: "admin",
-        sanitizedContent: sanitizeNoteContent(content),
+        sanitizedContent: markdownToPlainText(content),
         isEntryPoint,
       }),
     ),
@@ -156,7 +139,7 @@ export const updateNoteContent = ({
         title: note.title,
         content,
         access: note.type,
-        sanitizedContent: sanitizeNoteContent(content),
+        sanitizedContent: markdownToPlainText(content),
         isEntryPoint: note.isEntryPoint,
       }),
     ),
@@ -185,7 +168,7 @@ export const updateNoteAccess = ({
               title: note.title,
               content: note.content,
               access: access,
-              sanitizedContent: sanitizeNoteContent(note.content),
+              sanitizedContent: markdownToPlainText(note.content),
               isEntryPoint: note.isEntryPoint,
             }),
             RTE.chainW((noteId) =>
@@ -247,7 +230,7 @@ export const updateNoteIsEntryPoint = ({
               title: note.title,
               content: note.content,
               access: note.type,
-              sanitizedContent: sanitizeNoteContent(note.content),
+              sanitizedContent: markdownToPlainText(note.content),
               isEntryPoint,
             }),
             RTE.chainW((noteId) =>
@@ -282,7 +265,7 @@ export const updateNoteTitle = ({ id, title }: { id: string; title: string }) =>
           title,
           content: note.content,
           access: note.type,
-          sanitizedContent: sanitizeNoteContent(note.content),
+          sanitizedContent: markdownToPlainText(note.content),
           isEntryPoint: note.isEntryPoint,
         }),
         RTE.chainW((noteId) =>

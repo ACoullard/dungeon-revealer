@@ -1,7 +1,11 @@
 import { describe, expect, it, test } from "vitest";
 import * as E from "fp-ts/lib/Either";
 import type { PubSub } from "@graphql-yoga/subscription";
+import * as fs from "fs-extra";
+import * as os from "os";
+import * as path from "path";
 import * as lib from "./notes-lib";
+import { initialize } from "./database";
 
 const createPubSub = (...events: Array<lib.NotesUpdatesPayload>) => {
   return {
@@ -965,5 +969,52 @@ describe("subscribeToNotesUpdates", () => {
         updatedNoteId: "a",
       },
     ]);
+  });
+});
+
+describe("note search", () => {
+  it("matches text on the first line of a note", async () => {
+    const db = await initialize({
+      dataPath: os.tmpdir(),
+      databasePath: ":memory:",
+    });
+    const deps = {
+      db,
+      session: createSession("admin"),
+      pubSub: createPubSub(),
+    };
+    getRight(
+      await lib.createNote({
+        title: "Tavern",
+        content: "The innkeeper waters down the ale.\n\nSecond line.",
+        isEntryPoint: false,
+      })(deps)(),
+    );
+
+    const matches = getRight(await lib.findPublicNotes("innkeeper")(deps)());
+
+    expect(matches.map((match) => match.title)).toEqual(["Tavern"]);
+    await db.close();
+  });
+
+  it("re-indexes the first line of existing notes", async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "dr-notes-"));
+    const databasePath = path.join(directory, "db.sqlite");
+    fs.copyFileSync(
+      path.join(__dirname, "..", "e2e", "fixtures", "data", "db.sqlite"),
+      databasePath,
+    );
+    const db = await initialize({ dataPath: directory, databasePath });
+    const deps = {
+      db,
+      session: createSession("admin"),
+      pubSub: createPubSub(),
+    };
+
+    const matches = getRight(await lib.findPublicNotes("Lair")(deps)());
+
+    expect(matches[0].preview).toContain("!Lair!");
+    await db.close();
+    fs.removeSync(directory);
   });
 });
