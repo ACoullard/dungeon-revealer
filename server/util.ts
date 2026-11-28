@@ -14,7 +14,6 @@ export const getDefaultDataDirectory = () => {
   if (isCaxa) {
     return path.resolve(process.cwd(), "data");
   } else {
-    // eslint-disable-next-line id-blacklist
     return path.resolve(__dirname, "..", "data");
   }
 };

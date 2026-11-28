@@ -80,7 +80,7 @@ export const usePinchWheelZoom = (mapToolState: SharedMapToolState) => {
           return;
         }
 
-        let xMovement = Array.isArray(movement) ? movement[0] : 0;
+        const xMovement = Array.isArray(movement) ? movement[0] : 0;
         const wheel = xMovement > 0 ? 1 : xMovement < 0 ? -1 : 0;
         const pinchScale = Math.max(0.1, Math.exp(wheel * 0.3) * scale);
         const pinchDelta = pinchScale - scale;

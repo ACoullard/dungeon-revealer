@@ -46,9 +46,7 @@ const AuthorName = styled.div`
   font-weight: bold;
 `;
 
-type ReactComponent = (props: any) => React.ReactElement | null;
-
-const { sanitizeHtml, components } = (() => {
+const { sanitizeHtml } = (() => {
   const allowedTags = [
     "div",
     "blockquote",
@@ -68,19 +66,15 @@ const { sanitizeHtml, components } = (() => {
     FormattedDiceRoll: ["index", "reference"],
   };
 
-  const components: Record<string, ReactComponent> = {};
-
   for (const [name, config] of Object.entries(chatMessageComponents)) {
     if (typeof config === "function") {
       allowedTags.push(name);
-      components[name] = config;
       continue;
     }
     if (typeof config === "object") {
       if (config.allowedAttributes != null) {
         allowedAttributes[name] = config.allowedAttributes;
         allowedTags.push(name);
-        components[name] = config.Component;
       }
     }
   }
@@ -101,7 +95,7 @@ const { sanitizeHtml, components } = (() => {
       },
     });
 
-  return { sanitizeHtml, components };
+  return { sanitizeHtml };
 })();
 
 const TextRenderer: React.FC<{ text: string }> = ({ text }) => {

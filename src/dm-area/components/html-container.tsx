@@ -13,7 +13,6 @@ import {
   Checkbox,
 } from "@chakra-ui/react";
 import _sanitizeHtml from "sanitize-html";
-import { StyleSheet } from "@emotion/sheet";
 import { useStaticRef } from "../../hooks/use-static-ref";
 import {
   parseTemplateAttributes,
@@ -105,7 +104,7 @@ const transformTemplateExtension = (
     const END_TAG = "</Template>";
 
     while ((startTagMatch = START_TAG.exec(text)) !== null) {
-      let endTagIndex = text.indexOf(END_TAG);
+      const endTagIndex = text.indexOf(END_TAG);
       if (endTagIndex === -1) {
         break;
       }
@@ -145,7 +144,7 @@ const scopedStyleBlockExtension = (
     const END_TAG = "</style>";
 
     while ((startTagMatch = START_TAG.exec(text)) !== null) {
-      let endTagIndex = text.indexOf(END_TAG);
+      const endTagIndex = text.indexOf(END_TAG);
       if (endTagIndex === -1) {
         break;
       }

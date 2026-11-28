@@ -1,5 +1,3 @@
-type Template = { content: string; variables: Record<string, string> };
-
 type Location = {
   start: number;
   end: number;
@@ -153,7 +151,7 @@ export const parseAttributes = (template: string): AttributesMap => {
 export const parseTemplateAttributes = (template: string) => {
   const attributes = parseAttributes(template);
   let id: null | Attribute = null;
-  let variables = new Map<string, Attribute>();
+  const variables = new Map<string, Attribute>();
 
   for (const [name, attribute] of attributes.entries()) {
     if (name.startsWith("var-")) {

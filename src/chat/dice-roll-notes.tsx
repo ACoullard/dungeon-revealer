@@ -133,7 +133,7 @@ const usePersitedDiceNotesValue = () =>
             return parsedValue;
           }
         }
-      } catch (e) {}
+      } catch {}
       return INITIAL_CONTENT;
     },
   });

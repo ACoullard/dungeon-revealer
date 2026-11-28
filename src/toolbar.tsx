@@ -206,7 +206,7 @@ const Logo: React.FC<{
 
 const Group: React.FC<
   Pick<React.ComponentProps<"div">, "style"> & { divider?: boolean }
-> = ({ children, style, divider, ...props }) => {
+> = ({ children, style: _style, divider, ...props }) => {
   const { horizontal } = React.useContext(ToolbarContext);
   return (
     <ToolbarGroup horizontal={horizontal} divider={divider} {...props}>
@@ -218,7 +218,7 @@ const Group: React.FC<
 const Item = React.forwardRef<
   HTMLLIElement,
   Exclude<React.ComponentProps<"li">, "style"> & { isActive?: boolean }
->(({ children, isActive, style, ...props }, ref) => {
+>(({ children, isActive, style: _style, ...props }, ref) => {
   const { horizontal } = React.useContext(ToolbarContext);
 
   return (

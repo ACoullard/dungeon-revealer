@@ -18,7 +18,7 @@ export class Settings {
     try {
       const settingsRaw = fs.readFileSync(this._settingsPath, "utf8");
       settings = JSON.parse(settingsRaw);
-    } catch (err) {
+    } catch {
       fs.writeFileSync(
         this._settingsPath,
         JSON.stringify(defaultSettings, undefined, 2),

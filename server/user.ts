@@ -47,7 +47,7 @@ export const createUser = ({
   return {
     userConnects: ({ id, name }: { id: string; name: string }) => {
       // Check whether user has disconnected previously
-      let timeout = disconnectTimeouts.get(id);
+      const timeout = disconnectTimeouts.get(id);
       if (timeout !== undefined) {
         clearTimeout(timeout);
         disconnectTimeouts.delete(id);

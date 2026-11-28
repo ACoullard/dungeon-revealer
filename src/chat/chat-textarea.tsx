@@ -18,7 +18,7 @@ const useRawChatHistory = () =>
         ) {
           return value;
         }
-      } catch (err) {}
+      } catch {}
       return [];
     },
   });

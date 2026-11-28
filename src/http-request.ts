@@ -73,7 +73,7 @@ export const sendRequest = (options: ISendRequestOptions): ISendRequestTask => {
 
   if (options.onProgress) {
     let seenBytes = 0;
-    request.addEventListener("readystatechange", (ev) => {
+    request.addEventListener("readystatechange", () => {
       if (request.readyState === 3) {
         const data = request.response.substr(seenBytes);
         seenBytes = request.responseText.length;

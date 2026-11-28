@@ -123,7 +123,10 @@ const TokenInfoSideBarRenderer = (props: {
             const edge = store
               .getRootField("notesUpdates")
               ?.getLinkedRecord("addedNode")
-              ?.getLinkedRecord("edge")!;
+              ?.getLinkedRecord("edge");
+            if (!edge) {
+              return;
+            }
             // we need to copy the fields at the other Subscription.notesUpdates.addedNode.edge field
             // will be mutated when the next subscription result is arriving
             const record = store.create(

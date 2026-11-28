@@ -204,7 +204,7 @@ export const AreaSelectMapTool: MapTool = {
 
     const getSnappedX = (x: number) => {
       let currentX = gridDimensions.gridPosition[0];
-      let step =
+      const step =
         (x > gridDimensions.gridPosition[0] ? 1 : -1) *
         gridDimensions.columnDimensions[0];
 
@@ -217,7 +217,7 @@ export const AreaSelectMapTool: MapTool = {
 
     const getSnappedY = (y: number) => {
       let currentY = gridDimensions.gridPosition[1];
-      let step =
+      const step =
         (y > gridDimensions.gridPosition[1] ? 1 : -1) *
         gridDimensions.columnDimensions[1];
 

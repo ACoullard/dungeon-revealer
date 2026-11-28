@@ -160,7 +160,7 @@ export const mutationFields = [
     },
     resolve: (_, args, context) => {
       if (args.input) {
-        let user = context.user.userConnects({
+        const user = context.user.userConnects({
           id: args.input.id,
           name: args.input.name,
         });

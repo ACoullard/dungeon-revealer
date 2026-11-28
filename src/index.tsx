@@ -34,7 +34,7 @@ const pathname = window.location.pathname.replace(getUrlPrefix(), "");
 const urlSearchParameter = new URLSearchParams(window.location.search);
 
 const main = async () => {
-  let component = null;
+  let component: React.ReactElement;
   switch (pathname) {
     case "/dm": {
       const { DmArea } = await import("./dm-area/dm-area");

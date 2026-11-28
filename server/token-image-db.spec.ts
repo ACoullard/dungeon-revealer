@@ -15,7 +15,7 @@ test("can create and query a token record", async () => {
     sourceSha256: "187",
     fileExtension: "jpeg",
   })(deps)();
-  const token2Id = await lib.createTokenImage({
+  await lib.createTokenImage({
     title: "b",
     sha256: "31",
     sourceSha256: "666",

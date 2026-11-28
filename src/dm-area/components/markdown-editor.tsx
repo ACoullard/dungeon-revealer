@@ -86,12 +86,12 @@ type MdList = { prefix: string; regexp: RegExp };
 const listKinds: { [listKind: string]: MdList } = {
   check: {
     prefix: "- [x] ",
-    regexp: /^(\s*)(\-\s+\[[\sx]{0,1}\]\s)(.*)$/,
+    regexp: /^(\s*)(-\s+\[[\sx]{0,1}\]\s)(.*)$/,
   },
   unordered: {
     prefix: "- ",
     // (whitespace)(prefix)(content)
-    regexp: /^(\s*)(\-\s)(.*)$/,
+    regexp: /^(\s*)(-\s)(.*)$/,
   },
   ordered: {
     prefix: "1. ",
@@ -99,7 +99,7 @@ const listKinds: { [listKind: string]: MdList } = {
   },
   quote: {
     prefix: "> ",
-    regexp: /^(\s*)(\>\s)(.*)$/,
+    regexp: /^(\s*)(>\s)(.*)$/,
   },
 };
 
@@ -117,7 +117,7 @@ const toggleMarkdownList = (
   const textList = (text: string) => {
     let kind: keyof typeof listKinds;
     for (kind in listKinds) {
-      let match = text.match(listKinds[kind].regexp);
+      const match = text.match(listKinds[kind].regexp);
       if (match) return { text, match, list: listKinds[kind] };
     }
     return null;
@@ -137,16 +137,16 @@ const toggleMarkdownList = (
     index <= selection.endLineNumber;
     index++
   ) {
-    let selectedText = model.getLineContent(index);
+    const selectedText = model.getLineContent(index);
     const length = selectedText.length;
-    let lineList = textList(selectedText);
+    const lineList = textList(selectedText);
     let newText = selectedText;
     if (isMultiline) {
       if (applyListMultiline) {
         if (lineList) {
           newText = lineList.match[1] + listKind.prefix + lineList.match[3];
         } else {
-          let spaceMatch = selectedText.match(leftWhitespaceRegexp);
+          const spaceMatch = selectedText.match(leftWhitespaceRegexp);
           if (spaceMatch)
             newText = spaceMatch[1] + listKind.prefix + spaceMatch[2];
         }
@@ -154,19 +154,19 @@ const toggleMarkdownList = (
         if (lineList) {
           newText = lineList.match[1] + lineList.match[3];
         } else {
-          let spaceMatch = selectedText.match(leftWhitespaceRegexp);
+          const spaceMatch = selectedText.match(leftWhitespaceRegexp);
           if (spaceMatch) newText = spaceMatch[1] + spaceMatch[2];
         }
       }
     } else {
       if (lineList) {
-        if (lineList.list.prefix == listKind.prefix) {
+        if (lineList.list.prefix === listKind.prefix) {
           newText = lineList.match[1] + lineList.match[3];
         } else {
           newText = lineList.match[1] + listKind.prefix + lineList.match[3];
         }
       } else {
-        let spaceMatch = selectedText.match(leftWhitespaceRegexp);
+        const spaceMatch = selectedText.match(leftWhitespaceRegexp);
         if (spaceMatch)
           newText = spaceMatch[1] + listKind.prefix + spaceMatch[2];
       }
@@ -750,11 +750,13 @@ export const MarkdownEditor: React.FC<{
               selection.startLineNumber !== selection.endLineNumber
             )
               return;
-            let selectedText = model.getLineContent(selection.startLineNumber);
-            let result = selectedText.match(/^(#+)(.*)$/);
+            const selectedText = model.getLineContent(
+              selection.startLineNumber,
+            );
+            const result = selectedText.match(/^(#+)(.*)$/);
             let newText = `# ${selectedText.trimLeft()}`;
             if (result) {
-              let headerLevel = (result[1].length + 1) % 5;
+              const headerLevel = (result[1].length + 1) % 5;
               newText = `${"#".repeat(headerLevel)}${result[2]}`;
             }
             editor.executeEdits("", [
@@ -822,9 +824,9 @@ export const MarkdownEditor: React.FC<{
           onClick={() => {
             const editor = ref.current;
             const model = editor?.getModel();
-            let selection = editor?.getSelection();
+            const selection = editor?.getSelection();
             if (!model || !editor || !selection || !monaco) return;
-            let multiline =
+            const multiline =
               selection.startLineNumber !== selection.endLineNumber;
             if (multiline) {
               if (
@@ -834,7 +836,7 @@ export const MarkdownEditor: React.FC<{
                 model.getLineContent(selection.endLineNumber + 1).trim() ===
                   "```"
               ) {
-                let newRange = new monaco.Range(
+                const newRange = new monaco.Range(
                   selection.startLineNumber - 1,
                   1,
                   selection.endLineNumber + 1,
@@ -844,20 +846,20 @@ export const MarkdownEditor: React.FC<{
                 wrapMarkdownSelection(
                   editor,
                   { left: "```\n", right: "\n```" },
-                  { regexp: /\n{0,1}\`\`\`\n{0,1}/g, replace: "" },
+                  { regexp: /\n{0,1}```\n{0,1}/g, replace: "" },
                 );
               } else {
                 wrapMarkdownSelection(
                   editor,
                   { left: "```\n", right: "\n```" },
-                  { regexp: /\n{0,1}\`\`\`\n{0,1}/g, replace: "" },
+                  { regexp: /\n{0,1}```\n{0,1}/g, replace: "" },
                 );
               }
             } else {
               wrapMarkdownSelection(
                 editor,
                 { left: "`", right: "`" },
-                { regexp: /\`/g, replace: "" },
+                { regexp: /`/g, replace: "" },
               );
             }
           }}
@@ -954,7 +956,7 @@ export const MarkdownEditor: React.FC<{
             const selection = editor?.getSelection();
             if (!model || !editor || !selection) return;
 
-            let message = model.getValueInRange(selection);
+            const message = model.getValueInRange(selection);
             let wrapLeft = '<ChatMacro message="';
             if (!message) {
               wrapLeft +=
@@ -965,7 +967,7 @@ export const MarkdownEditor: React.FC<{
               editor,
               { left: wrapLeft, right: '">\n  Button Text\n</ChatMacro>' },
               {
-                regexp: /\<ChatMacro.*message="(.*)".*\<\/ChatMacro\>/gs,
+                regexp: /<ChatMacro.*message="(.*)".*<\/ChatMacro>/gs,
                 replace: "$1",
               },
             );
@@ -1036,7 +1038,7 @@ export const MarkdownEditor: React.FC<{
 
                 const positionOffset = model.getOffsetAt(event.position);
 
-                let selectionRange =
+                const selectionRange =
                   getMarkdownImageSelectionRange(positionOffset, text) ||
                   getMarkdownLinkSelectionRange(positionOffset, text);
 

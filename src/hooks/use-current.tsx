@@ -3,7 +3,7 @@ import * as React from "react";
 //
 // Hook for mimicking suspense like transition behavior
 //
-export const useCurrent = <T extends any>(
+export const useCurrent = <T,>(
   data: T | null,
   isLoading: boolean,
   shouldShowLoadingIndicatorThreshold = 300,
@@ -32,7 +32,7 @@ export const useCurrent = <T extends any>(
     ref.current.previousIsLoading = isLoading;
 
     return () => {
-      timeout && clearTimeout(timeout);
+      if (timeout) clearTimeout(timeout);
     };
   }, [isLoading, triggerStateUpdate, shouldShowLoadingIndicatorThreshold]);
 

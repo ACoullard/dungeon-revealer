@@ -85,7 +85,7 @@ const tryParseJsonSafe = (key: string) =>
           };
       }
     }),
-    E.fold((err) => null, identity),
+    E.fold(() => null, identity),
   );
 
 type ComplexOption = Exclude<

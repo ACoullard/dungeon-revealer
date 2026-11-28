@@ -34,8 +34,8 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 ## Checks
 
 - `npx tsc --noEmit -p .` (frontend, ~30s), `npx tsc --noEmit -p server` (~8s), `npx tsc -p e2e`
-- `npm test`: Jest unit tests plus `server/routes.spec.ts` (supertest against the real server on a copy of the e2e fixture data)
-- `npm run eslint` only lints `.js` files; TS is not linted.
+- `npm test`: Vitest unit tests plus `server/routes.spec.ts` (supertest against the real server on a copy of the e2e fixture data)
+- `npm run lint`: ESLint (typescript-eslint + react-hooks). Pre-existing violations are baselined in `eslint-suppressions.json`; new code must be clean. After removing or fixing legacy code, run `npx eslint . --prune-suppressions` to shrink the baseline.
 - `npm run test:e2e`: builds the frontend, then runs Playwright (`e2e/`). Rerun without rebuilding via `npx playwright test --project=e2e` when only tests changed. ~3 min.
 - `npm run test:perf`: map load / fog save timings for 2048² and 12000² maps. Log notable changes in `e2e/PERF.md`.
 

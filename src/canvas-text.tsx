@@ -59,7 +59,7 @@ export const CanvasText = forwardRef<CanvasTextRef, Props>(
     const textRef = useRef<typeof TextMeshImpl>();
     const [baseMtl, setBaseMtl] = useState();
     const [nodes, text] = useMemo(() => {
-      let n: React.ReactNode[] = [];
+      const n: React.ReactNode[] = [];
       let t = "";
       Children.forEach(children, (child) => {
         if (typeof child === "string") t += child;

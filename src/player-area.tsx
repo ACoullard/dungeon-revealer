@@ -11,9 +11,8 @@ import { buildApiUrl } from "./public-url";
 import { AuthenticatedAppShell } from "./authenticated-app-shell";
 import { useSocket } from "./socket";
 import { animated, useSpring, to } from "react-spring";
-import { MapView, MapControlInterface } from "./map-view";
+import { MapControlInterface } from "./map-view";
 import { useGesture } from "react-use-gesture";
-import { randomHash } from "./utilities/random-hash";
 import { useWindowDimensions } from "./hooks/use-window-dimensions";
 import { usePersistedState } from "./hooks/use-persisted-state";
 import { PlayerMapTool } from "./map-tools/player-map-tool";
@@ -49,15 +48,6 @@ const AbsoluteFullscreenContainer = styled.div`
   height: 100%;
 `;
 
-type MarkedArea = {
-  id: string;
-  x: number;
-  y: number;
-};
-
-const createCacheBusterString = () =>
-  encodeURIComponent(`${Date.now()}_${randomHash()}`);
-
 const PlayerMap_ActiveMapQuery = graphql`
   query playerArea_PlayerMap_ActiveMapQuery @live {
     activeMap {
@@ -91,7 +81,6 @@ const PlayerMap = ({
   const showSplashScreen = mapId === null;
 
   const controlRef = React.useRef<MapControlInterface | null>(null);
-  const [markedAreas, setMarkedAreas] = React.useState<MarkedArea[]>(() => []);
 
   React.useEffect(() => {
     const contextmenuListener = (ev: Event) => {
@@ -353,7 +342,7 @@ const usePcPassword = () =>
           if (typeof parsedValue === "string") {
             return parsedValue;
           }
-        } catch (e) {}
+        } catch {}
       }
       return "";
     },

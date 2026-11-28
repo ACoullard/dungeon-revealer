@@ -1,4 +1,3 @@
-import "./offscreen-canvas-polyfill";
 import * as React from "react";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
 import styled from "@emotion/styled";
@@ -38,8 +37,7 @@ const useLoadedMapId = () =>
           if (typeof parsedValue === "string") {
             return parsedValue;
           }
-          // eslint-disable-next-line no-empty
-        } catch (e) {}
+        } catch {}
       }
 
       return null;
@@ -57,8 +55,7 @@ const useDmPassword = () =>
             return parsedValue;
           }
         }
-        // eslint-disable-next-line no-empty
-      } catch (e) {}
+      } catch {}
       return "";
     },
   });

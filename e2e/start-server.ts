@@ -32,4 +32,4 @@ fs.copySync(path.join(__dirname, "fixtures", "data"), dataDirectory);
 process.env.DATA_DIRECTORY = dataDirectory;
 
 // The server reads its configuration from the environment when it is loaded.
-require("../server/index");
+void import("../server/index");

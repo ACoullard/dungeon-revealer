@@ -375,7 +375,7 @@ export const tryRoll = (input: string) => {
   try {
     const result = roll(input);
     return (id: string) => formatRoll(result, id);
-  } catch (err) {
+  } catch {
     // TODO: Better error handling :/
     return null;
   }

@@ -12,7 +12,7 @@ const prefixRulesPlugin = (prefix: string): Plugin => ({
 /**
  * Verify whether a property is potential XSS.
  */
-const regexJavascriptUrl = /javascript\s*\:/gim;
+const regexJavascriptUrl = /javascript\s*:/gim;
 const isXSSValue = (value: string) => regexJavascriptUrl.test(value);
 
 type CSSRule = boolean | ((value: string) => boolean);
