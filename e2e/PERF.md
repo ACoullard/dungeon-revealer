@@ -85,3 +85,13 @@ Same machine. The Pixi renderer is the only renderer. No main-thread task over 5
 | 12000² | 689 ms      | 0 ms         | 0 ms         | 0 ms             |
 
 Production JavaScript: 3.41 MB (999 KB gzipped) before, 2.54 MB (760 KB gzipped) after.
+
+## React 18 and react-relay (2026-11-28)
+
+Same machine. The first 12000² run after uploading still shows the full image while tiles are
+generated (3.4 s); the median reflects the runs with tiles.
+
+| Map    | Map visible | Load longest | Load blocked | Fog save longest |
+| ------ | ----------- | ------------ | ------------ | ---------------- |
+| 2048²  | 710 ms      | 67 ms        | 67 ms        | 0 ms             |
+| 12000² | 807 ms      | 69 ms        | 69 ms        | 0 ms             |
