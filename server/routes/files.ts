@@ -1,9 +1,18 @@
-"use strict";
+import express from "express";
+import type { FileStorage } from "../file-storage";
+import {
+  handleUnexpectedError,
+  receiveFileUpload,
+  RoleMiddleware,
+} from "../util";
 
-const express = require("express");
-const { handleUnexpectedError, receiveFileUpload } = require("../util");
-
-module.exports = ({ roleMiddleware, fileStorage }) => {
+export default ({
+  roleMiddleware,
+  fileStorage,
+}: {
+  roleMiddleware: RoleMiddleware;
+  fileStorage: FileStorage;
+}) => {
   const router = express.Router();
 
   router.post("/images", roleMiddleware.dm, (req, res) => {
@@ -66,19 +75,24 @@ module.exports = ({ roleMiddleware, fileStorage }) => {
   });
 
   router.get("/images", (req, res) => {
-    let offset = req.query.offset ? parseInt(req.query.offset, 10) : 0;
+    const offsetParam = req.query.offset;
+    let offset =
+      typeof offsetParam === "string" ? parseInt(offsetParam, 10) : 0;
     if (Number.isNaN(offset)) {
       offset = 0;
     }
 
-    fileStorage.list(offset).then((list) => {
-      res.json({
-        error: null,
-        data: {
-          list,
-        },
-      });
-    });
+    fileStorage
+      .list(offset)
+      .then((list) => {
+        res.json({
+          error: null,
+          data: {
+            list,
+          },
+        });
+      })
+      .catch(handleUnexpectedError(res));
   });
 
   return { router };

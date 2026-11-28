@@ -1,3 +1,4 @@
+import { describe, expect, it, test } from "vitest";
 import * as E from "fp-ts/lib/Either";
 import type { PubSub } from "@graphql-yoga/subscription";
 import * as lib from "./notes-lib";

@@ -1,29 +1,37 @@
-"use strict";
+import once from "lodash/once";
+import * as path from "path";
+import * as fs from "fs-extra";
+import { randomUUID } from "crypto";
+import type { Database } from "sqlite";
 
-const once = require("lodash/once");
-const path = require("path");
-const fs = require("fs-extra");
-const { randomUUID } = require("crypto");
+type FileUploadRow = {
+  id: string;
+  title: string;
+  path: string;
+  created_at: number;
+};
 
-/**
- *
- * @param {() => Promise<T>} task
- * @returns {() => Promise<T>}
- */
-const lazy = (task) => once(task);
+export type FileUploadRecord = {
+  id: string;
+  title: string;
+  path: string;
+  createdAt: number;
+};
 
-/**
- * @param {import("sqlite").Database} db
- **/
-const createDatabaseInterface = (db) => {
-  const transformRecord = ({ id, title, created_at: createdAt, path }) => ({
+const createDatabaseInterface = (db: Database) => {
+  const transformRecord = ({
+    id,
+    title,
+    created_at: createdAt,
+    path,
+  }: FileUploadRow): FileUploadRecord => ({
     id,
     title,
     createdAt,
     path,
   });
 
-  const getInsertOneStatement = lazy(() =>
+  const getInsertOneStatement = once(() =>
     db.prepare(`
       INSERT INTO "file_uploads" (
         "id",
@@ -36,15 +44,17 @@ const createDatabaseInterface = (db) => {
     `)
   );
 
-  /**
-   * @param {{id: string; title: string; path: string; createdAt: number; }} id
-   */
-  const createFileUploadRecord = ({ id, title, path, createdAt }) =>
+  const createFileUploadRecord = ({
+    id,
+    title,
+    path,
+    createdAt,
+  }: FileUploadRecord) =>
     getInsertOneStatement().then((statement) =>
       statement.run(id, title, path, createdAt)
     );
 
-  const getSelectManyOffsetStatement = lazy(() =>
+  const getSelectManyOffsetStatement = once(() =>
     db.prepare(`
       SELECT
         "id",
@@ -58,15 +68,12 @@ const createDatabaseInterface = (db) => {
     `)
   );
 
-  /**
-   * @param {{ offset?: number }}} param0
-   */
-  const selectManyOffset = ({ offset = 0 }) =>
+  const selectManyOffset = ({ offset = 0 }: { offset?: number }) =>
     getSelectManyOffsetStatement()
-      .then((statement) => statement.all(offset))
+      .then((statement) => statement.all<Array<FileUploadRow>>(offset))
       .then((records) => records.map(transformRecord));
 
-  const getSelectPathStatement = lazy(() =>
+  const getSelectPathStatement = once(() =>
     db.prepare(`
       SELECT "path"
       FROM "file_uploads"
@@ -76,15 +83,12 @@ const createDatabaseInterface = (db) => {
     `)
   );
 
-  /**
-   * @param {string} id
-   */
-  const selectPath = (id) =>
+  const selectPath = (id: string) =>
     getSelectPathStatement()
-      .then((statement) => statement.get(id))
+      .then((statement) => statement.get<Pick<FileUploadRow, "path">>(id))
       .then((record) => (record ? record.path : null));
 
-  const getSelectRecordByIdStatement = lazy(() =>
+  const getSelectRecordByIdStatement = once(() =>
     db.prepare(`
       SELECT
         "id",
@@ -98,30 +102,24 @@ const createDatabaseInterface = (db) => {
   `)
   );
 
-  /**
-   * @param {string} id
-   */
-  const selectRecordById = (id) =>
+  const selectRecordById = (id: string) =>
     getSelectRecordByIdStatement()
-      .then((statement) => statement.get(id))
+      .then((statement) => statement.get<FileUploadRow>(id))
       .then((record) => (record ? transformRecord(record) : null));
 
-  const getDeleteRecordByIdStatement = lazy(() =>
+  const getDeleteRecordByIdStatement = once(() =>
     db.prepare(`
       DELETE
       FROM "file_uploads"
       WHERE
-        "id" = ? 
+        "id" = ?
     `)
   );
 
-  /**
-   * @param {string} id
-   */
-  const deleteRecordById = (id) =>
-    getDeleteRecordByIdStatement().then((statement) => statement.get(id));
+  const deleteRecordById = (id: string) =>
+    getDeleteRecordByIdStatement().then((statement) => statement.run(id));
 
-  const getUpdateTitleWhereIdStatement = lazy(() =>
+  const getUpdateTitleWhereIdStatement = once(() =>
     db.prepare(`
       UPDATE "file_uploads"
       SET
@@ -132,9 +130,9 @@ const createDatabaseInterface = (db) => {
     `)
   );
 
-  const updateTitleWhereId = (id, title) =>
+  const updateTitleWhereId = (id: string, title: string) =>
     getUpdateTitleWhereIdStatement().then((statement) =>
-      statement.get(title, id)
+      statement.run(title, id)
     );
 
   return {
@@ -147,14 +145,29 @@ const createDatabaseInterface = (db) => {
   };
 };
 
-class FileStorage {
-  constructor({ dataDirectory, db }) {
+export type ResolvedFilePath =
+  | { error: { code: "ERR_NOT_FOUND" }; data: null }
+  | { error: null; data: { filePath: string } };
+
+export class FileStorage {
+  private _storageDirectoryPath: string;
+  private _db: ReturnType<typeof createDatabaseInterface>;
+
+  constructor({ dataDirectory, db }: { dataDirectory: string; db: Database }) {
     this._storageDirectoryPath = path.join(dataDirectory, "files");
     this._db = createDatabaseInterface(db);
     fs.mkdirpSync(this._storageDirectoryPath);
   }
 
-  async store({ fileName: originalFileName, filePath, fileExtension }) {
+  async store({
+    fileName: originalFileName,
+    filePath,
+    fileExtension,
+  }: {
+    fileName: string;
+    filePath: string;
+    fileExtension: string | null;
+  }) {
     const id = randomUUID();
     const fileName = `${id}.${fileExtension}`;
     const destinationPath = path.join(this._storageDirectoryPath, fileName);
@@ -171,22 +184,18 @@ class FileStorage {
       createdAt: new Date().getTime(),
     });
 
-    const record = await this.getById(id);
-
-    return record;
+    return this.getById(id);
   }
 
-  async list(offset) {
-    const records = await this._db.selectManyOffset({ offset });
-    return records;
+  list(offset: number) {
+    return this._db.selectManyOffset({ offset });
   }
 
-  async getById(id) {
-    const record = await this._db.selectRecordById(id);
-    return record;
+  getById(id: string) {
+    return this._db.selectRecordById(id);
   }
 
-  async deleteById(id) {
+  async deleteById(id: string) {
     const file = await this.getById(id);
     if (!file) return;
     await fs.unlink(
@@ -195,15 +204,14 @@ class FileStorage {
     await this._db.deleteRecordById(id);
   }
 
-  async updateById(id, { title }) {
+  async updateById(id: string, { title }: { title?: string }) {
     if (title !== undefined) {
       await this._db.updateTitleWhereId(id, title);
     }
-    const record = await this.getById(id);
-    return record;
+    return this.getById(id);
   }
 
-  async resolvePath(fileId) {
+  async resolvePath(fileId: string): Promise<ResolvedFilePath> {
     const filePath = await this._db.selectPath(fileId);
 
     if (!filePath) {
@@ -220,5 +228,3 @@ class FileStorage {
     };
   }
 }
-
-module.exports = { FileStorage };

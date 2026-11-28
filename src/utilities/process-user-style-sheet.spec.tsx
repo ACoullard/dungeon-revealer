@@ -1,3 +1,4 @@
+import { expect, test } from "vitest";
 import { processUserStyleSheet } from "./process-user-style-sheet";
 
 test("can prefix styles with a specific selector", async () => {

@@ -1,3 +1,4 @@
+import { expect, it } from "vitest";
 import { parseNoteData } from "./note-import";
 
 it("correctly parses some input", () => {
@@ -14,8 +15,7 @@ bar
   const result = parseNoteData(content);
 
   if (result._tag === "Left") {
-    fail(result.left);
-    return;
+    throw result.left;
   }
 
   expect(result.right).toMatchInlineSnapshot(`

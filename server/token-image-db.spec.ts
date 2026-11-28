@@ -1,3 +1,4 @@
+import { expect, test } from "vitest";
 import os from "os";
 import * as lib from "./token-image-db";
 import { initialize } from "./database";

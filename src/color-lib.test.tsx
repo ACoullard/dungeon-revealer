@@ -1,3 +1,4 @@
+import { expect, it } from "vitest";
 import * as lib from "./color-lib";
 
 it.each([

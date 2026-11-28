@@ -1,45 +1,44 @@
-"use strict";
+import express from "express";
+import * as path from "path";
+import type { EventEmitter } from "events";
+import type { MapEntity, Maps } from "../maps";
+import type { Settings } from "../settings";
+import {
+  handleUnexpectedError,
+  receiveFileUpload,
+  RequestWithRole,
+  RoleMiddleware,
+} from "../util";
 
-const express = require("express");
-const path = require("path");
-const { handleUnexpectedError, receiveFileUpload } = require("../util");
-
-const mapToken = (token) => {
-  if (!token.reference) return token;
-  return {
-    ...token,
-    reference: {
-      ...token.reference,
-      id: token.reference.id,
+const respondMapDoesNotExist = (res: express.Response, mapId: string) =>
+  res.status(404).json({
+    data: null,
+    error: {
+      message: `Map with id '${mapId}' does not exist.`,
+      code: "ERR_MAP_DOES_NOT_EXIST",
     },
-  };
-};
+  });
 
-const mapMap = (map) => {
-  if (!map) return map;
-  return {
-    ...map,
-    ...(map.tokens
-      ? {
-          tokens: map.tokens.map(mapToken),
-        }
-      : {}),
-  };
-};
+const respondNoFileSent = (res: express.Response) =>
+  res.status(422).json({ data: null, error: "No file was sent." });
 
-module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
+export default ({
+  roleMiddleware,
+  maps,
+  settings,
+  emitter,
+}: {
+  roleMiddleware: RoleMiddleware;
+  maps: Maps;
+  settings: Settings;
+  emitter: EventEmitter;
+}) => {
   const router = express.Router();
 
   router.get("/map/:id/map", roleMiddleware.pc, (req, res) => {
     const map = maps.get(req.params.id);
     if (!map) {
-      return res.status(404).json({
-        data: null,
-        error: {
-          message: `Map with id '${req.params.id}' does not exist.`,
-          code: "ERR_MAP_DOES_NOT_EXIST",
-        },
-      });
+      return respondMapDoesNotExist(res, req.params.id);
     } else if (!map.mapPath) {
       return res.status(404).json({
         data: null,
@@ -50,21 +49,13 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
       });
     }
 
-    const basePath = maps.getBasePath(map);
-
-    return res.sendFile(path.join(basePath, map.mapPath));
+    return res.sendFile(path.join(maps.getBasePath(map), map.mapPath));
   });
 
   router.get("/map/:id/fog", roleMiddleware.dm, (req, res) => {
     const map = maps.get(req.params.id);
     if (!map) {
-      return res.status(404).json({
-        data: null,
-        error: {
-          message: `Map with id '${req.params.id}' does not exist.`,
-          code: "ERR_MAP_DOES_NOT_EXIST",
-        },
-      });
+      return respondMapDoesNotExist(res, req.params.id);
     } else if (!map.fogProgressPath) {
       return res.status(404).json({
         data: null,
@@ -80,13 +71,7 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
   router.get("/map/:id/fog-live", roleMiddleware.pc, (req, res) => {
     const map = maps.get(req.params.id);
     if (!map) {
-      return res.status(404).json({
-        data: null,
-        error: {
-          message: `Map with id '${req.params.id}' does not exist.`,
-          code: "ERR_MAP_DOES_NOT_EXIST",
-        },
-      });
+      return respondMapDoesNotExist(res, req.params.id);
     } else if (!map.fogLivePath) {
       return res.status(404).json({
         data: null,
@@ -100,9 +85,6 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
     return res.sendFile(path.join(maps.getBasePath(map), map.fogLivePath));
   });
 
-  const respondNoFileSent = (res) =>
-    res.status(422).json({ data: null, error: "No file was sent." });
-
   router.post("/map/:id/map", roleMiddleware.dm, (req, res) => {
     receiveFileUpload(req)
       .then(async (upload) => {
@@ -111,7 +93,7 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
           filePath: upload.filePath,
           fileExtension: upload.fileExtension,
         });
-        res.status(200).json({ error: null, data: mapMap(map) });
+        res.status(200).json({ error: null, data: map });
       })
       .catch(handleUnexpectedError(res));
   });
@@ -125,7 +107,7 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
           upload.filePath
         );
         emitter.emit("invalidate", `Map:${map.id}`);
-        res.status(200).json({ error: null, data: mapMap(map) });
+        res.status(200).json({ error: null, data: map });
       })
       .catch(handleUnexpectedError(res));
   });
@@ -140,7 +122,7 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
         );
         settings.set("currentMapId", map.id);
         emitter.emit("invalidate", "Query.activeMap");
-        res.json({ error: null, data: mapMap(map) });
+        res.json({ error: null, data: map });
       })
       .catch(handleUnexpectedError(res));
   });
@@ -150,21 +132,15 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
       error: null,
       data: {
         currentMapId: settings.get("currentMapId"),
-        maps: maps.getAll().map(mapMap),
+        maps: maps.getAll(),
       },
     });
   });
 
-  router.get("/map/:id", roleMiddleware.dm, async (req, res) => {
+  router.get("/map/:id", roleMiddleware.dm, (req, res) => {
     const map = maps.get(req.params.id);
     if (!map) {
-      return res.status(404).json({
-        data: null,
-        error: {
-          message: `Map with id '${req.params.id}' does not exist.`,
-          code: "ERR_MAP_DOES_NOT_EXIST",
-        },
-      });
+      return respondMapDoesNotExist(res, req.params.id);
     }
 
     return res.status(200).json({
@@ -172,18 +148,12 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
     });
   });
 
-  router.patch("/map/:id", roleMiddleware.dm, async (req, res) => {
+  router.patch("/map/:id", roleMiddleware.dm, (req, res) => {
     const map = maps.get(req.params.id);
     if (!map) {
-      return res.status(404).json({
-        data: null,
-        error: {
-          message: `Map with id '${req.params.id}' does not exist.`,
-          code: "ERR_MAP_DOES_NOT_EXIST",
-        },
-      });
+      return respondMapDoesNotExist(res, req.params.id);
     }
-    const updates = {};
+    const updates: Partial<MapEntity> & { gridColor?: string } = {};
 
     if (req.body.title) {
       updates.title = req.body.title;
@@ -192,13 +162,13 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
       updates.grid = req.body.grid;
       updates.showGrid = true;
     }
-    if ({}.hasOwnProperty.call(req.body, "showGrid")) {
+    if (Object.prototype.hasOwnProperty.call(req.body, "showGrid")) {
       updates.showGrid = req.body.showGrid;
     }
-    if ({}.hasOwnProperty.call(req.body, "showGridToPlayers")) {
+    if (Object.prototype.hasOwnProperty.call(req.body, "showGridToPlayers")) {
       updates.showGridToPlayers = req.body.showGridToPlayers;
     }
-    if ({}.hasOwnProperty.call(req.body, "gridColor")) {
+    if (Object.prototype.hasOwnProperty.call(req.body, "gridColor")) {
       updates.gridColor = req.body.gridColor;
     }
 
@@ -210,7 +180,7 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
         res.json({
           error: null,
           data: {
-            map: mapMap(map),
+            map,
           },
         });
       })
@@ -218,20 +188,14 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
   });
 
   router.patch("/map/:id/token/:tokenId", roleMiddleware.pc, (req, res) => {
+    const { role } = req as RequestWithRole;
     const map = maps.get(req.params.id);
-    const token = map.tokens?.find((token) => token.id === req.params.tokenId);
-
     if (!map) {
-      return res.status(404).json({
-        data: null,
-        error: {
-          message: `Map with id '${req.params.id}' does not exist.`,
-          code: "ERR_MAP_DOES_NOT_EXIST",
-        },
-      });
+      return respondMapDoesNotExist(res, req.params.id);
     }
 
-    if (!token || (req.role === "PC" && token.isVisibleForPlayers === false)) {
+    const token = map.tokens.find((token) => token.id === req.params.tokenId);
+    if (!token || (role === "PC" && token.isVisibleForPlayers === false)) {
       return res.status(404).json({
         data: null,
         error: {
@@ -244,15 +208,15 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
     let updates = {};
 
     if (
-      req.role === "DM" ||
-      (req.role === "PC" &&
+      role === "DM" ||
+      (role === "PC" &&
         token.isLocked === false &&
         token.isMovableByPlayers === true)
     ) {
       updates = { ...updates, x: req.body.x, y: req.body.y };
     }
 
-    if (req.role === "DM") {
+    if (role === "DM") {
       updates = {
         ...updates,
         type: req.body.type,
@@ -276,7 +240,7 @@ module.exports = ({ roleMiddleware, maps, settings, emitter }) => {
         res.json({
           error: null,
           data: {
-            map: mapMap(map),
+            map,
           },
         });
         emitter.emit("invalidate", `Map:${map.id}`);

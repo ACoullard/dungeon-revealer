@@ -1,3 +1,4 @@
+import { expect, test } from "vitest";
 import { parseAttributes } from "./attribute-parser";
 
 test.each([

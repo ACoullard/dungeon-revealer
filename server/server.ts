@@ -12,7 +12,7 @@ import createMapRouter from "./routes/map";
 import { Maps } from "./maps";
 import { Settings } from "./settings";
 import { FileStorage } from "./file-storage";
-import { createResourceTaskProcessor } from "./util";
+import { createResourceTaskProcessor, RequestWithRole } from "./util";
 import { initialize } from "./database";
 import { createSocketSessionStore } from "./socket-session-store";
 import { EventEmitter } from "events";
@@ -22,10 +22,8 @@ import createNotesRouter from "./routes/notes";
 import type {
   ErrorRequestHandler,
   RequestHandler,
-  Request,
 } from "express-serve-static-core";
 
-type RequestWithRole = Request & { role: string | null };
 type ErrorWithStatus = Error & { status: number };
 
 export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
@@ -66,7 +64,7 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
   app.use(bodyParser.urlencoded({ limit: "50mb", extended: true }));
 
   const getRole = (password: string) => {
-    let role = null;
+    let role: RequestWithRole["role"] = null;
     if (env.PC_PASSWORD) {
       if (password === env.PC_PASSWORD) {
         role = "PC";

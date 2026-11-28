@@ -1,3 +1,4 @@
+import { expect, test } from "vitest";
 import * as md from "./markdown-to-plain-text";
 
 test("sanitizeBody: strips markdown", () => {

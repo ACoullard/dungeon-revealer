@@ -109,6 +109,13 @@ export const createResourceTaskProcessor = () => {
   };
 };
 
+export type RequestWithRole = express.Request & { role: "DM" | "PC" | null };
+
+export type RoleMiddleware = {
+  dm: express.RequestHandler;
+  pc: express.RequestHandler;
+};
+
 export const handleUnexpectedError =
   (response: express.Response) => (thrownThing: any) => {
     console.error(thrownThing);
