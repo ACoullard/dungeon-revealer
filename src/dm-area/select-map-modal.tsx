@@ -1,6 +1,13 @@
 import * as React from "react";
-import { graphql } from "react-relay";
-import { useFragment, useMutation, usePagination, useQuery } from "relay-hooks";
+import {
+  graphql,
+  useFragment,
+  useLazyLoadQuery,
+  useMutation,
+  usePaginationFragment,
+} from "react-relay";
+import { ErrorBoundary } from "../error-boundary";
+import { useAsyncMutation } from "../relay-utilities";
 import { ConnectionHandler } from "relay-runtime";
 import { Modal, ModalDialogSize } from "../modal";
 import * as Icon from "../feather-icons";
@@ -159,12 +166,12 @@ const MapList = (props: {
   maps: selectMapModal_MapList_MapsFragment$key;
   reportMapsConnectionId: (mapsConnectionId: string) => void;
 }): React.ReactElement => {
-  const { data, isLoading, hasNext, loadNext } = usePagination(
+  const { data, isLoadingNext, hasNext, loadNext } = usePaginationFragment(
     SelectMapModal_MapList_MapsFragment,
     props.maps,
   );
   const onScroll = useInvokeOnScrollEnd(() => {
-    if (isLoading || !hasNext) {
+    if (isLoadingNext || !hasNext) {
       return;
     }
     loadNext(20);
@@ -301,6 +308,31 @@ const SelectMapModal_ActiveMapQuery = graphql`
   }
 `;
 
+const MapListQueryRenderer = (
+  props: Omit<React.ComponentProps<typeof MapList>, "maps">,
+): React.ReactElement => {
+  const maps = useLazyLoadQuery<selectMapModal_MapsQuery>(
+    SelectMapModal_MapsQuery,
+    { titleNeedle: props.filter },
+    { fetchPolicy: "store-and-network" },
+  );
+  return <MapList {...props} maps={maps} />;
+};
+
+const ActiveMapQueryRenderer = (
+  props: Omit<React.ComponentProps<typeof ActiveMap>, "activeMap"> & {
+    activeMapId: string;
+  },
+): React.ReactElement | null => {
+  const { activeMapId, ...activeMapProps } = props;
+  const { map } = useLazyLoadQuery<selectMapModal_ActiveMapQuery>(
+    SelectMapModal_ActiveMapQuery,
+    { activeMapId },
+    { fetchPolicy: "store-and-network" },
+  );
+  return map ? <ActiveMap {...activeMapProps} activeMap={map} /> : null;
+};
+
 export const SelectMapModal = ({
   closeModal,
   setLoadedMapId,
@@ -312,31 +344,14 @@ export const SelectMapModal = ({
   const [modalState, setModalState] = React.useState<ModalStates | null>(null);
   const [filter, setFilterValue] = React.useState("");
 
-  const response = useQuery<selectMapModal_MapsQuery>(
-    SelectMapModal_MapsQuery,
-    React.useMemo(
-      () => ({
-        titleNeedle: filter,
-      }),
-      [filter],
-    ),
-  );
-  const activeMapResponse = useQuery<selectMapModal_ActiveMapQuery>(
-    SelectMapModal_ActiveMapQuery,
-    React.useMemo(
-      () => ({
-        activeMapId: activeMapId ?? "",
-      }),
-      [activeMapId],
-    ),
-    { skip: !activeMapId },
-  );
+  // Previous results stay visible while new ones load.
+  const searchedFilter = React.useDeferredValue(filter);
 
   const [mapImageRequestUpload] =
-    useMutation<selectMapModal_MapImageRequestUploadMutation>(
+    useAsyncMutation<selectMapModal_MapImageRequestUploadMutation>(
       SelectMapModal_MapImageRequestUploadMutation,
     );
-  const [mapCreate] = useMutation<selectMapModal_MapCreateMutation>(
+  const [mapCreate] = useAsyncMutation<selectMapModal_MapCreateMutation>(
     SelectMapModal_MapCreateMutation,
   );
   const [mapDelete] = useMutation<selectMapModal_MapDeleteMutation>(
@@ -410,18 +425,19 @@ export const SelectMapModal = ({
                   }}
                 />
               </div>
-              {response.data ? (
-                <MapList
-                  activeMapId={activeMapId}
-                  liveMapId={liveMapId}
-                  setActiveMapId={setActiveMapId}
-                  filter={filter}
-                  maps={response.data}
-                  reportMapsConnectionId={(mapsConnectionId) => {
-                    mapsConnectionIdRef.current = mapsConnectionId;
-                  }}
-                />
-              ) : null}
+              <ErrorBoundary fallback={null}>
+                <React.Suspense fallback={null}>
+                  <MapListQueryRenderer
+                    activeMapId={activeMapId}
+                    liveMapId={liveMapId}
+                    setActiveMapId={setActiveMapId}
+                    filter={searchedFilter}
+                    reportMapsConnectionId={(mapsConnectionId) => {
+                      mapsConnectionIdRef.current = mapsConnectionId;
+                    }}
+                  />
+                </React.Suspense>
+              </ErrorBoundary>
 
               <Modal.Footer>
                 <CreateNewMapButton
@@ -437,12 +453,16 @@ export const SelectMapModal = ({
                 </CreateNewMapButton>
               </Modal.Footer>
             </Modal.Aside>
-            {activeMapResponse.data?.map ? (
-              <ActiveMap
-                activeMap={activeMapResponse.data.map}
-                setLoadedMapId={setLoadedMapId}
-                setModalState={setModalState}
-              />
+            {activeMapId ? (
+              <ErrorBoundary fallback={null}>
+                <React.Suspense fallback={null}>
+                  <ActiveMapQueryRenderer
+                    activeMapId={activeMapId}
+                    setLoadedMapId={setLoadedMapId}
+                    setModalState={setModalState}
+                  />
+                </React.Suspense>
+              </ErrorBoundary>
             ) : null}
           </Modal.Body>
         </Modal.Dialog>
@@ -527,7 +547,7 @@ export const SelectMapModal = ({
               }
 
               // 3. create map
-              await mapCreate({
+              const created = await mapCreate({
                 variables: {
                   input: {
                     title,
@@ -559,12 +579,10 @@ export const SelectMapModal = ({
 
                   ConnectionHandler.insertEdgeAfter(mapsConnection, edge);
                 },
-                onCompleted: (response) => {
-                  if (response.mapCreate.__typename === "MapCreateSuccess") {
-                    setActiveMapId(response.mapCreate.createdMap.id);
-                  }
-                },
               });
+              if (created.mapCreate.__typename === "MapCreateSuccess") {
+                setActiveMapId(created.mapCreate.createdMap.id);
+              }
 
               setModalState(null);
             }}

@@ -2,8 +2,13 @@ import * as React from "react";
 import { animated, to } from "@react-spring/web";
 import { Box } from "@chakra-ui/react";
 import { buttonGroup, useControls, useCreateStore, LevaInputs } from "leva";
-import { graphql } from "react-relay";
-import { useFragment, useMutation, useQuery } from "relay-hooks";
+import {
+  graphql,
+  useFragment,
+  useLazyLoadQuery,
+  useMutation,
+} from "react-relay";
+import { ErrorBoundary } from "./error-boundary";
 import create from "zustand";
 import { persist } from "zustand/middleware";
 import * as Json from "fp-ts/Json";
@@ -227,20 +232,21 @@ const TokenNotePreview = (props: {
 };
 
 const NoteAsidePreview = (props: { noteId: string }) => {
-  const noteProps = useQuery<sharedTokenMenuReferenceNoteQuery>(
+  const { note } = useLazyLoadQuery<sharedTokenMenuReferenceNoteQuery>(
     SharedTokenMenuReferenceNoteQuery,
     { noteId: props.noteId },
+    { fetchPolicy: "store-and-network" },
   );
 
-  if (noteProps.data?.note == null) {
+  if (note == null) {
     return null;
   }
 
   return (
     <TokenNotePreview
-      id={noteProps.data.note.documentId}
-      markdown={noteProps.data.note.content}
-      title={noteProps.data.note.title}
+      id={note.documentId}
+      markdown={note.content}
+      title={note.title}
     />
   );
 };
@@ -457,7 +463,11 @@ const SingleTokenPanels = (props: {
   return (
     <>
       {token.referenceId == null ? null : (
-        <NoteAsidePreview noteId={token.referenceId} />
+        <ErrorBoundary fallback={null}>
+          <React.Suspense fallback={null}>
+            <NoteAsidePreview noteId={token.referenceId} />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
       <ThemedLevaPanel
         store={store}

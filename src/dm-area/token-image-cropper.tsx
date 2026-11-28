@@ -1,5 +1,4 @@
 import * as React from "react";
-import { useQuery } from "relay-hooks";
 import type { Area } from "react-easy-crop/types";
 import useMeasure from "react-use-measure";
 import {
@@ -18,10 +17,9 @@ import {
   GridItem,
   Heading,
 } from "@chakra-ui/react";
-import { graphql } from "react-relay";
+import { graphql, useLazyLoadQuery } from "react-relay";
 import { loadImage } from "../util";
 import { tokenImageCropper_TokenLibraryImagesQuery } from "./__generated__/tokenImageCropper_TokenLibraryImagesQuery.graphql";
-import { useStaticRef } from "../hooks/use-static-ref";
 import { useWindowDimensions } from "../hooks/use-window-dimensions";
 import type CropperType from "react-easy-crop";
 
@@ -64,12 +62,11 @@ export const TokenImageCropper = (props: {
     null,
   );
   const [title, setTitle] = React.useState(props.initialImageTitle);
-  const data = useQuery<tokenImageCropper_TokenLibraryImagesQuery>(
-    TokenLibraryImagesQuery,
-    useStaticRef(() => ({
-      sourceImageSha256: props.sourceImageHash,
-    })),
-  );
+  const { tokenImages } =
+    useLazyLoadQuery<tokenImageCropper_TokenLibraryImagesQuery>(
+      TokenLibraryImagesQuery,
+      { sourceImageSha256: props.sourceImageHash },
+    );
 
   const windowDimensions = useWindowDimensions();
   const [imageDimensions, setImageDimensions] = React.useState<{
@@ -143,7 +140,7 @@ export const TokenImageCropper = (props: {
           display="flex"
           alignItems="center"
         >
-          {data.data?.tokenImages?.edges.length ? (
+          {tokenImages?.edges.length ? (
             <Stack
               spacing={2}
               padding={3}
@@ -156,7 +153,7 @@ export const TokenImageCropper = (props: {
             >
               <Heading size="xs">Token Images from this Source</Heading>
               <Stack direction={{ base: "row", xl: "column" }}>
-                {data.data.tokenImages.edges.map((edge) => (
+                {tokenImages.edges.map((edge) => (
                   <Grid
                     templateRows="repeat(3, 1fr)"
                     templateColumns="repeat(5, 1fr)"

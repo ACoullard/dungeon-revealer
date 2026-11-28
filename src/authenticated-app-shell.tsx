@@ -1,7 +1,7 @@
 import * as React from "react";
+import { RelayEnvironmentProvider } from "react-relay";
 import { Socket as IOSocket } from "socket.io-client";
 import { createEnvironment } from "./relay-environment";
-import { RelayEnvironmentProvider } from "relay-hooks";
 import { useStaticRef } from "./hooks/use-static-ref";
 import { SplashScreen } from "./splash-screen";
 import { ChatToggleButton, IconButton } from "./chat-toggle-button";
@@ -22,6 +22,7 @@ import { useWindowDimensions } from "./hooks/use-window-dimensions";
 import { SplashShareImage } from "./splash-share-image";
 import { usePersistedState } from "./hooks/use-persisted-state";
 import { AccessTokenProvider } from "./hooks/use-access-token";
+import { ErrorBoundary } from "./error-boundary";
 
 const useShowChatState = () =>
   usePersistedState<"show" | "hidden">("chat.state", {
@@ -146,9 +147,21 @@ const AuthenticatedAppShellRenderer: React.FC<
       <NoteWindowContextProvider>
         <Container>
           <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-            {children}
+            <ErrorBoundary
+              fallback={
+                <SplashScreen text="Something went wrong. Reload the page to try again." />
+              }
+            >
+              <React.Suspense fallback={<SplashScreen text="Loading..." />}>
+                {children}
+              </React.Suspense>
+            </ErrorBoundary>
           </div>
-          <SplashShareImage />
+          <ErrorBoundary fallback={null}>
+            <React.Suspense fallback={null}>
+              <SplashShareImage />
+            </React.Suspense>
+          </ErrorBoundary>
           {isMapOnly === false ? (
             <React.Fragment>
               <animated.div
@@ -181,7 +194,11 @@ const AuthenticatedAppShellRenderer: React.FC<
                   />
                 </IconContainer>
                 <Aside width={chatWidth}>
-                  <Chat toggleShowDiceRollNotes={toggleShowDiceRollNotes} />
+                  <ErrorBoundary fallback={null}>
+                    <React.Suspense fallback={null}>
+                      <Chat toggleShowDiceRollNotes={toggleShowDiceRollNotes} />
+                    </React.Suspense>
+                  </ErrorBoundary>
                 </Aside>
               </animated.div>
             </React.Fragment>

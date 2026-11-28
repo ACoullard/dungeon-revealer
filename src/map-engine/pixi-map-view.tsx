@@ -1,6 +1,10 @@
 import * as React from "react";
-import { graphql } from "react-relay";
-import { useFragment, useMutation, useSubscription } from "relay-hooks";
+import {
+  graphql,
+  useFragment,
+  useMutation,
+  useSubscription,
+} from "react-relay";
 import { useAccessToken } from "../hooks/use-access-token";
 import { IsDungeonMasterContext } from "../is-dungeon-master-context";
 import { useShowContextMenu } from "../map-context-menu";

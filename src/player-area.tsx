@@ -1,7 +1,6 @@
 import * as React from "react";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
-import { useMutation, useQuery } from "relay-hooks";
-import { graphql } from "react-relay";
+import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import styled from "@emotion/styled";
 import { Toolbar } from "./toolbar";
 import * as Icon from "./feather-icons";
@@ -68,30 +67,24 @@ const PlayerMap = ({
   socket: ReturnType<typeof useSocket>;
   isMapOnly: boolean;
 }) => {
-  const currentMap = useQuery<playerArea_PlayerMap_ActiveMapQuery>(
+  // Refetched when the tab becomes visible, as the connection may have been dropped meanwhile.
+  const [fetchKey, setFetchKey] = React.useState(0);
+  const { activeMap } = useLazyLoadQuery<playerArea_PlayerMap_ActiveMapQuery>(
     PlayerMap_ActiveMapQuery,
+    {},
+    { fetchPolicy: "store-and-network", fetchKey },
   );
   const [mapPing] = useMutation<playerArea_MapPingMutation>(MapPingMutation);
 
-  const mapId = currentMap?.data?.activeMap?.id ?? null;
+  const mapId = activeMap?.id ?? null;
   const showSplashScreen = mapId === null;
 
   const controlRef = React.useRef<MapControlInterface | null>(null);
 
   React.useEffect(() => {
-    const contextmenuListener = (ev: Event) => {
-      ev.preventDefault();
-    };
-    return () => {
-      window.addEventListener("contextmenu", contextmenuListener);
-      window.removeEventListener("contextmenu", contextmenuListener);
-    };
-  }, []);
-
-  React.useEffect(() => {
     const listener = () => {
       if (document.hidden === false) {
-        currentMap.retry();
+        setFetchKey((fetchKey) => fetchKey + 1);
       }
     };
 
@@ -103,8 +96,8 @@ const PlayerMap = ({
 
   const updateToken = React.useCallback(
     ({ id, ...updates }: { id: string } & TokenChanges) => {
-      if (currentMap.data?.activeMap) {
-        fetch(`/map/${currentMap.data.activeMap.id}/token/${id}`, {
+      if (mapId) {
+        fetch(`/map/${mapId}/token/${id}`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -116,7 +109,7 @@ const PlayerMap = ({
         });
       }
     },
-    [currentMap, fetch],
+    [mapId, fetch, socket.id],
   );
 
   const [toolbarPosition, toolbarPositionApi] = useSpring(() => ({
@@ -189,11 +182,11 @@ const PlayerMap = ({
               {
                 value: {
                   onMarkArea: ([x, y]) => {
-                    if (currentMap.data?.activeMap) {
+                    if (mapId) {
                       mapPing({
                         variables: {
                           input: {
-                            mapId: currentMap.data.activeMap.id,
+                            mapId,
                             x,
                             y,
                           },
@@ -216,10 +209,10 @@ const PlayerMap = ({
             >,
           ]}
         >
-          {currentMap.data?.activeMap ? (
+          {activeMap ? (
             <React.Suspense fallback={null}>
               <LazyLoadedMapView
-                map={currentMap.data.activeMap}
+                map={activeMap}
                 activeTool={null}
                 controlRef={controlRef}
                 fogOpacity={1}

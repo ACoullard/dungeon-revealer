@@ -21,8 +21,7 @@ import {
   NumberDecrementStepper,
   useToast,
 } from "@chakra-ui/react";
-import { graphql } from "react-relay";
-import { useFragment, useMutation } from "relay-hooks";
+import { graphql, useFragment, useMutation } from "react-relay";
 import * as Icon from "../feather-icons";
 import { Toolbar } from "../toolbar";
 import { DragPanZoomMapTool, MapTool } from "../map-tools/map-tool";
@@ -1220,8 +1219,8 @@ const GridConfigurator = (props: {
                     showGridToPlayers: map.showGridToPlayers,
                   },
                 },
-              }).finally(() => {
-                props.onConfirm();
+                onCompleted: props.onConfirm,
+                onError: props.onConfirm,
               });
             }}
           >

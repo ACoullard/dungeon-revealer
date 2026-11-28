@@ -13,13 +13,12 @@ import { transparentize } from "polished";
 import * as Icon from "../../feather-icons";
 import { useSelectFileDialog } from "../../hooks/use-select-file-dialog";
 import { useAccessToken } from "../../hooks/use-access-token";
-import { graphql } from "react-relay";
-import { useMutation, useQuery } from "relay-hooks";
+import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
+import { ErrorBoundary } from "../../error-boundary";
 import { markdownEditor_noteCreateMutation } from "./__generated__/markdownEditor_noteCreateMutation.graphql";
 import { markdownEditor_asideNoteQuery } from "./__generated__/markdownEditor_asideNoteQuery.graphql";
 import { useNoteWindowActions } from "../token-info-aside";
 import { useWindowContext } from "../token-info-aside/token-info-aside";
-import { useCurrent } from "../../hooks/use-current";
 import { useShowSelectNoteModal } from "../select-note-modal";
 import { HtmlContainer } from "./html-container";
 
@@ -536,47 +535,98 @@ const MarkdownEditor_AsideNoteQuery = graphql`
   }
 `;
 
-const AsideSelectNote: React.FC<
-  React.PropsWithChildren<{
-    noteId: string;
-    onSelect: (id: string) => void;
-  }>
-> = (props) => {
+const NoLinkedNote = (props: {
+  onSelect: (id: string) => void;
+  linkNote: () => void;
+}) => {
+  const [createNote, isCreatingNote] =
+    useMutation<markdownEditor_noteCreateMutation>(
+      MarkdownEditor_NoteCreateMutation,
+    );
+  return (
+    <>
+      No Note selected.
+      <br />
+      <br />
+      <Button.Primary small onClick={props.linkNote}>
+        Link Note
+      </Button.Primary>{" "}
+      or{" "}
+      <Button.Primary
+        small
+        onClick={() => {
+          if (isCreatingNote) {
+            return;
+          }
+          createNote({
+            variables: {
+              input: {
+                title: "New Note",
+                content: "# New Note",
+                isEntryPoint: false,
+              },
+            },
+            onCompleted: (result) => {
+              props.onSelect(result.noteCreate.note.documentId);
+            },
+          });
+        }}
+      >
+        Create Note
+      </Button.Primary>
+    </>
+  );
+};
+
+const LinkedNote = (props: {
+  noteId: string;
+  onSelect: (id: string) => void;
+  linkNote: () => void;
+}) => {
   const actions = useNoteWindowActions();
   const windowId = useWindowContext();
-  const [mutate, state] = useMutation<markdownEditor_noteCreateMutation>(
-    MarkdownEditor_NoteCreateMutation,
-    {
-      variables: {
-        input: {
-          title: "New Note",
-          content: "# New Note",
-          isEntryPoint: false,
-        },
-      },
-    },
-  );
-
-  const query = useQuery<markdownEditor_asideNoteQuery>(
+  const { asideNote } = useLazyLoadQuery<markdownEditor_asideNoteQuery>(
     MarkdownEditor_AsideNoteQuery,
-    {
-      documentId: props.noteId,
-    },
-    {
-      skip: !props.noteId,
-    },
+    { documentId: props.noteId },
+    { fetchPolicy: "store-and-network" },
   );
 
-  const [, dataProps] = useCurrent(
-    query.data,
-    !query.data && !query.error,
-    300,
+  if (!asideNote) {
+    return <NoLinkedNote onSelect={props.onSelect} linkNote={props.linkNote} />;
+  }
+
+  return (
+    <>
+      <div style={{ marginBottom: 8 }}>
+        <b>Title:</b> {asideNote.title}
+      </div>
+      <div style={{ marginBottom: 8 }}>{asideNote.contentPreview}</div>
+      <div>
+        <Button.Primary
+          small
+          style={{ marginRight: 8 }}
+          onClick={props.linkNote}
+        >
+          Change linked Note
+        </Button.Primary>
+        <Button.Primary
+          small
+          onClick={() => {
+            actions.showNoteInWindow(props.noteId, windowId);
+          }}
+        >
+          Open
+        </Button.Primary>
+      </div>
+    </>
   );
+};
 
-  const isValidNoteIdWithoutResult = props.noteId && !query.data?.asideNote;
-
+const AsideSelectNote = (props: {
+  noteId: string;
+  onSelect: (id: string) => void;
+}): React.ReactElement => {
   const [selectNoteModalNode, showSelectNoteModal] = useShowSelectNoteModal();
-
   const linkNote = () => showSelectNoteModal(props.onSelect);
 
   return (
@@ -585,54 +635,19 @@ const AsideSelectNote: React.FC<
         <Icon.Link boxSize="16px" style={{ marginBottom: "-2px" }} /> Linked
         Note
       </SideMenuTitle>
-      {!props.noteId || isValidNoteIdWithoutResult ? (
-        <>
-          No Note selected.
-          <br />
-          <br />
-          <Button.Primary small onClick={linkNote}>
-            Link Note
-          </Button.Primary>{" "}
-          or{" "}
-          <Button.Primary
-            small
-            onClick={() => {
-              if (state.loading) {
-                return;
-              }
-              mutate({
-                onCompleted: (result) => {
-                  props.onSelect(result.noteCreate.note.documentId);
-                },
-              });
-            }}
-          >
-            Create Note
-          </Button.Primary>
-        </>
-      ) : dataProps?.asideNote ? (
-        <>
-          <div style={{ marginBottom: 8 }}>
-            <b>Title:</b> {dataProps.asideNote.title}
-          </div>
-          <div style={{ marginBottom: 8 }}>
-            {dataProps.asideNote.contentPreview}
-          </div>
-          <div>
-            <Button.Primary small style={{ marginRight: 8 }} onClick={linkNote}>
-              Change linked Note
-            </Button.Primary>
-            <Button.Primary
-              small
-              onClick={() => {
-                actions.showNoteInWindow(props.noteId, windowId);
-              }}
-            >
-              Open
-            </Button.Primary>
-          </div>
-        </>
-      ) : null}
+      {props.noteId ? (
+        <ErrorBoundary fallback={null}>
+          <React.Suspense fallback={null}>
+            <LinkedNote
+              noteId={props.noteId}
+              onSelect={props.onSelect}
+              linkNote={linkNote}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
+      ) : (
+        <NoLinkedNote onSelect={props.onSelect} linkNote={linkNote} />
+      )}
       {selectNoteModalNode}
     </>
   );

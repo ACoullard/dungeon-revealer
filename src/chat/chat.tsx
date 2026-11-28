@@ -1,6 +1,11 @@
 import * as React from "react";
-import { graphql } from "react-relay";
-import { useQuery, useSubscription } from "relay-hooks";
+import {
+  graphql,
+  requestSubscription,
+  useLazyLoadQuery,
+  useRelayEnvironment,
+  useSubscription,
+} from "react-relay";
 import { ConnectionHandler } from "relay-runtime";
 import { Stack } from "@chakra-ui/react";
 import { ChatUserList } from "./chat-user-list";
@@ -127,42 +132,49 @@ export const useChatSoundsAndUnreadCount = (
     };
   });
 
-  useSubscription<chatMessageSoundSubscription>(
-    useStaticRef(() => ({
-      subscription: ChatMessageSoundSubscription,
-      variables: {},
-      onNext: (data) => {
-        if (data) {
-          let mode: "dice-roll-message" | "text-message" = "text-message";
+  const environment = useRelayEnvironment();
+  React.useEffect(() => {
+    if (!isLoggedIn) {
+      return;
+    }
+    const subscription = requestSubscription<chatMessageSoundSubscription>(
+      environment,
+      {
+        subscription: ChatMessageSoundSubscription,
+        variables: {},
+        onNext: (data) => {
+          if (data) {
+            let mode: "dice-roll-message" | "text-message" = "text-message";
 
-          if (
-            data.chatMessagesAdded.messages.some(
-              (message) => message.containsDiceRoll === true,
-            )
-          ) {
-            mode = "dice-roll-message";
-          }
+            if (
+              data.chatMessagesAdded.messages.some(
+                (message) => message.containsDiceRoll === true,
+              )
+            ) {
+              mode = "dice-roll-message";
+            }
 
-          if (
-            mode === "text-message" &&
-            refs.current.soundSettings.value === "all"
-          ) {
-            refs.current.playNotificationSound();
-          } else if (
-            mode === "dice-roll-message" &&
-            refs.current.soundSettings.value !== "none"
-          ) {
-            refs.current.playDiceRollSound();
-          }
+            if (
+              mode === "text-message" &&
+              refs.current.soundSettings.value === "all"
+            ) {
+              refs.current.playNotificationSound();
+            } else if (
+              mode === "dice-roll-message" &&
+              refs.current.soundSettings.value !== "none"
+            ) {
+              refs.current.playDiceRollSound();
+            }
 
-          if (refs.current.chatState === "hidden") {
-            setHasUnreadMessages(true);
+            if (refs.current.chatState === "hidden") {
+              setHasUnreadMessages(true);
+            }
           }
-        }
+        },
       },
-    })),
-    { skip: isLoggedIn === false },
-  );
+    );
+    return () => subscription.dispose();
+  }, [environment, isLoggedIn]);
 
   return [hasUnreadMessages, () => setHasUnreadMessages(false)] as [
     boolean,
@@ -241,17 +253,7 @@ export const Chat: React.FC<
     })),
   );
 
-  const retryRef = React.useRef<null | (() => void)>(null);
-  const { error, data, retry } = useQuery<chatQuery>(ChatQuery);
-
-  if (error) {
-    return null;
-  }
-  if (!data) {
-    return null;
-  }
-
-  retryRef.current = retry;
+  const data = useLazyLoadQuery<chatQuery>(ChatQuery, {});
 
   return (
     <ChatWindow

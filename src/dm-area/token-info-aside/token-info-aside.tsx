@@ -1,6 +1,12 @@
 import React from "react";
 import styled from "@emotion/styled";
-import { graphql } from "react-relay";
+import {
+  graphql,
+  useFragment,
+  useLazyLoadQuery,
+  useMutation,
+} from "react-relay";
+import { ErrorBoundary } from "../../error-boundary";
 import {
   Input,
   Flex,
@@ -15,18 +21,13 @@ import {
 } from "@chakra-ui/react";
 import { useNoteWindows, useNoteWindowActions } from ".";
 import { NoteEditorActiveItem } from "../note-editor/note-editor-active-item";
-import { useQuery, useMutation, useFragment } from "relay-hooks";
-import type {
-  tokenInfoAside_nodeQuery,
-  tokenInfoAside_nodeQuery$data,
-} from "./__generated__/tokenInfoAside_nodeQuery.graphql";
+import type { tokenInfoAside_nodeQuery } from "./__generated__/tokenInfoAside_nodeQuery.graphql";
 import { DraggableWindow } from "../../draggable-window";
 import * as Icon from "../../feather-icons";
 import * as Button from "../../button";
 import * as HorizontalNavigation from "../../horizontal-navigation";
 import { tokenInfoAside_shareNoteMutation } from "./__generated__/tokenInfoAside_shareNoteMutation.graphql";
 import { tokenInfoAside_permissionsPopUpFragment$key } from "./__generated__/tokenInfoAside_permissionsPopUpFragment.graphql";
-import { useCurrent } from "../../hooks/use-current";
 import { useNoteTitleAutoSave } from "../../hooks/use-note-title-auto-save";
 import { useOnClickOutside } from "../../hooks/use-on-click-outside";
 import { tokenInfoAside_noteUpdateAccessMutation } from "./__generated__/tokenInfoAside_noteUpdateAccessMutation.graphql";
@@ -127,13 +128,6 @@ const NoteEditorSideReference = styled.div`
 
 const WindowContext = React.createContext("NON_EXISTING_WINDOW");
 export const useWindowContext = () => React.useContext(WindowContext);
-
-const extractNode = (
-  input: tokenInfoAside_nodeQuery$data | null | undefined,
-) => {
-  if (!input?.note) return null;
-  return input.note;
-};
 
 const TitleAutoSaveInput = (props: { id: string; title: string }) => {
   const [title, setTitle] = useNoteTitleAutoSave(props.id, props.title);
@@ -260,23 +254,20 @@ const WindowRenderer = (props: {
   replaceCurrent: (noteId: string | null) => void;
   initialShowLibrary: boolean;
 }) => {
-  const isSkipped = props.noteId === null;
-  const data = useQuery<tokenInfoAside_nodeQuery>(
+  // The current note stays visible while the next one loads.
+  const noteId = React.useDeferredValue(props.noteId);
+  const isSkipped = noteId === null;
+  const isLoading = noteId !== props.noteId;
+  const { note: node } = useLazyLoadQuery<tokenInfoAside_nodeQuery>(
     TokenInfoAside_nodeQuery,
-    React.useMemo(() => ({ documentId: props.noteId ?? "" }), [props.noteId]),
-    React.useMemo(
-      () => ({ skip: isSkipped, fetchPolicy: "store-and-network" }),
-      [isSkipped],
-    ),
+    { documentId: noteId ?? "" },
+    // Without a note, the query only reads the store, which is like skipping it.
+    { fetchPolicy: isSkipped ? "store-only" : "store-and-network" },
   );
 
   const [showLibrary, setShowLibrary] = React.useState(
     props.initialShowLibrary,
   );
-
-  const isLoading = !data.data && !data.error && !isSkipped;
-
-  const [, node] = useCurrent(extractNode(data.data), isLoading, 300);
 
   const [isEditMode, setIsEditMode] = React.useState(false);
   const sideBarRef = React.useRef<HTMLDivElement>(null);
@@ -308,7 +299,7 @@ const WindowRenderer = (props: {
             ) : (
               <Icon.Edit boxSize="16px" />
             ),
-            isDisabled: props.noteId === null || !data.data,
+            isDisabled: !node,
           },
           {
             onClick: () => {
@@ -334,7 +325,7 @@ const WindowRenderer = (props: {
             },
             title: "Delete note",
             icon: <Icon.Trash boxSize="16px" />,
-            isDisabled: props.noteId === null || !data.data,
+            isDisabled: !node,
           },
           {
             onClick: (ev: React.MouseEvent) => {
@@ -350,7 +341,7 @@ const WindowRenderer = (props: {
             },
             title: "Edit access",
             icon: <Icon.Eye boxSize="16px" />,
-            isDisabled: props.noteId === null || !data.data,
+            isDisabled: !node,
           },
         ]
       : [];
@@ -366,7 +357,7 @@ const WindowRenderer = (props: {
               : () => undefined,
           title: "Share",
           icon: <Icon.Share boxSize="16px" />,
-          isDisabled: props.noteId === null || !data.data,
+          isDisabled: !node,
         },
       ]
     : [];
@@ -559,27 +550,30 @@ export const TokenInfoAside = () => {
   return (
     <>
       {noteWindows.windows.map((window) => (
-        <WindowRenderer
-          key={window.id}
-          windowId={window.id}
-          noteId={window.history[window.currentIndex]}
-          navigateBack={
-            window.currentIndex > 0
-              ? () => noteWindowActions.navigateBack(window.id)
-              : null
-          }
-          navigateNext={
-            window.currentIndex < window.history.length - 1
-              ? () => noteWindowActions.navigateNext(window.id)
-              : null
-          }
-          replaceCurrent={(noteId: string | null) =>
-            noteWindowActions.replaceCurrent(window.id, noteId)
-          }
-          close={() => noteWindowActions.destroyWindow(window.id)}
-          focus={() => noteWindowActions.focusWindow(window.id)}
-          initialShowLibrary={window.initialShowLibrary}
-        />
+        <ErrorBoundary key={window.id} fallback={null}>
+          <React.Suspense fallback={null}>
+            <WindowRenderer
+              windowId={window.id}
+              noteId={window.history[window.currentIndex]}
+              navigateBack={
+                window.currentIndex > 0
+                  ? () => noteWindowActions.navigateBack(window.id)
+                  : null
+              }
+              navigateNext={
+                window.currentIndex < window.history.length - 1
+                  ? () => noteWindowActions.navigateNext(window.id)
+                  : null
+              }
+              replaceCurrent={(noteId: string | null) =>
+                noteWindowActions.replaceCurrent(window.id, noteId)
+              }
+              close={() => noteWindowActions.destroyWindow(window.id)}
+              focus={() => noteWindowActions.focusWindow(window.id)}
+              initialShowLibrary={window.initialShowLibrary}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       ))}
     </>
   );

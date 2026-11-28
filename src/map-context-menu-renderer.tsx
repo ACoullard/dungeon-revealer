@@ -1,6 +1,5 @@
 import * as React from "react";
-import { graphql } from "react-relay";
-import { useFragment, useMutation } from "relay-hooks";
+import { graphql, useFragment, useMutation } from "react-relay";
 import { Box, Menu, MenuItem, MenuList } from "@chakra-ui/react";
 import { MapTokenEntity } from "./map-typings";
 import { useContextMenu } from "./map-context-menu";

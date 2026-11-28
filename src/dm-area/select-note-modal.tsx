@@ -3,8 +3,8 @@ import { Modal } from "../modal";
 import * as Button from "../button";
 import styled from "@emotion/styled";
 import { HtmlContainer } from "./components/html-container";
-import { graphql } from "react-relay";
-import { useMutation, useQuery } from "relay-hooks";
+import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
+import { ErrorBoundary } from "../error-boundary";
 import { selectNoteModal_NotesQuery } from "./__generated__/selectNoteModal_NotesQuery.graphql";
 import { selectNoteModal_ActiveContentQuery } from "./__generated__/selectNoteModal_ActiveContentQuery.graphql";
 import { NoteEditorSideBar } from "./note-editor/note-editor-side-bar";
@@ -72,12 +72,12 @@ const ActiveNoteRenderer = (props: {
   activeNoteId: string;
   activeNoteDocumentId: string;
 }): React.ReactElement | null => {
-  const query = useQuery<selectNoteModal_ActiveContentQuery>(
+  const { note } = useLazyLoadQuery<selectNoteModal_ActiveContentQuery>(
     SelectNoteModal_ActiveContentQuery,
     { documentId: props.activeNoteDocumentId },
   );
 
-  if (query.error || !query?.data?.note) {
+  if (!note) {
     return null;
   }
   return (
@@ -88,20 +88,33 @@ const ActiveNoteRenderer = (props: {
         overflowY: "scroll",
       }}
     >
-      <HtmlContainer markdown={query.data.note.content} />
+      <HtmlContainer markdown={note.content} />
     </div>
   );
 };
 
-export const SelectNoteModal: React.FC<
-  React.PropsWithChildren<{
-    onSelectNote: (documentId: string) => void;
-    onClose: () => void;
-  }>
-> = (props) => {
-  const sideBarData = useQuery<selectNoteModal_NotesQuery>(
+type SelectNoteModalProps = {
+  onSelectNote: (documentId: string) => void;
+  onClose: () => void;
+};
+
+export const SelectNoteModal = (
+  props: SelectNoteModalProps,
+): React.ReactElement => (
+  <ErrorBoundary fallback={null}>
+    <React.Suspense fallback={null}>
+      <SelectNoteModalContent {...props} />
+    </React.Suspense>
+  </ErrorBoundary>
+);
+
+const SelectNoteModalContent = (
+  props: SelectNoteModalProps,
+): React.ReactElement => {
+  const sideBarData = useLazyLoadQuery<selectNoteModal_NotesQuery>(
     SelectNoteModal_ReferenceQuery,
     {},
+    { fetchPolicy: "store-and-network" },
   );
   const [activeNoteId, setActiveNoteId] = React.useState<{
     id: string;
@@ -130,8 +143,6 @@ export const SelectNoteModal: React.FC<
     props.onSelectNote(activeNoteId.documentId);
   }, [activeNoteId]);
 
-  if (!sideBarData?.data) return null;
-
   return (
     <Modal onPressEscape={props.onClose} onClickOutside={props.onClose}>
       <Modal.Dialog>
@@ -141,17 +152,21 @@ export const SelectNoteModal: React.FC<
         <Modal.Body style={{ display: "flex", height: "70vh" }} noPadding>
           <Modal.Aside>
             <NoteEditorSideBar
-              notesRef={sideBarData.data}
+              notesRef={sideBarData}
               setActiveNoteId={setActiveNoteId}
               activeNoteId={activeNoteId}
             />
           </Modal.Aside>
           <Modal.Content>
             {activeNoteId ? (
-              <ActiveNoteRenderer
-                activeNoteId={activeNoteId.id}
-                activeNoteDocumentId={activeNoteId.documentId}
-              />
+              <ErrorBoundary fallback={null}>
+                <React.Suspense fallback={null}>
+                  <ActiveNoteRenderer
+                    activeNoteId={activeNoteId.id}
+                    activeNoteDocumentId={activeNoteId.documentId}
+                  />
+                </React.Suspense>
+              </ErrorBoundary>
             ) : null}
           </Modal.Content>
         </Modal.Body>

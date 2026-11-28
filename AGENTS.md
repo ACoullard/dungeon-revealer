@@ -5,9 +5,10 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 ## Layout
 
 - `server/`: Express + Socket.IO + GraphQL (gqtx, live queries) backend, TypeScript. Data in SQLite + files under `DATA_DIRECTORY` (default `./data`).
+- Relay conventions: queries use `useLazyLoadQuery` under a `React.Suspense` + `ErrorBoundary` (`src/error-boundary.tsx`). Live (`@live`) and search queries use `fetchPolicy: "store-and-network"`; search inputs go through `useDeferredValue` so old results stay visible. To skip a query, render it conditionally or use `fetchPolicy: "store-only"`. `useAsyncMutation` (`src/relay-utilities.ts`) returns a promise.
 - Map tiles: `server/map-tiles.ts` generates DeepZoom pyramids (sharp) in the background into `maps/<id>/tiles/<content-hash>/`, exposed as `Map.mapImage.tiles`. Delete a `tiles/` folder to force regeneration.
 - Token selection (`src/shared-token-state.tsx`) holds token ids; `src/shared-token-menu.tsx` builds the property panel from Relay data and applies edits to the Relay store immediately (`useApplyTokenChangesLocally`).
-- `src/`: React 18 frontend in StrictMode, so effects mount twice in development (Vite 8, Relay 21 via `relay-hooks`, Chakra 1 + Emotion). `graphql` tags are compiled by `babel-plugin-relay` (see `vite.config.mts`, `relay.config.js`). DM UI in `src/dm-area/`; DM tool settings live in React contexts in `src/map-tools/`.
+- `src/`: React 18 frontend in StrictMode, so effects mount twice in development (Vite 8, Relay 21 with the official `react-relay` hooks, Chakra 1 + Emotion). `graphql` tags are compiled by `babel-plugin-relay` (see `vite.config.mts`, `relay.config.js`). DM UI in `src/dm-area/`; DM tool settings live in React contexts in `src/map-tools/`.
 - Map renderer: `src/map-engine/`, an imperative PixiJS 8 `MapEngine` (tiles, fog, tokens, grid, pings, tools) driven by the `pixi-map-view.tsx` wrapper, which feeds it Relay data and turns its events into mutations. The fog is a GPU render texture mirrored by a worker (`fog.worker.ts`) that replays each edit on an OffscreenCanvas and encodes the PNG.
 - `type-definitions.graphql`: schema used by relay-compiler. Regenerate with `npm run write-schema` after server schema changes.
 - `src/**/__generated__`, `server/version.ts`, `.env`, `public/monaco-editor`, `build/`: generated, gitignored.

@@ -1,6 +1,5 @@
 import * as React from "react";
-import { useFragment } from "relay-hooks";
-import { graphql } from "react-relay";
+import { graphql, useFragment } from "react-relay";
 import { chatUserList_data$key } from "./__generated__/chatUserList_data.graphql";
 import styled from "@emotion/styled";
 

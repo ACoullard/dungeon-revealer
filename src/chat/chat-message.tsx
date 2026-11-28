@@ -1,9 +1,8 @@
 import React from "react";
-import { graphql } from "react-relay";
+import { graphql, useFragment } from "react-relay";
 import styled from "@emotion/styled";
 import MarkdownView from "react-showdown";
 import _sanitizeHtml from "sanitize-html";
-import { useFragment } from "relay-hooks";
 import {
   HStack,
   IconButton,

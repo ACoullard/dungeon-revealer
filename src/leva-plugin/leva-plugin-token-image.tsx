@@ -27,13 +27,12 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import { PopoverTrigger } from "../chakra-compat";
-import { graphql } from "react-relay";
+import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
+import { ErrorBoundary } from "../error-boundary";
 import * as Icon from "../feather-icons";
-import { usePagination, useQuery } from "relay-hooks";
 import { levaPluginTokenImage_TokenImagesFragment$key } from "./__generated__/levaPluginTokenImage_TokenImagesFragment.graphql";
 import { levaPluginTokenImage_TokenImagesQuery } from "./__generated__/levaPluginTokenImage_TokenImagesQuery.graphql";
 import { useTokenImageUpload } from "../dm-area/token-image-upload";
-import { useCurrent } from "../hooks/use-current";
 
 const { Row, Label } = LevaComponents;
 
@@ -148,7 +147,7 @@ const TokenImageList = (props: {
   titleFilter: string;
   setTitleFilter: (title: string) => void;
 }) => {
-  const pagination = usePagination(TokenImagesFragment, props.data);
+  const pagination = usePaginationFragment(TokenImagesFragment, props.data);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const elementRef = React.useRef<HTMLDivElement>(null);
   return (
@@ -258,29 +257,45 @@ const TokenImagePopoverContent = (props: {
   onSelectFile: (file: File, connection: string) => void;
 }) => {
   const [titleFilter, setTitleFilter] = React.useState("");
+  return (
+    <ErrorBoundary fallback={null}>
+      <React.Suspense fallback={null}>
+        <TokenImageResults
+          {...props}
+          titleFilter={titleFilter}
+          setTitleFilter={setTitleFilter}
+        />
+      </React.Suspense>
+    </ErrorBoundary>
+  );
+};
 
-  const query = useQuery<levaPluginTokenImage_TokenImagesQuery>(
+const TokenImageResults = (props: {
+  onSelect: (tokenImageId: string) => void;
+  onSelectFile: (file: File, connection: string) => void;
+  titleFilter: string;
+  setTitleFilter: (titleFilter: string) => void;
+}) => {
+  // Previous results stay visible while new ones load.
+  const queriedTitleFilter = React.useDeferredValue(props.titleFilter);
+  const data = useLazyLoadQuery<levaPluginTokenImage_TokenImagesQuery>(
     TokenImagesQuery,
-    React.useMemo(
-      () => ({
-        count: 12,
-        titleFilter: titleFilter === "" ? null : titleFilter,
-      }),
-      [titleFilter],
-    ),
+    {
+      count: 12,
+      titleFilter: queriedTitleFilter === "" ? null : queriedTitleFilter,
+    },
+    { fetchPolicy: "store-and-network" },
   );
 
-  const [, latestData] = useCurrent(query.data, !query.error && !query.data, 0);
-
-  return latestData ? (
+  return (
     <TokenImageList
-      data={latestData}
+      data={data}
       onSelect={props.onSelect}
       onSelectFile={props.onSelectFile}
-      titleFilter={titleFilter}
-      setTitleFilter={setTitleFilter}
+      titleFilter={props.titleFilter}
+      setTitleFilter={props.setTitleFilter}
     />
-  ) : null;
+  );
 };
 
 export const levaPluginTokenImage = createPlugin({

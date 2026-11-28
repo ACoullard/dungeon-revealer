@@ -1,10 +1,9 @@
 import * as React from "react";
-import { graphql } from "react-relay";
-import { usePagination, useQuery } from "relay-hooks";
+import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
+import { ErrorBoundary } from "../../error-boundary";
 import type { noteEditorSideBar_notesFragment$key } from "./__generated__/noteEditorSideBar_notesFragment.graphql";
 import * as ScrollableList from "../components/scrollable-list";
 import { Input } from "../../input";
-import { useCurrent } from "../../hooks/use-current";
 import { noteEditorSideBar_searchQuery } from "./__generated__/noteEditorSideBar_searchQuery.graphql";
 
 const NoteEditorSideBar_notesFragment = graphql`
@@ -34,21 +33,15 @@ const NotesRenderer: React.FC<
     activeItemId: { id: string; documentId: string } | null;
   }>
 > = (props) => {
-  const { data, isLoading, hasNext, loadNext } = usePagination(
+  const { data, isLoadingNext, hasNext, loadNext } = usePaginationFragment(
     NoteEditorSideBar_notesFragment,
     props.notesRef,
   );
 
   const _loadMore = () => {
-    if (!hasNext || isLoading) {
-      return;
+    if (hasNext && !isLoadingNext) {
+      loadNext(10);
     }
-
-    loadNext(10, {
-      onComplete: (error: Error | null) => {
-        console.log("Complete", error);
-      },
-    });
   };
 
   const elementRef = React.useRef<HTMLUListElement>(null);
@@ -100,34 +93,53 @@ const NoteEditorSideBar_SearchQuery = graphql`
   }
 `;
 
-export const NoteEditorSideBar: React.FC<
-  React.PropsWithChildren<{
-    setActiveNoteId: (activeItemId: { id: string; documentId: string }) => void;
-    activeNoteId: { id: string; documentId: string } | null;
-    notesRef: noteEditorSideBar_notesFragment$key;
-    sideBarRefetchRef?: React.MutableRefObject<null | (() => void)>;
-  }>
-> = (props) => {
-  const [filter, setFilter] = React.useState("");
-
-  const data = useQuery<noteEditorSideBar_searchQuery>(
+const NoteSearchResults = (props: {
+  query: string;
+  setActiveNoteId: (activeItemId: { id: string; documentId: string }) => void;
+  activeNoteId: { id: string; documentId: string } | null;
+}) => {
+  const { notesSearch } = useLazyLoadQuery<noteEditorSideBar_searchQuery>(
     NoteEditorSideBar_SearchQuery,
-    {
-      query: filter,
-    },
-    {
-      skip: filter === "",
-    },
+    { query: props.query },
+    { fetchPolicy: "store-and-network" },
   );
+  return (
+    <ScrollableList.List>
+      {notesSearch.edges.map((edge) => (
+        <ScrollableList.ListItem key={edge.node.documentId}>
+          <ScrollableList.ListItemButton
+            isActive={props.activeNoteId?.documentId === edge.node.documentId}
+            onClick={() => {
+              props.setActiveNoteId({
+                id: edge.node.noteId,
+                documentId: edge.node.documentId,
+              });
+            }}
+          >
+            {edge.node.title || "<Untitled Note>"}
+          </ScrollableList.ListItemButton>
+        </ScrollableList.ListItem>
+      ))}
+    </ScrollableList.List>
+  );
+};
 
-  const [, cachedData] = useCurrent(data, !data.error && !data.data, 0);
+export const NoteEditorSideBar = (props: {
+  setActiveNoteId: (activeItemId: { id: string; documentId: string }) => void;
+  activeNoteId: { id: string; documentId: string } | null;
+  notesRef: noteEditorSideBar_notesFragment$key;
+}): React.ReactElement => {
+  const [filter, setFilter] = React.useState("");
+  // Previous results stay visible while new ones load.
+  const searchedFilter = React.useDeferredValue(filter);
 
-  React.useEffect(() => {
-    if (props.sideBarRefetchRef) {
-      props.sideBarRefetchRef.current =
-        filter !== "" ? () => data.retry({ force: true }) : () => undefined;
-    }
-  });
+  const notes = (
+    <NotesRenderer
+      notesRef={props.notesRef}
+      activeItemId={props.activeNoteId}
+      setActiveItem={props.setActiveNoteId}
+    />
+  );
 
   return (
     <>
@@ -152,32 +164,18 @@ export const NoteEditorSideBar: React.FC<
           }}
         />
       </div>
-      {filter !== "" && cachedData?.data ? (
-        <ScrollableList.List>
-          {cachedData.data.notesSearch.edges.map((edge) => (
-            <ScrollableList.ListItem key={edge.node.documentId}>
-              <ScrollableList.ListItemButton
-                isActive={
-                  props.activeNoteId?.documentId === edge.node.documentId
-                }
-                onClick={() => {
-                  props.setActiveNoteId({
-                    id: edge.node.noteId,
-                    documentId: edge.node.documentId,
-                  });
-                }}
-              >
-                {edge.node.title || "<Untitled Note>"}
-              </ScrollableList.ListItemButton>
-            </ScrollableList.ListItem>
-          ))}
-        </ScrollableList.List>
+      {searchedFilter === "" ? (
+        notes
       ) : (
-        <NotesRenderer
-          notesRef={props.notesRef}
-          activeItemId={props.activeNoteId}
-          setActiveItem={props.setActiveNoteId}
-        />
+        <ErrorBoundary fallback={notes}>
+          <React.Suspense fallback={notes}>
+            <NoteSearchResults
+              query={searchedFilter}
+              setActiveNoteId={props.setActiveNoteId}
+              activeNoteId={props.activeNoteId}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
     </>
   );

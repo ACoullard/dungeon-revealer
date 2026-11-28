@@ -1,7 +1,6 @@
 import React from "react";
-import { useFragment } from "relay-hooks";
 import styled from "@emotion/styled";
-import { graphql } from "react-relay";
+import { graphql, useFragment } from "react-relay";
 import { ListProps, Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import { chatMessages_chat$key } from "./__generated__/chatMessages_chat.graphql";
 import { ChatMessage } from "./chat-message";

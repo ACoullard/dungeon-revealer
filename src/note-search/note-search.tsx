@@ -1,13 +1,12 @@
 import * as React from "react";
 import styled from "@emotion/styled";
-import { graphql } from "react-relay";
-import { useQuery } from "relay-hooks";
+import { graphql, useLazyLoadQuery } from "react-relay";
+import { ErrorBoundary } from "../error-boundary";
 import { noteSearch_SearchQuery } from "./__generated__/noteSearch_SearchQuery.graphql";
 import { useNoteWindowActions } from "../dm-area/token-info-aside";
 import * as Icon from "../feather-icons";
 import { darken } from "polished";
 import { useOnClickOutside } from "../hooks/use-on-click-outside";
-import { useCurrent } from "../hooks/use-current";
 
 const Container = styled.div`
   position: absolute;
@@ -122,6 +121,30 @@ const ResultTitle = styled.div`
 
 const ResultContent = styled.div``;
 
+const NoteSearchResults = (props: {
+  query: string;
+  onSelect: (documentId: string) => void;
+}) => {
+  const { notesSearch } = useLazyLoadQuery<noteSearch_SearchQuery>(
+    NoteSearch_SearchQuery,
+    { query: props.query },
+    { fetchPolicy: "store-and-network" },
+  );
+  return (
+    <>
+      {notesSearch.edges.map((edge) => (
+        <Result
+          key={edge.node.documentId}
+          onClick={() => props.onSelect(edge.node.documentId)}
+        >
+          <ResultTitle>{edge.node.title}</ResultTitle>
+          <ResultContent>{edge.node.preview}</ResultContent>
+        </Result>
+      ))}
+    </>
+  );
+};
+
 export const NoteSearch = (props: {
   close: () => void;
 }): React.ReactElement => {
@@ -130,12 +153,8 @@ export const NoteSearch = (props: {
   useOnClickOutside<HTMLDivElement>(ref, props.close);
   const noteWindowActions = useNoteWindowActions();
 
-  const _data = useQuery<noteSearch_SearchQuery>(NoteSearch_SearchQuery, {
-    query,
-  });
-  const isLoading = !_data.data && !_data.error;
-
-  const [, notesSearch] = useCurrent(_data.data?.notesSearch, isLoading, 300);
+  // Previous results stay visible while new ones load.
+  const searchedQuery = React.useDeferredValue(query);
 
   return (
     <Container
@@ -159,21 +178,17 @@ export const NoteSearch = (props: {
         />
       </InputLabel>
       <ResultContainer>
-        {notesSearch
-          ? notesSearch.edges.map((edge) => (
-              <Result
-                onClick={() => {
-                  noteWindowActions.focusOrShowNoteInNewWindow(
-                    edge.node.documentId,
-                  );
-                  props.close();
-                }}
-              >
-                <ResultTitle>{edge.node.title}</ResultTitle>
-                <ResultContent>{edge.node.preview}</ResultContent>
-              </Result>
-            ))
-          : null}
+        <ErrorBoundary fallback={null}>
+          <React.Suspense fallback={null}>
+            <NoteSearchResults
+              query={searchedQuery}
+              onSelect={(documentId) => {
+                noteWindowActions.focusOrShowNoteInNewWindow(documentId);
+                props.close();
+              }}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       </ResultContainer>
     </Container>
   );

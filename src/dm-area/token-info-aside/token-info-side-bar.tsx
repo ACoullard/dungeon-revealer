@@ -1,7 +1,12 @@
 import * as React from "react";
 import * as ScrollableList from "../components/scrollable-list";
-import { graphql } from "react-relay";
-import { usePagination, useQuery, useSubscription } from "relay-hooks";
+import {
+  graphql,
+  useLazyLoadQuery,
+  usePaginationFragment,
+  useSubscription,
+} from "react-relay";
+import { ErrorBoundary } from "../../error-boundary";
 import { ConnectionHandler } from "relay-runtime";
 import {
   Input,
@@ -15,7 +20,6 @@ import {
   Switch,
 } from "@chakra-ui/react";
 import * as Icon from "../../feather-icons";
-import { useCurrent } from "../../hooks/use-current";
 import { tokenInfoSideBar_NotesFragment$key } from "./__generated__/tokenInfoSideBar_NotesFragment.graphql";
 import { tokenInfoSideBar_NotesQuery } from "./__generated__/tokenInfoSideBar_NotesQuery.graphql";
 import { useNoteWindowActions } from ".";
@@ -67,29 +71,15 @@ const TokenInfoSideBarRenderer = (props: {
   setShowAll: (showAll: boolean) => void;
   showAll: boolean;
 }): React.ReactElement => {
-  const { data, isLoading, hasNext, loadNext } = usePagination(
+  const { data, isLoadingNext, hasNext, loadNext } = usePaginationFragment(
     TokenInfoSideBar_NotesFragment,
     props.notesRef,
   );
 
   const _loadMore = () => {
-    if (!hasNext || isLoading) {
-      return;
+    if (hasNext && !isLoadingNext) {
+      loadNext(10);
     }
-
-    loadNext(
-      10,
-      {
-        onComplete: (error: Error | null) => {
-          console.log("Complete", error);
-        },
-      },
-      // connectionConfig(
-      //   `window-${props.windowId}`,
-      //   props.showAll ? "All" : "Entrypoint"
-      // ),
-      // console.error
-    );
   };
   const elementRef = React.useRef<HTMLUListElement>(null);
   const actions = useNoteWindowActions();
@@ -254,49 +244,73 @@ const TokenInfoSideBar_NotesUpdatesSubscription = graphql`
   }
 `;
 
-export const TokenInfoSideBar = (props: {
+const SearchResults = (props: {
+  query: string;
   windowId: string;
   activeNoteId: string | null;
-}): React.ReactElement | null => {
-  const [filter, setFilter] = React.useState("");
-  const [showAll, setShowAll] = React.useState(false);
-  const notesResult = useQuery<tokenInfoSideBar_NotesQuery>(
+}) => {
+  const actions = useNoteWindowActions();
+  const { notesSearch } = useLazyLoadQuery<tokenInfoSideBar_SearchQuery>(
+    TokenInfoSideBar_SearchQuery,
+    { query: props.query },
+    { fetchPolicy: "store-and-network" },
+  );
+  return (
+    <ScrollableList.List>
+      {notesSearch.edges.map((edge) => (
+        <ScrollableList.ListItem key={edge.node.documentId}>
+          <ScrollableList.ListItemButton
+            isActive={props.activeNoteId === edge.node.documentId}
+            onClick={() => {
+              if (props.activeNoteId !== edge.node.documentId) {
+                actions.showNoteInWindow(edge.node.documentId, props.windowId);
+              }
+            }}
+          >
+            {edge.node.title || "<Untitled Note>"}
+          </ScrollableList.ListItemButton>
+        </ScrollableList.ListItem>
+      ))}
+    </ScrollableList.List>
+  );
+};
+
+const Notes = (props: {
+  windowId: string;
+  activeNoteId: string | null;
+  showAll: boolean;
+  setShowAll: (showAll: boolean) => void;
+}) => {
+  // The current list stays visible while the other one loads.
+  const showAll = React.useDeferredValue(props.showAll);
+  const notes = useLazyLoadQuery<tokenInfoSideBar_NotesQuery>(
     TokenInfoSideBar_NotesQuery,
     {
       filter: showAll ? "All" : "Entrypoint",
       key: `window-${props.windowId}`,
     },
+    { fetchPolicy: "store-and-network" },
   );
-  const notesSearchResult = useQuery<tokenInfoSideBar_SearchQuery>(
-    TokenInfoSideBar_SearchQuery,
-    {
-      query: filter,
-    },
-    {
-      skip: filter === "",
-    },
+  return (
+    <TokenInfoSideBarRenderer
+      windowId={props.windowId}
+      activeNoteId={props.activeNoteId}
+      notesRef={notes}
+      showAll={props.showAll}
+      setShowAll={props.setShowAll}
+    />
   );
+};
 
-  const [, cachedNotesResult] = useCurrent(
-    notesResult,
-    !notesResult.error && !notesResult.data,
-    0,
-  );
+export const TokenInfoSideBar = (props: {
+  windowId: string;
+  activeNoteId: string | null;
+}): React.ReactElement => {
+  const [filter, setFilter] = React.useState("");
+  const [showAll, setShowAll] = React.useState(false);
+  // Previous results stay visible while new ones load.
+  const searchedFilter = React.useDeferredValue(filter);
 
-  const [, cachedData] = useCurrent(
-    notesSearchResult,
-    !notesSearchResult.error && !notesSearchResult.data,
-    0,
-  );
-
-  const actions = useNoteWindowActions();
-
-  if (cachedNotesResult?.error) {
-    return <div>{String(notesResult.error)}</div>;
-  }
-  if (!cachedNotesResult?.data) {
-    return null;
-  }
   return (
     <>
       <Box padding="2" height="50px" borderBottom="1px solid lightgray">
@@ -319,35 +333,24 @@ export const TokenInfoSideBar = (props: {
           ) : null}
         </InputGroup>
       </Box>
-      {filter !== "" && cachedData?.data ? (
-        <ScrollableList.List>
-          {cachedData.data.notesSearch.edges.map((edge) => (
-            <ScrollableList.ListItem key={edge.node.documentId}>
-              <ScrollableList.ListItemButton
-                isActive={props.activeNoteId === edge.node.documentId}
-                onClick={() => {
-                  if (props.activeNoteId !== edge.node.documentId) {
-                    actions.showNoteInWindow(
-                      edge.node.documentId,
-                      props.windowId,
-                    );
-                  }
-                }}
-              >
-                {edge.node.title || "<Untitled Note>"}
-              </ScrollableList.ListItemButton>
-            </ScrollableList.ListItem>
-          ))}
-        </ScrollableList.List>
-      ) : (
-        <TokenInfoSideBarRenderer
-          windowId={props.windowId}
-          activeNoteId={props.activeNoteId}
-          notesRef={cachedNotesResult.data}
-          showAll={showAll}
-          setShowAll={setShowAll}
-        />
-      )}
+      <ErrorBoundary fallback={null}>
+        <React.Suspense fallback={null}>
+          {searchedFilter !== "" ? (
+            <SearchResults
+              query={searchedFilter}
+              windowId={props.windowId}
+              activeNoteId={props.activeNoteId}
+            />
+          ) : (
+            <Notes
+              windowId={props.windowId}
+              activeNoteId={props.activeNoteId}
+              showAll={showAll}
+              setShowAll={setShowAll}
+            />
+          )}
+        </React.Suspense>
+      </ErrorBoundary>
     </>
   );
 };

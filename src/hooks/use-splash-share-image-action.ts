@@ -1,5 +1,4 @@
-import { graphql } from "react-relay";
-import { useMutation } from "relay-hooks";
+import { graphql, useMutation } from "react-relay";
 
 const UseSplashShareImageAction_ShareImageMutation = graphql`
   mutation useSplashShareImageAction_splashShareImageMutation(

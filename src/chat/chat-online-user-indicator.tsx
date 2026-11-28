@@ -1,6 +1,5 @@
 import * as React from "react";
-import { useFragment } from "relay-hooks";
-import { graphql } from "react-relay";
+import { graphql, useFragment } from "react-relay";
 import { chatOnlineUserIndicator_data$key } from "./__generated__/chatOnlineUserIndicator_data.graphql";
 
 const ChatOnlineUserIndicatorFragment = graphql`

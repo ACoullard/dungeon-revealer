@@ -1,6 +1,5 @@
 import * as React from "react";
-import { graphql } from "react-relay";
-import { useQuery } from "relay-hooks";
+import { graphql, useLazyLoadQuery } from "react-relay";
 import { useSplashShareImageAction } from "./hooks/use-splash-share-image-action";
 import type { splashShareImageSharedSplashImageQuery } from "./__generated__/splashShareImageSharedSplashImageQuery.graphql";
 import { StyledModalBackdrop } from "./modal";
@@ -24,14 +23,17 @@ const LightBoxImage = styled.img`
 `;
 
 export const SplashShareImage = (): React.ReactElement | null => {
-  const data = useQuery<splashShareImageSharedSplashImageQuery>(
-    SplashShareImage_SplashShareImageQuery,
-  );
+  const { sharedSplashImage } =
+    useLazyLoadQuery<splashShareImageSharedSplashImageQuery>(
+      SplashShareImage_SplashShareImageQuery,
+      {},
+      { fetchPolicy: "store-and-network" },
+    );
   const splashShareImage = useSplashShareImageAction();
   const role = useViewerRole();
   const showToast = useToast();
 
-  if (data.data?.sharedSplashImage) {
+  if (sharedSplashImage) {
     return (
       <StyledModalBackdrop
         onClick={() => {
@@ -49,7 +51,7 @@ export const SplashShareImage = (): React.ReactElement | null => {
         }}
       >
         <LightBoxImage
-          src={buildApiUrl(data.data.sharedSplashImage.url)}
+          src={buildApiUrl(sharedSplashImage.url)}
           onClick={(ev) => ev.stopPropagation()}
         />
       </StyledModalBackdrop>

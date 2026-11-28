@@ -1,6 +1,5 @@
 import * as React from "react";
-import { graphql } from "react-relay";
-import { useMutation } from "relay-hooks";
+import { graphql, useMutation } from "react-relay";
 import { logInMutation } from "./__generated__/logInMutation.graphql";
 import { useGetIsMounted } from "../hooks/use-get-is-mounted";
 import * as userSession from "./user-session";

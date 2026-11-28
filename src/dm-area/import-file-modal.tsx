@@ -1,7 +1,7 @@
 import * as React from "react";
 import styled from "@emotion/styled";
 import { graphql } from "react-relay";
-import { useMutation } from "relay-hooks";
+import { useAsyncMutation } from "../relay-utilities";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import * as Button from "../button";
 import { Modal } from "../modal";
@@ -88,10 +88,10 @@ const ImageImportModal: React.FC<
   const accessToken = useAccessToken();
 
   const [mapImageRequestUpload] =
-    useMutation<importFileModal_MapImageRequestUploadMutation>(
+    useAsyncMutation<importFileModal_MapImageRequestUploadMutation>(
       ImportFileModal_MapImageRequestUploadMutation,
     );
-  const [mapCreate] = useMutation<importFileModal_MapCreateMutation>(
+  const [mapCreate] = useAsyncMutation<importFileModal_MapCreateMutation>(
     ImportFileModal_MapCreateMutation,
   );
 
@@ -150,10 +150,8 @@ const ImageImportModal: React.FC<
             mapImageUploadId: result.mapImageRequestUpload.id,
           },
         },
-        onCompleted: () => {
-          close();
-        },
       });
+      close();
     }, [file, fileTitleWithoutExtension, close]),
   );
 

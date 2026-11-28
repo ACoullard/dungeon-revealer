@@ -1,7 +1,6 @@
 import * as React from "react";
-import { graphql } from "react-relay";
+import { graphql, useFragment, useMutation } from "react-relay";
 import debounce from "lodash/debounce";
-import { useMutation, useFragment } from "relay-hooks";
 import type { noteEditorActiveItem_nodeFragment$key } from "./__generated__/noteEditorActiveItem_nodeFragment.graphql";
 import { noteEditorActiveItemNoteUpdateContentMutation } from "./__generated__/noteEditorActiveItemNoteUpdateContentMutation.graphql";
 import styled from "@emotion/styled";

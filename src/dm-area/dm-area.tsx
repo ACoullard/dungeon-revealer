@@ -3,8 +3,8 @@ import useAsyncEffect from "@n1ru4l/use-async-effect";
 import styled from "@emotion/styled";
 import { Box, Center } from "@chakra-ui/react";
 import { commitMutation } from "relay-runtime";
-import { useQuery, useRelayEnvironment } from "relay-hooks";
-import { graphql } from "react-relay";
+
+import { graphql, useLazyLoadQuery, useRelayEnvironment } from "react-relay";
 import { SelectMapModal } from "./select-map-modal";
 import { ImportFileModal } from "./import-file-modal";
 import { MediaLibrary } from "./media-library";
@@ -118,20 +118,23 @@ const Content = ({
 }): React.ReactElement => {
   const [loadedMapId, setLoadedMapId] = useLoadedMapId();
 
-  const dmAreaResponse = useQuery<dmArea_MapQuery>(
+  // The current map stays visible while the next one loads.
+  const queriedMapId = React.useDeferredValue(loadedMapId);
+  const data = useLazyLoadQuery<dmArea_MapQuery>(
     DmArea_MapQuery,
     {
-      loadedMapId: loadedMapId ?? "",
-      noMap: loadedMapId === null,
+      loadedMapId: queriedMapId ?? "",
+      noMap: queriedMapId === null,
     },
-    {},
+    { fetchPolicy: "store-and-network" },
   );
 
+  const activeMapId = data.activeMap?.id;
   React.useEffect(() => {
-    if (loadedMapId === null && dmAreaResponse.data?.activeMap) {
-      setLoadedMapId(dmAreaResponse.data.activeMap.id);
+    if (loadedMapId === null && activeMapId) {
+      setLoadedMapId(activeMapId);
     }
-  }, [dmAreaResponse.data?.activeMap?.id, loadedMapId]);
+  }, [activeMapId, loadedMapId, setLoadedMapId]);
 
   // EDIT_MAP, SHOW_MAP_LIBRARY
   const [mode, setMode] = React.useState<Mode>(createInitialMode);
@@ -171,7 +174,7 @@ const Content = ({
   const sendLiveMapTaskRef = React.useRef<null | ISendRequestTask>(null);
   const sendLiveMap = React.useCallback(
     async (blob: Blob) => {
-      const loadedMapId = dmAreaResponse.data?.map?.id;
+      const loadedMapId = data.map?.id;
 
       if (!loadedMapId) {
         return;
@@ -202,13 +205,13 @@ const Content = ({
         return;
       }
     },
-    [dmAreaResponse.data?.map?.id, dmPassword],
+    [data.map?.id, dmPassword],
   );
 
   const sendProgressFogTaskRef = React.useRef<null | ISendRequestTask>(null);
   const saveFogProgress = React.useCallback(
     async (blob: Blob) => {
-      const loadedMapId = dmAreaResponse.data?.map?.id;
+      const loadedMapId = data.map?.id;
 
       if (!loadedMapId) {
         return;
@@ -241,7 +244,7 @@ const Content = ({
         return;
       }
     },
-    [dmAreaResponse.data?.map?.id, dmPassword],
+    [data.map?.id, dmPassword],
   );
 
   const hideMap = React.useCallback(async () => {
@@ -282,17 +285,11 @@ const Content = ({
 
   return (
     <FetchContext.Provider value={localFetch}>
-      {(dmAreaResponse.error === null &&
-        // because it is a live query isLoading is always true
-        // thanks relay :D
-        // so we wanna show the map library if the data is loaded aka data is not undefined but data.map is undefined :D
-        dmAreaResponse.data &&
-        !dmAreaResponse.data.map) ||
-      mode.title === "SHOW_MAP_LIBRARY" ? (
+      {!data.map || mode.title === "SHOW_MAP_LIBRARY" ? (
         <SelectMapModal
-          canClose={dmAreaResponse.data?.map !== null}
+          canClose={data.map !== null}
           loadedMapId={loadedMapId}
-          liveMapId={dmAreaResponse.data?.map?.id ?? null}
+          liveMapId={data.map?.id ?? null}
           closeModal={() => {
             setMode({ title: "EDIT_MAP" });
           }}
@@ -309,7 +306,7 @@ const Content = ({
           }}
         />
       ) : null}
-      {dmAreaResponse.data?.map != null ? (
+      {data.map != null ? (
         <LoadedMapDiv
           onDragEnter={(ev) => {
             if (isFileDrag(ev) === false) {
@@ -358,7 +355,7 @@ const Content = ({
                 mutation: DmAreaTokenAddManyMutation,
                 variables: {
                   input: {
-                    mapId: dmAreaResponse.data!.map!.id,
+                    mapId: data.map!.id,
                     tokens: [
                       {
                         color: "red",
@@ -445,8 +442,8 @@ const Content = ({
             <DmMap
               controlRef={controlRef}
               password={dmPassword}
-              map={dmAreaResponse.data.map}
-              liveMapId={dmAreaResponse.data?.activeMap?.id ?? null}
+              map={data.map}
+              liveMapId={data.activeMap?.id ?? null}
               sendLiveMap={sendLiveMap}
               saveFogProgress={saveFogProgress}
               hideMap={hideMap}

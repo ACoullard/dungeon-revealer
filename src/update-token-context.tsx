@@ -1,6 +1,6 @@
 import * as React from "react";
+import { useRelayEnvironment } from "react-relay";
 import { commitLocalUpdate } from "relay-runtime";
-import { useRelayEnvironment } from "relay-hooks";
 import type { MapTokenEntity } from "./map-typings";
 
 export type TokenChanges = Omit<Partial<MapTokenEntity>, "id">;
