@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 import { OPEN_SERVER_URL, PROTECTED_SERVER_URL } from "./e2e/support/servers";
 
 const startServer = (url: string, env: Record<string, string> = {}) => ({
-  command: "node e2e/start-server.js",
+  command: "npx tsx e2e/start-server.ts",
   url: `${url}/api/auth`,
   env: { PORT: new URL(url).port, HOST: "127.0.0.1", ...env },
   reuseExistingServer: false,

@@ -1,12 +1,10 @@
-"use strict";
-
 /**
  * Starts the backend for e2e tests on a fresh copy of the fixture data directory.
  * The frontend is served from the prebuilt `build/` directory (see `npm run test:e2e`).
  */
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
+import * as fs from "fs-extra";
+import * as os from "os";
+import * as path from "path";
 
 const repoRoot = path.resolve(__dirname, "..");
 
@@ -25,16 +23,13 @@ fs.mkdirSync(dataRoot, { recursive: true });
 for (const entry of fs.readdirSync(dataRoot)) {
   const entryPath = path.join(dataRoot, entry);
   if (Date.now() - fs.statSync(entryPath).mtimeMs > STALE_AFTER_MS) {
-    fs.rmSync(entryPath, { recursive: true, force: true });
+    fs.removeSync(entryPath);
   }
 }
 
 const dataDirectory = fs.mkdtempSync(path.join(dataRoot, "data-"));
-fs.cpSync(path.join(__dirname, "fixtures", "data"), dataDirectory, {
-  recursive: true,
-});
+fs.copySync(path.join(__dirname, "fixtures", "data"), dataDirectory);
 process.env.DATA_DIRECTORY = dataDirectory;
 
-process.env.TS_NODE_PROJECT = path.join(repoRoot, "server", "tsconfig.json");
-require("ts-node/register/transpile-only");
-require("../server/index.ts");
+// The server reads its configuration from the environment when it is loaded.
+require("../server/index");
