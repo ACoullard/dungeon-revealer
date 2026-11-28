@@ -536,10 +536,12 @@ const MarkdownEditor_AsideNoteQuery = graphql`
   }
 `;
 
-const AsideSelectNote: React.FC<{
-  noteId: string;
-  onSelect: (id: string) => void;
-}> = (props) => {
+const AsideSelectNote: React.FC<
+  React.PropsWithChildren<{
+    noteId: string;
+    onSelect: (id: string) => void;
+  }>
+> = (props) => {
   const actions = useNoteWindowActions();
   const windowId = useWindowContext();
   const [mutate, state] = useMutation<markdownEditor_noteCreateMutation>(
@@ -636,12 +638,14 @@ const AsideSelectNote: React.FC<{
   );
 };
 
-export const MarkdownEditor: React.FC<{
-  value: string;
-  onChange: (input: string) => void;
-  sideBarRef: React.RefObject<HTMLElement>;
-  editorOnResizeRef?: React.MutableRefObject<() => void>;
-}> = ({ value, onChange, sideBarRef, editorOnResizeRef }) => {
+export const MarkdownEditor: React.FC<
+  React.PropsWithChildren<{
+    value: string;
+    onChange: (input: string) => void;
+    sideBarRef: React.RefObject<HTMLElement>;
+    editorOnResizeRef?: React.MutableRefObject<() => void>;
+  }>
+> = ({ value, onChange, sideBarRef, editorOnResizeRef }) => {
   const monaco = useMonaco();
   const uploadTaskRef = React.useRef<ISendRequestTask | null>(null);
   const accessToken = useAccessToken();

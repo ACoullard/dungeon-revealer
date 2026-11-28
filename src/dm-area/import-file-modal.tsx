@@ -78,10 +78,12 @@ const ImportFileModal_MapCreateMutation = graphql`
   }
 `;
 
-const ImageImportModal: React.FC<{
-  file: File;
-  close: () => void;
-}> = ({ file, close }) => {
+const ImageImportModal: React.FC<
+  React.PropsWithChildren<{
+    file: File;
+    close: () => void;
+  }>
+> = ({ file, close }) => {
   const [objectUrl, setObjectUrl] = React.useState<string | null>(null);
   const accessToken = useAccessToken();
 
@@ -289,9 +291,9 @@ const NoteImportLogRenderer = (props: {
   );
 };
 
-const NoteImportModal: React.FC<{ file: File; close: () => void }> = (
-  props,
-) => {
+const NoteImportModal: React.FC<
+  React.PropsWithChildren<{ file: File; close: () => void }>
+> = (props) => {
   const [state, setState] = React.useState<
     "notStarted" | "inProgress" | "finished"
   >("notStarted");
@@ -489,10 +491,12 @@ const NoteImportModal: React.FC<{ file: File; close: () => void }> = (
   );
 };
 
-export const ImportFileModal: React.FC<{
-  file: File;
-  close: () => void;
-}> = ({ file, close }) => {
+export const ImportFileModal: React.FC<
+  React.PropsWithChildren<{
+    file: File;
+    close: () => void;
+  }>
+> = ({ file, close }) => {
   if (validImageFileTypes.includes(file.type)) {
     return <ImageImportModal file={file} close={close} />;
   } else if (validNoteImportFileTypes) {

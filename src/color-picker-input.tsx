@@ -1,12 +1,12 @@
 import {
   Popover,
-  PopoverTrigger,
   Input,
   InputGroup,
   PopoverContent,
   Box,
   InputRightElement,
 } from "@chakra-ui/react";
+import { PopoverTrigger } from "./chakra-compat";
 import * as React from "react";
 import { RgbaStringColorPicker } from "react-colorful";
 import { isColor } from "./color-lib";

@@ -12,7 +12,6 @@ import {
   PopoverCloseButton,
   PopoverContent,
   PopoverHeader,
-  PopoverTrigger,
   Portal,
   Table,
   Thead,
@@ -22,6 +21,7 @@ import {
   Td,
   Code,
 } from "@chakra-ui/react";
+import { PopoverTrigger } from "../chakra-compat";
 import { useNoteWindowActions } from "../dm-area/token-info-aside";
 import { SharableImage } from "../dm-area/components/sharable-image";
 import * as Icon from "../feather-icons";
@@ -98,7 +98,9 @@ const { sanitizeHtml } = (() => {
   return { sanitizeHtml };
 })();
 
-const TextRenderer: React.FC<{ text: string }> = ({ text }) => {
+const TextRenderer: React.FC<React.PropsWithChildren<{ text: string }>> = ({
+  text,
+}) => {
   return <MarkdownView markdown={text} sanitizeHtml={sanitizeHtml} />;
 };
 
@@ -241,11 +243,13 @@ const NoteFooter = styled.div`
   padding: 8px;
 `;
 
-const NotePreview: React.FC<{
-  documentId: string;
-  title: string;
-  contentPreview: string;
-}> = ({ documentId, title, contentPreview }) => {
+const NotePreview: React.FC<
+  React.PropsWithChildren<{
+    documentId: string;
+    title: string;
+    contentPreview: string;
+  }>
+> = ({ documentId, title, contentPreview }) => {
   const noteWindowActions = useNoteWindowActions();
   return (
     <NoteCard>
@@ -265,9 +269,11 @@ const NotePreview: React.FC<{
   );
 };
 
-const SharedResourceRenderer: React.FC<{
-  message: chatMessage_SharedResourceChatMessageFragment$key;
-}> = ({ message: messageKey }) => {
+const SharedResourceRenderer: React.FC<
+  React.PropsWithChildren<{
+    message: chatMessage_SharedResourceChatMessageFragment$key;
+  }>
+> = ({ message: messageKey }) => {
   const message = useFragment(
     ChatMessage_SharedResourceChatMessageFragment,
     messageKey,

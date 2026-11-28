@@ -28,13 +28,15 @@ const NoteEditorActiveItemNoteUpdateContentMutation = graphql`
   }
 `;
 
-export const NoteEditorActiveItem: React.FC<{
-  isEditMode: boolean;
-  toggleIsEditMode: () => void;
-  nodeRef: noteEditorActiveItem_nodeFragment$key;
-  sideBarRef: React.RefObject<HTMLDivElement>;
-  editorOnResizeRef?: React.MutableRefObject<() => void>;
-}> = ({ isEditMode, nodeRef, sideBarRef, editorOnResizeRef }) => {
+export const NoteEditorActiveItem: React.FC<
+  React.PropsWithChildren<{
+    isEditMode: boolean;
+    toggleIsEditMode: () => void;
+    nodeRef: noteEditorActiveItem_nodeFragment$key;
+    sideBarRef: React.RefObject<HTMLDivElement>;
+    editorOnResizeRef?: React.MutableRefObject<() => void>;
+  }>
+> = ({ isEditMode, nodeRef, sideBarRef, editorOnResizeRef }) => {
   const node = useFragment(NoteEditorActiveItem_NodeFragment, nodeRef);
 
   const [mutate] = useMutation<noteEditorActiveItemNoteUpdateContentMutation>(

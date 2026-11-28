@@ -1,6 +1,6 @@
 import * as React from "react";
 import { loader } from "@monaco-editor/react";
-import { render } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { Global, CacheProvider } from "@emotion/react";
 import createCache from "@emotion/cache";
 import { ChakraProvider } from "@chakra-ui/react";
@@ -52,18 +52,19 @@ const main = async () => {
     }
   }
   if (element) {
-    render(
-      <CacheProvider value={emotionCache}>
-        <ChakraProvider>
-          <UserStyleSheetOrchestrator.Provider>
-            <Modal.Provider>
-              <Global styles={globalStyles} />
-              {component}
-            </Modal.Provider>
-          </UserStyleSheetOrchestrator.Provider>
-        </ChakraProvider>
-      </CacheProvider>,
-      element,
+    createRoot(element).render(
+      <React.StrictMode>
+        <CacheProvider value={emotionCache}>
+          <ChakraProvider>
+            <UserStyleSheetOrchestrator.Provider>
+              <Modal.Provider>
+                <Global styles={globalStyles} />
+                {component}
+              </Modal.Provider>
+            </UserStyleSheetOrchestrator.Provider>
+          </ChakraProvider>
+        </CacheProvider>
+      </React.StrictMode>,
     );
   }
 };

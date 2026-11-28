@@ -347,7 +347,7 @@ export const SelectMapModal = ({
   );
 
   const onChangeFilter = React.useCallback(
-    (ev) => {
+    (ev: React.ChangeEvent<HTMLInputElement>) => {
       setFilterValue(ev.target.value);
     },
     [setFilterValue],
@@ -356,7 +356,7 @@ export const SelectMapModal = ({
   // TODO: find a better way of propagating the inner relay id to his level :)
   const mapsConnectionIdRef = React.useRef("");
 
-  const beforeCreateMap = React.useCallback((file) => {
+  const beforeCreateMap = React.useCallback((file: File) => {
     setModalState({ type: ModalType.CREATE_MAP, data: { file } });
   }, []);
 
@@ -597,7 +597,7 @@ const CreateNewMapModal = ({
   const [error, setError] = React.useState<string | null>("");
 
   const onChangeInputValue = React.useCallback(
-    (ev) => {
+    (ev: React.ChangeEvent<HTMLInputElement>) => {
       setInputValue(ev.target.value);
       setError(null);
     },
@@ -650,14 +650,16 @@ const CreateNewMapModal = ({
   );
 };
 
-const ChangeMapTitleModal: React.FC<{
-  closeModal: () => void;
-  updateMapTitle: (newTitle: string) => void;
-}> = ({ closeModal, updateMapTitle: updateMap }): React.ReactElement => {
+const ChangeMapTitleModal: React.FC<
+  React.PropsWithChildren<{
+    closeModal: () => void;
+    updateMapTitle: (newTitle: string) => void;
+  }>
+> = ({ closeModal, updateMapTitle: updateMap }): React.ReactElement => {
   const [inputValue, setInputValue] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const onChangeInputValue = React.useCallback(
-    (ev) => {
+    (ev: React.ChangeEvent<HTMLInputElement>) => {
       setInputValue(ev.target.value);
     },
     [setInputValue],
@@ -706,10 +708,12 @@ const ChangeMapTitleModal: React.FC<{
   );
 };
 
-const DeleteMapModal: React.FC<{
-  closeModal: () => void;
-  deleteMap: () => void;
-}> = ({ closeModal, deleteMap }): React.ReactElement => {
+const DeleteMapModal: React.FC<
+  React.PropsWithChildren<{
+    closeModal: () => void;
+    deleteMap: () => void;
+  }>
+> = ({ closeModal, deleteMap }): React.ReactElement => {
   return (
     <Modal onClickOutside={closeModal} onPressEscape={closeModal}>
       <Modal.Dialog size={ModalDialogSize.SMALL}>

@@ -170,9 +170,11 @@ export const useChatSoundsAndUnreadCount = (
   ];
 };
 
-export const Chat: React.FC<{
-  toggleShowDiceRollNotes: () => void;
-}> = React.memo(({ toggleShowDiceRollNotes }) => {
+export const Chat: React.FC<
+  React.PropsWithChildren<{
+    toggleShowDiceRollNotes: () => void;
+  }>
+> = React.memo(({ toggleShowDiceRollNotes }) => {
   const [mode, setMode] = React.useState<"chat" | "user" | "settings">("chat");
 
   useSubscription<chatSubscription>(

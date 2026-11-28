@@ -27,7 +27,7 @@ const useChatHistory = (size = 10): [string[], (text: string) => void] => {
   const [data, setData] = useRawChatHistory();
 
   const pushValue = React.useCallback(
-    (text) => {
+    (text: string) => {
       setData((data) => {
         const newData = [text, ...data];
         if (newData.length > size) {
@@ -42,7 +42,7 @@ const useChatHistory = (size = 10): [string[], (text: string) => void] => {
   return [data, pushValue];
 };
 
-export const ChatTextArea: React.FC<{}> = () => {
+export const ChatTextArea: React.FC<React.PropsWithChildren<{}>> = () => {
   const [value, setValue] = React.useState("");
   const [chatHistory, pushToHistory] = useChatHistory();
   const offset = React.useRef(-1);

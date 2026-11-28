@@ -117,7 +117,7 @@ const BrushSettings = (): React.ReactElement => {
       },
       brushShape: levaPluginIconPicker({
         label: "Brush Shape",
-        value: state.brushShape,
+        selected: state.brushShape,
         options: [
           {
             value: BrushShape.square,

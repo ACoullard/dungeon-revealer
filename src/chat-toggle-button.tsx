@@ -39,10 +39,12 @@ export const ButtonBadge = styled.span`
   background-color: red;
 `;
 
-export const ChatToggleButton: React.FC<{
-  hasUnreadMessages: boolean;
-  onClick: React.ComponentProps<"button">["onClick"];
-}> = ({ hasUnreadMessages, onClick }) => {
+export const ChatToggleButton: React.FC<
+  React.PropsWithChildren<{
+    hasUnreadMessages: boolean;
+    onClick: React.ComponentProps<"button">["onClick"];
+  }>
+> = ({ hasUnreadMessages, onClick }) => {
   return (
     <IconButton onClick={onClick} style={{ pointerEvents: "all" }}>
       <Icon.MessageCircle boxSize="20px" />

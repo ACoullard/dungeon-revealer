@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { ApiFetch } from "./dm-area/fetch-context";
 import styled from "@emotion/styled";
 import { Input } from "@chakra-ui/react";
 import * as Button from "./button";
@@ -25,11 +26,13 @@ const Link = styled.a`
   font-size: 150%;
 `;
 
-export const AuthenticationScreen: React.FC<{
-  onAuthenticate: (password: string) => void;
-  requiredRole: "DM" | "PC";
-  fetch: typeof fetch;
-}> = ({ onAuthenticate, requiredRole = "DM", fetch }) => {
+export const AuthenticationScreen: React.FC<
+  React.PropsWithChildren<{
+    onAuthenticate: (password: string) => void;
+    requiredRole: "DM" | "PC";
+    fetch: ApiFetch;
+  }>
+> = ({ onAuthenticate, requiredRole = "DM", fetch }) => {
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   return (

@@ -13,10 +13,12 @@ const ButtonBackground = styled.button`
   display: block;
 `;
 
-export const ImageLightBoxModal: React.FC<{
-  src: string;
-  close: () => void;
-}> = ({ src, close }) => {
+export const ImageLightBoxModal: React.FC<
+  React.PropsWithChildren<{
+    src: string;
+    close: () => void;
+  }>
+> = ({ src, close }) => {
   return (
     <Modal onClickOutside={close} onPressEscape={close}>
       <ButtonBackground onClick={(ev) => ev.stopPropagation()}>

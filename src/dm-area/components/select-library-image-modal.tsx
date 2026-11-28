@@ -119,10 +119,12 @@ const initialState: SelectLibraryImageState = {
   selectedFileId: null,
 };
 
-export const SelectLibraryImageModal: React.FC<{
-  close: () => void;
-  onSelect: (mediaId: string) => void;
-}> = ({ close, onSelect }) => {
+export const SelectLibraryImageModal: React.FC<
+  React.PropsWithChildren<{
+    close: () => void;
+    onSelect: (mediaId: string) => void;
+  }>
+> = ({ close, onSelect }) => {
   const [state, dispatch] = React.useReducer(stateReducer, initialState);
   const getIsMounted = useGetIsMounted();
   const accessToken = useAccessToken();

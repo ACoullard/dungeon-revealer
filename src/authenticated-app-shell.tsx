@@ -86,10 +86,9 @@ const useChatWidth = () => {
   return chatWidth;
 };
 
-const AuthenticatedAppShellRenderer: React.FC<{ isMapOnly: boolean }> = ({
-  isMapOnly,
-  children,
-}) => {
+const AuthenticatedAppShellRenderer: React.FC<
+  React.PropsWithChildren<{ isMapOnly: boolean }>
+> = ({ isMapOnly, children }) => {
   const [chatState, setShowChatState] = useShowChatState();
   const [diceRollNotesState, setDiceRollNotesState] =
     useShowDiceRollNotesState();
@@ -231,12 +230,14 @@ const RoleContext = React.createContext<AuthenticatedRole>("Player");
 export const useViewerRole = (): AuthenticatedRole =>
   React.useContext(RoleContext);
 
-export const AuthenticatedAppShell: React.FC<{
-  socket: IOSocket;
-  password: string;
-  isMapOnly: boolean;
-  role: AuthenticatedRole;
-}> = ({ socket, password, isMapOnly, role, children }) => {
+export const AuthenticatedAppShell: React.FC<
+  React.PropsWithChildren<{
+    socket: IOSocket;
+    password: string;
+    isMapOnly: boolean;
+    role: AuthenticatedRole;
+  }>
+> = ({ socket, password, isMapOnly, role, children }) => {
   const relayEnvironment = useStaticRef(() => createEnvironment(socket));
   // WebSocket connection state
   const [connectionMode, setConnectionMode] =
@@ -254,24 +255,17 @@ export const AuthenticatedAppShell: React.FC<{
         desiredRole: role === "DM" ? "admin" : "user",
       });
     };
-
-    socket.on("connect", () => {
+    // Also fires after reconnecting.
+    const onConnect = () => {
       setConnectionMode("connected");
       authenticate();
-    });
+    };
+    const onAuthenticated = () => setConnectionMode("authenticated");
+    const onDisconnect = () => setConnectionMode("disconnected");
 
-    socket.on("authenticated", () => {
-      setConnectionMode("authenticated");
-    });
-
-    socket.on("reconnect", () => {
-      setConnectionMode("authenticating");
-      socket.emit("authenticate", { password: password });
-    });
-
-    socket.on("disconnect", () => {
-      setConnectionMode("disconnected");
-    });
+    socket.on("connect", onConnect);
+    socket.on("authenticated", onAuthenticated);
+    socket.on("disconnect", onDisconnect);
 
     if (socket.connected) {
       authenticate();
@@ -283,27 +277,28 @@ export const AuthenticatedAppShell: React.FC<{
     localStorage.setItem("app.tabId", tabId);
     localStorage.setItem("app.activeTabId", tabId);
 
-    window.addEventListener("storage", (ev) => {
+    const onStorage = (ev: StorageEvent) => {
       if (ev.key === "app.activeTabId" && ev.newValue !== tabId) {
         socket.disconnect();
       }
-    });
-
-    window.addEventListener("focus", () => {
+    };
+    const onFocus = () => {
       localStorage.setItem("app.activeTabId", tabId);
       if (!socket.connected) {
         socket.connect();
       }
-    });
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", onFocus);
 
     return () => {
-      socket.off("connect");
-      socket.off("reconnecting");
-      socket.off("reconnect");
-      socket.off("reconnect_failed");
-      socket.off("disconnect");
+      socket.off("connect", onConnect);
+      socket.off("authenticated", onAuthenticated);
+      socket.off("disconnect", onDisconnect);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [socket, password]);
+  }, [socket, password, role]);
 
   if (connectionMode !== "authenticated") {
     return <SplashScreen text={connectionMode} />;

@@ -15,7 +15,7 @@ const BoxColumn = styled.div<{ size: number }>`
   flex: ${(p) => p.size || 1};
 `;
 
-type ReactComponent = (props: any) => React.ReactElement | null;
+type ReactComponent = React.ComponentType<any>;
 
 type Config = {
   [name: string]:

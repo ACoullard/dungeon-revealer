@@ -4,6 +4,7 @@ import {
   useInputContext,
   Components as LevaComponents,
 } from "leva/plugin";
+import { normalizeValue } from "./normalize-value";
 import {
   Button,
   HStack,
@@ -13,7 +14,6 @@ import {
   PopoverContent,
   PopoverFooter,
   PopoverHeader,
-  PopoverTrigger,
   Portal,
   Box,
   Input,
@@ -26,6 +26,7 @@ import {
   Text,
   VStack,
 } from "@chakra-ui/react";
+import { PopoverTrigger } from "../chakra-compat";
 import { graphql } from "react-relay";
 import * as Icon from "../feather-icons";
 import { usePagination, useQuery } from "relay-hooks";
@@ -282,9 +283,7 @@ const TokenImagePopoverContent = (props: {
   ) : null;
 };
 
-const normalize = (input: { value: string | null }) => ({ value: input.value });
-
 export const levaPluginTokenImage = createPlugin({
-  normalize,
+  normalize: normalizeValue<string | null>,
   component: TokenImageReference,
 });

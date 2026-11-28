@@ -34,7 +34,9 @@ const Menu = styled.span`
   }
 `;
 
-export const SharableImage: React.FC<{ id: string }> = (props) => {
+export const SharableImage: React.FC<
+  React.PropsWithChildren<{ id: string }>
+> = (props) => {
   const [showLightboxImage, setShowLightBoxImage] = React.useState(false);
   const shareImage = useShareImageAction();
   const splashShareImage = useSplashShareImageAction();

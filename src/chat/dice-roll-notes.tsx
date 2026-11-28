@@ -138,7 +138,9 @@ const usePersitedDiceNotesValue = () =>
     },
   });
 
-export const DiceRollNotes: React.FC<{ close: () => void }> = ({ close }) => {
+export const DiceRollNotes: React.FC<
+  React.PropsWithChildren<{ close: () => void }>
+> = ({ close }) => {
   const [mode, setMode] = React.useState<"read" | "write">("read");
   const editorRef =
     React.useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);

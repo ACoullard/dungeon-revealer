@@ -1,9 +1,11 @@
 import * as React from "react";
 
 // generated with https://loading.io/
-export const LoadingSpinner: React.FC<{
-  state?: "notStarted" | "inProgress" | "finished";
-}> = (props) => {
+export const LoadingSpinner: React.FC<
+  React.PropsWithChildren<{
+    state?: "notStarted" | "inProgress" | "finished";
+  }>
+> = (props) => {
   let repeatCount = "0";
   if (props.state === "inProgress") {
     repeatCount = "indefinite";

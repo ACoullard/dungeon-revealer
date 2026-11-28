@@ -40,10 +40,12 @@ export const loadImage = (src: string) => {
   return { promise, cancel };
 };
 
-export const ConditionalWrap: React.FC<{
-  condition: boolean;
-  wrap: (children: React.ReactNode) => React.ReactElement;
-}> = ({ condition, wrap, children }) =>
+export const ConditionalWrap: React.FC<
+  React.PropsWithChildren<{
+    condition: boolean;
+    wrap: (children: React.ReactNode) => React.ReactElement;
+  }>
+> = ({ condition, wrap, children }) =>
   condition
     ? wrap(children)
     : React.createElement(React.Fragment, { children });

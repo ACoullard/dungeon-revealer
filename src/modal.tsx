@@ -30,7 +30,7 @@ const Context = React.createContext<CreateModalRegistrationFunction>(
  * Provider should be mounted once on top of the application
  * The main task of the provider is to orcastrate escape key events.
  */
-const Provider: React.FC<{}> = ({ children }) => {
+const Provider: React.FC<React.PropsWithChildren<{}>> = ({ children }) => {
   const registeredModals = useStaticRef<ModalRegistration[]>(() => []);
 
   const createModalRegistration: CreateModalRegistrationFunction =
@@ -83,9 +83,11 @@ export const StyledModalBackdrop = styled.div`
 `;
 
 const ModalBackground: React.FC<
-  React.HTMLAttributes<HTMLDivElement> & {
-    styles?: React.CSSProperties;
-  } & { focus: boolean; onPressEscape: () => void }
+  React.PropsWithChildren<
+    React.HTMLAttributes<HTMLDivElement> & {
+      styles?: React.CSSProperties;
+    } & { focus: boolean; onPressEscape: () => void }
+  >
 > = ({ children, styles, focus = true, onClick, onPressEscape, ...props }) => {
   const inner = (
     <StyledModalBackdrop
@@ -120,12 +122,14 @@ const ModalBackground: React.FC<
   return inner;
 };
 
-const ModalPortal: React.FC<{
-  onClickOutside?: () => void;
-  onPressEscape: () => void;
-  backgroundStyles?: any;
-  focus?: boolean;
-}> = ({
+const ModalPortal: React.FC<
+  React.PropsWithChildren<{
+    onClickOutside?: () => void;
+    onPressEscape: () => void;
+    backgroundStyles?: any;
+    focus?: boolean;
+  }>
+> = ({
   children,
   onClickOutside,
   onPressEscape,
@@ -175,9 +179,11 @@ export enum DialogSizeMappings {
 }
 
 const Dialog: React.FC<
-  React.FormHTMLAttributes<HTMLFormElement> & {
-    size?: ModalDialogSize.SMALL;
-  }
+  React.PropsWithChildren<
+    React.FormHTMLAttributes<HTMLFormElement> & {
+      size?: ModalDialogSize.SMALL;
+    }
+  >
 > = ({
   children,
   size = ModalDialogSize.DEFAULT,

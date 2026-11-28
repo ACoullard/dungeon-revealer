@@ -10,7 +10,9 @@ const SplashScreenText = styled.div`
   color: white;
 `;
 
-export const SplashScreen: React.FC<{ text?: string }> = ({ text = null }) => {
+export const SplashScreen: React.FC<
+  React.PropsWithChildren<{ text?: string }>
+> = ({ text = null }) => {
   return (
     <BackgroundImageContainer>
       <div>

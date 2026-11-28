@@ -28,10 +28,9 @@ const InputInner = styled.input`
   }
 `;
 
-export const Input: React.FC<React.ComponentProps<typeof InputInner>> = ({
-  onKeyDown,
-  ...props
-}) => {
+export const Input: React.FC<
+  React.PropsWithChildren<React.ComponentProps<typeof InputInner>>
+> = ({ onKeyDown, ...props }) => {
   return (
     <InputInner
       onKeyDown={(ev) => {
@@ -53,7 +52,9 @@ const InputError = styled.div`
 `;
 
 export const InputGroup: React.FC<
-  React.ComponentProps<typeof Input> & { error: string | null }
+  React.PropsWithChildren<
+    React.ComponentProps<typeof Input> & { error: string | null }
+  >
 > = ({ error, ...props }) => {
   return (
     <InputGroupContainer>

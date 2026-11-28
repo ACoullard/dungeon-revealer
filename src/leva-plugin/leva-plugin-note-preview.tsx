@@ -4,6 +4,7 @@ import {
   useInputContext,
   Components as LevaComponents,
 } from "leva/plugin";
+import { normalizeValue } from "./normalize-value";
 import { HtmlContainer } from "../dm-area/components/html-container";
 import { Box, Button, Flex } from "@chakra-ui/react";
 import { useNoteWindowActions } from "../dm-area/token-info-aside";
@@ -36,14 +37,10 @@ const TokenNote = () => {
   );
 };
 
-const normalize = (input: { value: TokenNoteValue }) => ({
-  value: input.value,
-});
-
 /**
  * Render token markdown as read-only
  */
 export const levaPluginNotePreview = createPlugin({
-  normalize,
+  normalize: normalizeValue<TokenNoteValue>,
   component: TokenNote,
 });

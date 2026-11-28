@@ -12,7 +12,7 @@ import { useSocket } from "../socket";
 import { buildApiUrl } from "../public-url";
 import { AuthenticationScreen } from "../authentication-screen";
 import { SplashScreen } from "../splash-screen";
-import { FetchContext } from "./fetch-context";
+import { fetchApi, FetchContext } from "./fetch-context";
 import { ISendRequestTask, sendRequest } from "../http-request";
 import { AuthenticatedAppShell } from "../authenticated-app-shell";
 import { usePersistedState } from "../hooks/use-persisted-state";
@@ -137,14 +137,8 @@ const Content = ({
   const [mode, setMode] = React.useState<Mode>(createInitialMode);
 
   const localFetch = React.useCallback(
-    (input, init = {}) => {
-      return fetch(buildApiUrl(input), {
-        ...init,
-        headers: {
-          Authorization: dmPassword ? `Bearer ${dmPassword}` : undefined,
-          ...init.headers,
-        },
-      }).then((res) => {
+    (path: string, init?: RequestInit) => {
+      return fetchApi(dmPassword, path, init).then((res) => {
         if (res.status === 401) {
           console.error("Unauthenticated access.");
           throw new Error("Unauthenticated access.");
@@ -503,14 +497,8 @@ export const DmArea = () => {
   const [mode, setMode] = React.useState("loading");
 
   const localFetch = React.useCallback(
-    (input, init = {}) => {
-      return fetch(buildApiUrl(input), {
-        ...init,
-        headers: {
-          Authorization: dmPassword ? `Bearer ${dmPassword}` : undefined,
-          ...init.headers,
-        },
-      }).then((res) => {
+    (path: string, init?: RequestInit) => {
+      return fetchApi(dmPassword, path, init).then((res) => {
         if (res.status === 401) {
           console.error("Unauthenticated access.");
           throw new Error("Unauthenticated access.");

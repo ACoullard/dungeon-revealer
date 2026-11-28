@@ -10,8 +10,9 @@ import styled from "@emotion/styled";
 
 const { Row, Label } = LevaComponents;
 
+// leva would hand the plugin only `value`, so the choice is named `selected`.
 type Configuration<TValue extends string> = {
-  value: TValue;
+  selected: TValue;
   options: Array<{ value: TValue; icon: React.ReactElement; label: string }>;
 };
 
@@ -30,14 +31,15 @@ const ShapeButton = styled.button<{ isActive: boolean }>`
 `;
 
 const IconPicker = () => {
-  const { displayValue, label, onUpdate, options } = useInputContext<
-    Configuration<string> & LevaInputProps<string>
-  >();
+  const { displayValue, label, onUpdate, settings } =
+    useInputContext<
+      LevaInputProps<string, Pick<Configuration<string>, "options">>
+    >();
   return (
     <Row input>
       <Label>{label}</Label>
       <HStack>
-        {options.map((option) => (
+        {settings.options.map((option) => (
           <ShapeButton
             key={option.value}
             isActive={option.value === displayValue}
@@ -53,8 +55,8 @@ const IconPicker = () => {
 };
 
 const normalize = <TValue extends string>(input: Configuration<TValue>) => ({
-  value: input.value,
-  options: input.options,
+  value: input.selected,
+  settings: { options: input.options },
 });
 
 export const levaPluginIconPicker = createPlugin({

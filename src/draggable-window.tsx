@@ -96,7 +96,7 @@ export const DraggableWindow = ({
   sideBarContent?: React.ReactElement | null | undefined;
   setWidthRef?: React.MutableRefObject<SetWidthHandler | null>;
 }): JSX.Element => {
-  const [props, set] = useSpring(() => ({
+  const [props, api] = useSpring(() => ({
     x: window.innerWidth / 2 - 500 / 2,
     y: window.innerHeight / 4,
     width: 500,
@@ -132,7 +132,7 @@ export const DraggableWindow = ({
         return cancel();
       }
 
-      set({
+      api.start({
         x: memo[0] + mx,
         y: memo[1] + my,
         immediate: true,
@@ -161,7 +161,7 @@ export const DraggableWindow = ({
 
   const dimensionDragBind = useDrag(
     ({ movement: [mx, my], down }) => {
-      set({
+      api.start({
         width: Math.max(mx, 300),
         height: my,
         immediate: true,

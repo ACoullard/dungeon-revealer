@@ -23,7 +23,9 @@ const Inner = styled.div`
   max-width: 500px;
 `;
 
-export const BackgroundImageContainer: React.FC<{}> = ({ children }) => {
+export const BackgroundImageContainer: React.FC<
+  React.PropsWithChildren<{}>
+> = ({ children }) => {
   return (
     <Container>
       <Inner>{children}</Inner>

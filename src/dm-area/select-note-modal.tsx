@@ -93,10 +93,12 @@ const ActiveNoteRenderer = (props: {
   );
 };
 
-export const SelectNoteModal: React.FC<{
-  onSelectNote: (documentId: string) => void;
-  onClose: () => void;
-}> = (props) => {
+export const SelectNoteModal: React.FC<
+  React.PropsWithChildren<{
+    onSelectNote: (documentId: string) => void;
+    onClose: () => void;
+  }>
+> = (props) => {
   const sideBarData = useQuery<selectNoteModal_NotesQuery>(
     SelectNoteModal_ReferenceQuery,
     {},

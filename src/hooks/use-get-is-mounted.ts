@@ -5,12 +5,12 @@ import * as React from "react";
  * Useful for not setting state after unmount.
  */
 export const useGetIsMounted = () => {
-  const ref = React.useRef<boolean>(true);
-  React.useEffect(
-    () => () => {
+  const ref = React.useRef(false);
+  React.useEffect(() => {
+    ref.current = true;
+    return () => {
       ref.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   return React.useCallback(() => ref.current, []);
 };

@@ -7,7 +7,7 @@ import { Toolbar } from "./toolbar";
 import * as Icon from "./feather-icons";
 import { SplashScreen } from "./splash-screen";
 import { AuthenticationScreen } from "./authentication-screen";
-import { buildApiUrl } from "./public-url";
+import { ApiFetch, fetchApi } from "./dm-area/fetch-context";
 import { AuthenticatedAppShell } from "./authenticated-app-shell";
 import { useSocket } from "./socket";
 import { animated, useSpring, to } from "@react-spring/web";
@@ -23,7 +23,7 @@ import { MarkAreaToolContext } from "./map-tools/mark-area-map-tool";
 import { useNoteWindowActions } from "./dm-area/token-info-aside";
 import { playerArea_PlayerMap_ActiveMapQuery } from "./__generated__/playerArea_PlayerMap_ActiveMapQuery.graphql";
 import { playerArea_MapPingMutation } from "./__generated__/playerArea_MapPingMutation.graphql";
-import { UpdateTokenContext } from "./update-token-context";
+import { TokenChanges, UpdateTokenContext } from "./update-token-context";
 import { LazyLoadedMapView } from "./lazy-loaded-map-view";
 
 const ToolbarContainer = styled(animated.div)`
@@ -64,7 +64,7 @@ const PlayerMap = ({
   socket,
   isMapOnly,
 }: {
-  fetch: typeof window.fetch;
+  fetch: ApiFetch;
   socket: ReturnType<typeof useSocket>;
   isMapOnly: boolean;
 }) => {
@@ -102,7 +102,7 @@ const PlayerMap = ({
   }, []);
 
   const updateToken = React.useCallback(
-    ({ id, ...updates }) => {
+    ({ id, ...updates }: { id: string } & TokenChanges) => {
       if (currentMap.data?.activeMap) {
         fetch(`/map/${currentMap.data.activeMap.id}/token/${id}`, {
           method: "PATCH",
@@ -119,7 +119,7 @@ const PlayerMap = ({
     [currentMap, fetch],
   );
 
-  const [toolbarPosition, setToolbarPosition] = useSpring(() => ({
+  const [toolbarPosition, toolbarPositionApi] = useSpring(() => ({
     position: [12, window.innerHeight - 50 - 12] as [number, number],
     snapped: true,
   }));
@@ -135,7 +135,7 @@ const PlayerMap = ({
     const snapped = toolbarPosition.snapped.get();
     const y = position[1] + 50 + 12;
     if (y > windowDimensions.height || snapped) {
-      setToolbarPosition({
+      toolbarPositionApi.start({
         position: [position[0], windowDimensions.height - 50 - 12],
         snapped: true,
       });
@@ -145,7 +145,7 @@ const PlayerMap = ({
   const handler = useGesture(
     {
       onDrag: (state) => {
-        setToolbarPosition({
+        toolbarPositionApi.start({
           position: state.movement,
           snapped: state.movement[1] === windowDimensions.height - 50 - 10,
           immediate: true,
@@ -338,11 +338,13 @@ const usePcPassword = () =>
     },
   });
 
-const AuthenticatedContent: React.FC<{
-  pcPassword: string;
-  localFetch: typeof fetch;
-  isMapOnly: boolean;
-}> = (props) => {
+const AuthenticatedContent: React.FC<
+  React.PropsWithChildren<{
+    pcPassword: string;
+    localFetch: ApiFetch;
+    isMapOnly: boolean;
+  }>
+> = (props) => {
   const socket = useSocket();
 
   return (
@@ -361,10 +363,12 @@ const AuthenticatedContent: React.FC<{
   );
 };
 
-export const PlayerArea: React.FC<{
-  password: string | null;
-  isMapOnly: boolean;
-}> = (props) => {
+export const PlayerArea: React.FC<
+  React.PropsWithChildren<{
+    password: string | null;
+    isMapOnly: boolean;
+  }>
+> = (props) => {
   const [pcPassword, setPcPassword] = usePcPassword();
   const initialPcPassword = React.useRef(pcPassword);
   let usedPassword = pcPassword;
@@ -376,14 +380,8 @@ export const PlayerArea: React.FC<{
   const [mode, setMode] = React.useState("LOADING");
 
   const localFetch = React.useCallback(
-    (input, init = {}) => {
-      return fetch(buildApiUrl(input), {
-        ...init,
-        headers: {
-          Authorization: usedPassword ? `Bearer ${usedPassword}` : undefined,
-          ...init.headers,
-        },
-      }).then((res) => {
+    (path: string, init?: RequestInit) => {
+      return fetchApi(usedPassword, path, init).then((res) => {
         if (res.status === 401) {
           console.error("Unauthenticated access.");
           setMode("AUTHENTICATE");

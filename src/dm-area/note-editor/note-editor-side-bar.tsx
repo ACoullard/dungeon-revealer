@@ -27,11 +27,13 @@ const NoteEditorSideBar_notesFragment = graphql`
   }
 `;
 
-const NotesRenderer: React.FC<{
-  notesRef: noteEditorSideBar_notesFragment$key;
-  setActiveItem: (id: { id: string; documentId: string }) => void;
-  activeItemId: { id: string; documentId: string } | null;
-}> = (props) => {
+const NotesRenderer: React.FC<
+  React.PropsWithChildren<{
+    notesRef: noteEditorSideBar_notesFragment$key;
+    setActiveItem: (id: { id: string; documentId: string }) => void;
+    activeItemId: { id: string; documentId: string } | null;
+  }>
+> = (props) => {
   const { data, isLoading, hasNext, loadNext } = usePagination(
     NoteEditorSideBar_notesFragment,
     props.notesRef,
@@ -98,12 +100,14 @@ const NoteEditorSideBar_SearchQuery = graphql`
   }
 `;
 
-export const NoteEditorSideBar: React.FC<{
-  setActiveNoteId: (activeItemId: { id: string; documentId: string }) => void;
-  activeNoteId: { id: string; documentId: string } | null;
-  notesRef: noteEditorSideBar_notesFragment$key;
-  sideBarRefetchRef?: React.MutableRefObject<null | (() => void)>;
-}> = (props) => {
+export const NoteEditorSideBar: React.FC<
+  React.PropsWithChildren<{
+    setActiveNoteId: (activeItemId: { id: string; documentId: string }) => void;
+    activeNoteId: { id: string; documentId: string } | null;
+    notesRef: noteEditorSideBar_notesFragment$key;
+    sideBarRefetchRef?: React.MutableRefObject<null | (() => void)>;
+  }>
+> = (props) => {
   const [filter, setFilter] = React.useState("");
 
   const data = useQuery<noteEditorSideBar_searchQuery>(

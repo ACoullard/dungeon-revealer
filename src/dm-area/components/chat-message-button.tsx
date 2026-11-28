@@ -7,8 +7,8 @@ import {
   Popover,
   PopoverArrow,
   PopoverContent,
-  PopoverTrigger,
 } from "@chakra-ui/react";
+import { PopoverTrigger } from "../../chakra-compat";
 import { button, useControls, useCreateStore, LevaInputs } from "leva";
 import * as t from "io-ts";
 import { flow, identity } from "fp-ts/function";
@@ -133,11 +133,13 @@ const toLevaInputSetting = (input: ComplexOption) => {
   }
 };
 
-export const ChatMessageButton: React.FC<{
-  message?: string;
-  templateId?: string;
-  [key: string]: any;
-}> = ({ children, templateId, ...props }) => {
+export const ChatMessageButton: React.FC<
+  React.PropsWithChildren<{
+    message?: string;
+    templateId?: string;
+    [key: string]: any;
+  }>
+> = ({ children, templateId, ...props }) => {
   const templateMap = React.useContext(TemplateContext);
   let message = props.message;
 

@@ -38,13 +38,12 @@ export const useResetState = <T>(
 
   // setState re-implementation that changes the ref and forces a re-render
   const setState = React.useCallback(
-    (newState) => {
+    (newState: T | ((value: T) => T)) => {
       const oldState = stateRef.current.state;
-      if (typeof newState === "function") {
-        stateRef.current.state = newState(stateRef.current.state);
-      } else {
-        stateRef.current.state = newState;
-      }
+      stateRef.current.state =
+        newState instanceof Function
+          ? newState(stateRef.current.state)
+          : newState;
       // do not trigger render in case the state has not changed
       if (oldState === stateRef.current.state) return;
       triggerRerender((i) => i + 1);

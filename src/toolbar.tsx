@@ -140,7 +140,9 @@ const ToolbarItemPopup = React.forwardRef<
   );
 });
 
-type ToolbarType = React.FC<{ horizontal?: boolean }> & {
+type ToolbarType = React.FC<
+  React.PropsWithChildren<{ horizontal?: boolean }>
+> & {
   Logo: typeof Logo;
   Group: typeof Group;
   Item: typeof Item;
@@ -193,9 +195,11 @@ const ToolbarLogo = styled.div<{
   }
 `;
 
-const Logo: React.FC<{
-  cursor?: string & ReactEventHandlers;
-}> = (props) => {
+const Logo: React.FC<
+  React.PropsWithChildren<{
+    cursor?: string & ReactEventHandlers;
+  }>
+> = (props) => {
   const { horizontal } = React.useContext(ToolbarContext);
   return (
     <ToolbarLogo horizontal={horizontal} {...props}>
@@ -205,7 +209,9 @@ const Logo: React.FC<{
 };
 
 const Group: React.FC<
-  Pick<React.ComponentProps<"div">, "style"> & { divider?: boolean }
+  React.PropsWithChildren<
+    Pick<React.ComponentProps<"div">, "style"> & { divider?: boolean }
+  >
 > = ({ children, style: _style, divider, ...props }) => {
   const { horizontal } = React.useContext(ToolbarContext);
   return (
@@ -233,10 +239,12 @@ const Item = React.forwardRef<
   );
 });
 
-const LongPressButton: React.FC<{
-  onLongPress?: () => () => void;
-  onClick: () => void;
-}> = ({ onLongPress, ...props }) => {
+const LongPressButton: React.FC<
+  React.PropsWithChildren<{
+    onLongPress?: () => () => void;
+    onClick: () => void;
+  }>
+> = ({ onLongPress, ...props }) => {
   const timeoutRef = React.useRef<() => void>();
 
   const onMouseDown = useMemo(() => {

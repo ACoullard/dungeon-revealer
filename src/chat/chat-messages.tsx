@@ -2,7 +2,7 @@ import React from "react";
 import { useFragment } from "relay-hooks";
 import styled from "@emotion/styled";
 import { graphql } from "react-relay";
-import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
+import { ListProps, Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import { chatMessages_chat$key } from "./__generated__/chatMessages_chat.graphql";
 import { ChatMessage } from "./chat-message";
 import { ButtonBadge, IconButton } from "../chat-toggle-button";
@@ -111,18 +111,20 @@ export const ChatMessages = (props: { chat: chatMessages_chat$key }) => {
         }}
         components={React.useMemo(
           () => ({
-            List: React.forwardRef(({ children, ...props }, ref) => (
-              <div
-                {...props}
-                style={{
-                  ...props.style,
-                  paddingRight: 10,
-                }}
-                ref={ref}
-              >
-                {children}
-              </div>
-            )),
+            List: React.forwardRef<HTMLDivElement, Omit<ListProps, "ref">>(
+              ({ children, ...props }, ref) => (
+                <div
+                  {...props}
+                  style={{
+                    ...props.style,
+                    paddingRight: 10,
+                  }}
+                  ref={ref}
+                >
+                  {children}
+                </div>
+              ),
+            ),
           }),
           [],
         )}

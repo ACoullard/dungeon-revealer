@@ -17,7 +17,9 @@ const StyledNoteLink = styled.button`
   }
 `;
 
-export const NoteLink: React.FC<{ id?: string }> = (props) => {
+export const NoteLink: React.FC<React.PropsWithChildren<{ id?: string }>> = (
+  props,
+) => {
   const windowId = useWindowContext();
   const noteWindowActions = useNoteWindowActions();
   const id = props.id ?? null;

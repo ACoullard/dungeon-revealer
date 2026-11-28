@@ -4,6 +4,7 @@ import {
   useInputContext,
   Components as LevaComponents,
 } from "leva/plugin";
+import { normalizeValue } from "./normalize-value";
 import { Box, Button, HStack } from "@chakra-ui/react";
 import { useNoteWindowActions } from "../dm-area/token-info-aside";
 import { useShowSelectNoteModal } from "../dm-area/select-note-modal";
@@ -62,11 +63,7 @@ const NoteReference = () => {
 
 type NoteReferenceIdValue = string | null;
 
-const normalize = (input: { value: NoteReferenceIdValue }) => ({
-  value: input.value,
-});
-
 export const levaPluginNoteReference = createPlugin({
-  normalize,
+  normalize: normalizeValue<NoteReferenceIdValue>,
   component: NoteReference,
 });

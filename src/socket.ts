@@ -1,22 +1,22 @@
 import { io } from "socket.io-client";
-import { useRef, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { buildApiUrl, getPublicHost } from "./public-url";
 
-// hook that creates a websocket instance once
-// websocket instance is destroyed upon component unmounting
+/** A websocket that is connected while the component is mounted. */
 export const useSocket = () => {
-  const ref = useRef<null | ReturnType<typeof io>>(null);
-  if (!ref.current) {
-    ref.current = io(getPublicHost(), {
+  const [socket] = useState(() =>
+    io(getPublicHost(), {
       path: buildApiUrl("/socket.io"),
-    });
-  }
-
-  useEffect(
-    () => () => {
-      if (ref.current) ref.current.close();
-    },
-    [],
+      autoConnect: false,
+    }),
   );
-  return ref.current;
+
+  useEffect(() => {
+    socket.connect();
+    return () => {
+      socket.disconnect();
+    };
+  }, [socket]);
+
+  return socket;
 };

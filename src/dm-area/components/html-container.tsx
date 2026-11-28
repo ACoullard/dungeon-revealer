@@ -25,18 +25,20 @@ import { randomHash } from "../../utilities/random-hash";
 import { processUserStyleSheet } from "../../utilities/process-user-style-sheet";
 import { useUserStyleSheetOrchestrator } from "../../user-style-sheet-orchestrator";
 
-const H1: React.FC = (props) => <Heading as="h1">{props.children}</Heading>;
-const H2: React.FC = (props) => (
+const H1: React.FC<React.PropsWithChildren> = (props) => (
+  <Heading as="h1">{props.children}</Heading>
+);
+const H2: React.FC<React.PropsWithChildren> = (props) => (
   <Heading as="h2" size="md">
     {props.children}
   </Heading>
 );
-const H3: React.FC = (props) => (
+const H3: React.FC<React.PropsWithChildren> = (props) => (
   <Heading as="h3" size="sm">
     {props.children}
   </Heading>
 );
-const H4: React.FC = (props) => (
+const H4: React.FC<React.PropsWithChildren> = (props) => (
   <Heading as="h4" size="xs">
     {props.children}
   </Heading>

@@ -128,7 +128,9 @@ const initialState: MediaLibraryState = {
   selectedFileId: null,
 };
 
-export const MediaLibrary: React.FC<MediaLibraryProps> = ({ onClose }) => {
+export const MediaLibrary: React.FC<
+  React.PropsWithChildren<MediaLibraryProps>
+> = ({ onClose }) => {
   const [state, dispatch] = React.useReducer(stateReducer, initialState);
   const getIsMounted = useGetIsMounted();
   const accessToken = useAccessToken();
@@ -330,11 +332,13 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({ onClose }) => {
   );
 };
 
-const Item: React.FC<{
-  item: MediaLibraryItem;
-  deleteItem: () => void;
-  updateItem: (opts: { title: string }) => void;
-}> = ({ item, deleteItem, updateItem }) => {
+const Item: React.FC<
+  React.PropsWithChildren<{
+    item: MediaLibraryItem;
+    deleteItem: () => void;
+    updateItem: (opts: { title: string }) => void;
+  }>
+> = ({ item, deleteItem, updateItem }) => {
   const [showLightboxImage, setShowLightBoxImage] = React.useState(false);
   const [showEditModal, setShowEditModal] = React.useState(false);
   const shareImage = useShareImageAction();
@@ -400,16 +404,18 @@ const Item: React.FC<{
   );
 };
 
-const EditImageModal: React.FC<{
-  title: string;
-  onClose: () => void;
-  onDelete: () => void;
-  onConfirm: (opts: { title: string }) => void;
-}> = ({ title, onClose, onConfirm, onDelete }) => {
+const EditImageModal: React.FC<
+  React.PropsWithChildren<{
+    title: string;
+    onClose: () => void;
+    onDelete: () => void;
+    onConfirm: (opts: { title: string }) => void;
+  }>
+> = ({ title, onClose, onConfirm, onDelete }) => {
   const [inputValue, setInputValue] = React.useState(title);
 
   const onChangeInputValue = React.useCallback(
-    (ev) => {
+    (ev: React.ChangeEvent<HTMLInputElement>) => {
       setInputValue(ev.target.value);
     },
     [setInputValue],

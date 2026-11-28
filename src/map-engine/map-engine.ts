@@ -290,12 +290,14 @@ export class MapEngine {
       this.onPointerLeave,
     );
     this.fallbackRequest?.abort();
-    this.ticker.destroy();
+    this.ticker.stop();
     this.tileLayer?.destroy();
     this.fallbackImage?.destroy();
     this.fog?.destroy();
     this.tokenLayer?.destroy();
+    // The viewport removes itself from the ticker, so the ticker goes last.
     this.stage.destroy({ children: true });
+    this.ticker.destroy();
     this.renderer?.canvas.remove();
     this.renderer?.destroy();
   }
