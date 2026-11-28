@@ -21,6 +21,7 @@ import type { SpringValue } from "react-spring";
 import { useWindowDimensions } from "./hooks/use-window-dimensions";
 import { SplashShareImage } from "./splash-share-image";
 import { usePersistedState } from "./hooks/use-persisted-state";
+import { AccessTokenProvider } from "./hooks/use-access-token";
 
 const useShowChatState = () =>
   usePersistedState<"show" | "hidden">("chat.state", {
@@ -310,13 +311,15 @@ export const AuthenticatedAppShell: React.FC<{
 
   return (
     <RoleContext.Provider value={role}>
-      <SoundSettingsProvider>
-        <RelayEnvironmentProvider environment={relayEnvironment}>
-          <AuthenticatedAppShellRenderer isMapOnly={isMapOnly}>
-            {children}
-          </AuthenticatedAppShellRenderer>
-        </RelayEnvironmentProvider>
-      </SoundSettingsProvider>
+      <AccessTokenProvider value={password}>
+        <SoundSettingsProvider>
+          <RelayEnvironmentProvider environment={relayEnvironment}>
+            <AuthenticatedAppShellRenderer isMapOnly={isMapOnly}>
+              {children}
+            </AuthenticatedAppShellRenderer>
+          </RelayEnvironmentProvider>
+        </SoundSettingsProvider>
+      </AccessTokenProvider>
     </RoleContext.Provider>
   );
 };

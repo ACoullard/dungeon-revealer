@@ -36,3 +36,19 @@ Same machine. Vite 8 production bundle, React 17, three.js renderer unchanged. P
 
 The 12000² map now shows the single long main-thread task (decoding and downscaling the full
 image) that the baseline run did not capture; this is what the Pixi renderer with tiles targets.
+
+## Pixi renderer with tiles (2026-11-28)
+
+Same machine. Both renderers measured in the same session. Fog saving is not yet implemented in
+the Pixi renderer.
+
+| Map    | Renderer | Map visible | Load longest | Load blocked | Fog save longest |
+| ------ | -------- | ----------- | ------------ | ------------ | ---------------- |
+| 2048²  | three    | 871 ms      | 67 ms        | 148 ms       | 0 ms             |
+| 12000² | three    | 2335 ms     | 1003 ms      | 1321 ms      | 97 ms            |
+| 2048²  | pixi     | 735 ms      | 62 ms        | 110 ms       | –                |
+| 12000² | pixi     | 803 ms      | 62 ms        | 62 ms        | –                |
+
+The first Pixi run after uploading the 12000² map happens while the server still generates tiles:
+it shows the full image downscaled in a worker (visible after 4.1 s, longest task 123 ms). Later
+runs load only the tiles in view.

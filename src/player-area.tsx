@@ -53,6 +53,7 @@ const PlayerMap_ActiveMapQuery = graphql`
     activeMap {
       id
       ...mapView_MapFragment
+      ...pixiMapView_MapFragment
     }
   }
 `;

@@ -15,7 +15,6 @@ import { SplashScreen } from "../splash-screen";
 import { FetchContext } from "./fetch-context";
 import { ISendRequestTask, sendRequest } from "../http-request";
 import { AuthenticatedAppShell } from "../authenticated-app-shell";
-import { AccessTokenProvider } from "../hooks/use-access-token";
 import { usePersistedState } from "../hooks/use-persisted-state";
 import { DmMap } from "./dm-map";
 import { Socket } from "socket.io-client";
@@ -501,16 +500,14 @@ const DmAreaRenderer = ({
   const socket = useSocket();
 
   return (
-    <AccessTokenProvider value={password}>
-      <AuthenticatedAppShell
-        socket={socket}
-        password={password}
-        isMapOnly={false}
-        role="DM"
-      >
-        <Content socket={socket} password={password} />
-      </AuthenticatedAppShell>
-    </AccessTokenProvider>
+    <AuthenticatedAppShell
+      socket={socket}
+      password={password}
+      isMapOnly={false}
+      role="DM"
+    >
+      <Content socket={socket} password={password} />
+    </AuthenticatedAppShell>
   );
 };
 

@@ -1321,7 +1321,8 @@ export type MapControlInterface = {
     zoomIn: () => void;
     zoomOut: () => void;
   };
-  getContext: () => SharedMapToolState;
+  /** `null` while the renderer does not support map tools. */
+  getContext: () => SharedMapToolState | null;
 };
 
 const MapViewRendererFragment = graphql`

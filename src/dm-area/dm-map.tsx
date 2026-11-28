@@ -600,6 +600,7 @@ const DMMapFragment = graphql`
       columnHeight
     }
     ...mapView_MapFragment
+    ...pixiMapView_MapFragment
     ...mapContextMenuRenderer_MapFragment
     ...dmMap_GridSettingButton_MapFragment
     ...dmMap_GridConfigurator_MapFragment
@@ -646,10 +647,11 @@ export const DmMap = (props: {
   const asyncClipBoardApi = useAsyncClipboardApi();
 
   const copyMapToClipboard = () => {
-    if (!controlRef.current || !asyncClipBoardApi) {
+    const mapContext = controlRef.current?.getContext();
+    if (!mapContext || !asyncClipBoardApi) {
       return;
     }
-    const { mapCanvas, fogCanvas } = controlRef.current.getContext();
+    const { mapCanvas, fogCanvas } = mapContext;
     const canvas = new OffscreenCanvas(mapCanvas.width, mapCanvas.height);
     const context = canvas.getContext("2d")!;
     context.drawImage(mapCanvas, 0, 0);
