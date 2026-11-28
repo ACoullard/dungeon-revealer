@@ -172,9 +172,7 @@ export class Maps {
             ? rawMap.fogProgressRevision
             : randomUUID(),
         fogLiveRevision:
-          "fogLiveRevision" in rawMap
-            ? rawMap.fogProgressRevision
-            : randomUUID(),
+          "fogLiveRevision" in rawMap ? rawMap.fogLiveRevision : randomUUID(),
       };
 
       return map;
@@ -204,7 +202,7 @@ export class Maps {
   }) {
     const id = randomUUID();
     return this._processTask<MapEntity>(`map:${id}`, async () => {
-      fs.mkdirp(this._buildMapFolderPath(id));
+      await fs.mkdirp(this._buildMapFolderPath(id));
       const mapPath = `map${fileExtension ? `.${fileExtension}` : ``}`;
       const map: MapEntity = {
         id,
@@ -336,7 +334,9 @@ export class Maps {
         throw new Error(`Map with id "${id}" not found.`);
       }
       if (map.mapPath) {
-        await fs.remove(map.mapPath);
+        await fs.remove(
+          path.join(this._buildMapFolderPath(map.id), map.mapPath),
+        );
       }
 
       const fileName = `map${fileExtension ? `.${fileExtension}` : ``}`;
