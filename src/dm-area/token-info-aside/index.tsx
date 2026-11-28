@@ -17,7 +17,7 @@ type NoteWindowActions = {
   showNoteInWindow: (
     noteId: string | null,
     windowId: string,
-    initialShowLibrary?: boolean
+    initialShowLibrary?: boolean,
   ) => void;
   showNoteInNewWindow: (noteId: string) => void;
   destroyWindow: (windowId: string) => void;
@@ -47,14 +47,14 @@ export const NoteWindowContextProvider: React.FC<{}> = ({ children }) => {
         },
       ]);
     },
-    []
+    [],
   );
 
   const showNoteInWindow = React.useCallback(
     (
       noteId: string | null,
       windowId: string,
-      initialShowLibrary: boolean = false
+      initialShowLibrary: boolean = false,
     ) => {
       setWindows((windows) => {
         const record = windows.find((window) => window.id === windowId);
@@ -82,7 +82,7 @@ export const NoteWindowContextProvider: React.FC<{}> = ({ children }) => {
         return newWindows;
       });
     },
-    []
+    [],
   );
 
   const destroyWindow = React.useCallback((windowId: string) => {
@@ -92,7 +92,7 @@ export const NoteWindowContextProvider: React.FC<{}> = ({ children }) => {
   const focusOrShowNoteInNewWindow = React.useCallback((noteId: string) => {
     setWindows((windows) => {
       const record = windows.find(
-        (window) => window.history[window.currentIndex] === noteId
+        (window) => window.history[window.currentIndex] === noteId,
       );
       if (!record) {
         return [
@@ -106,7 +106,7 @@ export const NoteWindowContextProvider: React.FC<{}> = ({ children }) => {
         ];
       }
       const newWindows = windows.filter(
-        (window) => window.history[window.currentIndex] !== noteId
+        (window) => window.history[window.currentIndex] !== noteId,
       );
       newWindows.push(record);
       return newWindows;
@@ -187,7 +187,7 @@ export const NoteWindowContextProvider: React.FC<{}> = ({ children }) => {
         ];
       });
     },
-    []
+    [],
   );
 
   const value = React.useMemo(() => {

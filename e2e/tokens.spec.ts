@@ -11,10 +11,10 @@ import {
 
 const expectNear = (token: MapToken, [x, y]: readonly [number, number]) => {
   expect(Math.abs(token.x - x), `token x ${token.x} is near ${x}`).toBeLessThan(
-    15
+    15,
   );
   expect(Math.abs(token.y - y), `token y ${token.y} is near ${y}`).toBeLessThan(
-    15
+    15,
   );
 };
 

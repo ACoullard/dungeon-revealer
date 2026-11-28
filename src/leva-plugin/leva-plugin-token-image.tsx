@@ -232,7 +232,7 @@ const TokenImageList = (props: {
               }
               props.onSelectFile(
                 ev.target.files[0]!,
-                pagination.data.tokenImages?.__id!
+                pagination.data.tokenImages?.__id!,
               );
             }}
           />
@@ -265,8 +265,8 @@ const TokenImagePopoverContent = (props: {
         count: 12,
         titleFilter: titleFilter === "" ? null : titleFilter,
       }),
-      [titleFilter]
-    )
+      [titleFilter],
+    ),
   );
 
   const [, latestData] = useCurrent(query.data, !query.error && !query.data, 0);

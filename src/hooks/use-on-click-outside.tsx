@@ -8,7 +8,7 @@ const parentIsRadixPortal = (target: Node) =>
 
 export const useOnClickOutside = <T extends HTMLElement>(
   elementRef: React.MutableRefObject<T | null>,
-  onClickOutside: () => void
+  onClickOutside: () => void,
 ) => {
   const handlerRef = React.useRef(onClickOutside);
   React.useEffect(() => {

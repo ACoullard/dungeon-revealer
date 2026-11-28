@@ -76,7 +76,7 @@ type MediaLibraryAction =
 
 const stateReducer: React.Reducer<MediaLibraryState, MediaLibraryAction> = (
   state,
-  action
+  action,
 ) => {
   switch (action.type) {
     case "LOAD_INITIAL_RESULT": {
@@ -91,7 +91,7 @@ const stateReducer: React.Reducer<MediaLibraryState, MediaLibraryAction> = (
       return {
         ...state,
         items: state.items.filter(
-          (item) => item.id !== action.data.deletedItemId
+          (item) => item.id !== action.data.deletedItemId,
         ),
       };
     }
@@ -108,7 +108,7 @@ const stateReducer: React.Reducer<MediaLibraryState, MediaLibraryAction> = (
       return {
         ...state,
         items: state.items.map((item) =>
-          item.id === action.data.item.id ? action.data.item : item
+          item.id === action.data.item.id ? action.data.item : item,
         ),
       };
     }
@@ -234,7 +234,7 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({ onClose }) => {
         }
       });
     },
-    []
+    [],
   );
 
   const onScroll = useInvokeOnScrollEnd(
@@ -242,7 +242,7 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({ onClose }) => {
       if (state.mode === "LOADED") {
         fetchMore();
       }
-    }, [state])
+    }, [state]),
   );
 
   const [reactTreeNode, showSelectFileDialog] = useSelectFileDialog(
@@ -271,7 +271,7 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({ onClose }) => {
           });
         }
       });
-    }, [])
+    }, []),
   );
 
   return (
@@ -412,7 +412,7 @@ const EditImageModal: React.FC<{
     (ev) => {
       setInputValue(ev.target.value);
     },
-    [setInputValue]
+    [setInputValue],
   );
 
   return (

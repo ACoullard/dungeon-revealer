@@ -103,8 +103,8 @@ const GraphQLMapTokenAddManyInput = t.inputObjectType({
     mapId: t.arg(t.NonNullInput(t.ID)),
     tokens: t.arg(
       t.NonNullInput(
-        t.ListInput(t.NonNullInput(GraphQLMapTokenAddManyTokenInput))
-      )
+        t.ListInput(t.NonNullInput(GraphQLMapTokenAddManyTokenInput)),
+      ),
     ),
   }),
 });
@@ -114,7 +114,7 @@ const GraphQLMapCreateInput = t.inputObjectType({
   fields: () => ({
     mapImageUploadId: t.arg(
       t.NonNullInput(t.ID),
-      "The id of the map upload request received via 'Mutation.mapImageRequestUpload'."
+      "The id of the map upload request received via 'Mutation.mapImageRequestUpload'.",
     ),
     title: t.arg(t.NonNullInput(t.String)),
   }),
@@ -296,7 +296,7 @@ export const mutationFields = [
             rotation: input.properties.rotation ?? undefined,
           },
         }),
-        context
+        context,
       ),
   }),
   t.field({
@@ -311,7 +311,7 @@ export const mutationFields = [
           mapId: input.mapId,
           tokenIds: new Set(input.tokenIds),
         }),
-        context
+        context,
       ),
   }),
   t.field({
@@ -327,7 +327,7 @@ export const mutationFields = [
           mapId: input.mapId,
           tokenProps: input.tokens,
         }),
-        context
+        context,
       ),
   }),
   t.field({
@@ -360,9 +360,9 @@ export const mutationFields = [
       RT.run(
         pipe(
           lib.mapDelete(input),
-          RT.chain(() => RT.of(true))
+          RT.chain(() => RT.of(true)),
         ),
-        context
+        context,
       ),
   }),
   t.field({
@@ -486,13 +486,13 @@ const GraphQLMapTokenType = t.objectType<MapTokenEntity>({
                     (() => () =>
                       Promise.reject(
                         new Error(
-                          "TODO: This should be a better error message :)"
-                        )
+                          "TODO: This should be a better error message :)",
+                        ),
                       )) as ReturnType<typeof getTokenImageById>,
-                  getTokenImageById
-                )
+                  getTokenImageById,
+                ),
               ),
-              context
+              context,
             )
           : null,
     }),
@@ -529,8 +529,8 @@ const GraphQLMapType = t.objectType<MapEntity>({
           (context.session.role === "admin"
             ? process.env["DM_PASSWORD"]
             : context.session.role === "user"
-            ? process.env["PC_PASSWORD"]
-            : null) ?? ""
+              ? process.env["PC_PASSWORD"]
+              : null) ?? "",
         )}`,
     }),
     t.field({
@@ -545,8 +545,8 @@ const GraphQLMapType = t.objectType<MapEntity>({
           (context.session.role === "admin"
             ? process.env["DM_PASSWORD"]
             : context.session.role === "user"
-            ? process.env["PC_PASSWORD"]
-            : null) ?? ""
+              ? process.env["PC_PASSWORD"]
+              : null) ?? "",
         )}&cache_buster=${source.fogProgressRevision}`,
     }),
     t.field({
@@ -560,8 +560,8 @@ const GraphQLMapType = t.objectType<MapEntity>({
           (context.session.role === "admin"
             ? process.env["DM_PASSWORD"]
             : context.session.role === "user"
-            ? process.env["PC_PASSWORD"]
-            : null) ?? ""
+              ? process.env["PC_PASSWORD"]
+              : null) ?? "",
         )}&cache_buster=${source.fogLiveRevision}`,
     }),
     t.field({
@@ -650,7 +650,7 @@ const MapsConnectionCursorModel = io.tuple([
 ]);
 
 const decodeMapsConnectionCursor = (
-  cursor: string | null | undefined
+  cursor: string | null | undefined,
 ): RT.ReaderTask<any, null | { lastCreatedAt: number; lastId: string }> =>
   cursor === "" || cursor == null
     ? RT.of(null)
@@ -658,7 +658,7 @@ const decodeMapsConnectionCursor = (
         Relay.base64Decode(cursor),
         (value) => value.split(":"),
         applyDecoder(MapsConnectionCursorModel),
-        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId }))
+        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId })),
       );
 
 const encodeMapsConnectionCursor = ({
@@ -676,7 +676,7 @@ const encodeMapsConnectionCursor = ({
       id,
     ]),
     (content) => content.join(":"),
-    Relay.base64Encode
+    Relay.base64Encode,
   );
 
 const resolvePaginatedMaps = ({
@@ -698,8 +698,8 @@ const resolvePaginatedMaps = ({
         listData: maps,
         amount: first,
         encodeCursor: encodeMapsConnectionCursor,
-      })
-    )
+      }),
+    ),
   );
 
 export const queryFields = [
@@ -717,17 +717,17 @@ export const queryFields = [
         pipe(
           sequenceRT(
             decodeMapsConnectionCursor(args.after),
-            Relay.decodeFirst(50, 10)(args.first)
+            Relay.decodeFirst(50, 10)(args.first),
           ),
           RT.chainW(([cursor, first]) =>
             resolvePaginatedMaps({
               first,
               cursor,
               titleNeedle: args.titleNeedle ?? null,
-            })
-          )
+            }),
+          ),
         ),
-        context
+        context,
       ),
   }),
   t.field({

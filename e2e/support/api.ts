@@ -36,7 +36,7 @@ export const getMap = async (request: APIRequestContext, mapId: string) => {
 
 export const findMapByTitle = async (
   request: APIRequestContext,
-  title: string
+  title: string,
 ) => {
   const { maps } = await listMaps(request);
   const map = maps.find((map) => map.title === title);
@@ -52,7 +52,7 @@ export const getActiveMap = async (request: APIRequestContext) => {
 
 export const setActiveMap = async (
   request: APIRequestContext,
-  mapId: string
+  mapId: string,
 ) => {
   const response = await request.post("/api/active-map", { data: { mapId } });
   expect(response.ok()).toBe(true);

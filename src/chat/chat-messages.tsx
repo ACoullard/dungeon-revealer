@@ -48,7 +48,7 @@ export const ChatMessages = (props: { chat: chatMessages_chat$key }) => {
     () => () => {
       showButtonTimeoutRef.current?.();
     },
-    []
+    [],
   );
 
   React.useEffect(() => {
@@ -124,7 +124,7 @@ export const ChatMessages = (props: { chat: chatMessages_chat$key }) => {
               </div>
             )),
           }),
-          []
+          [],
         )}
       />
       <FollowButtonContainer isVisible={showButton}>

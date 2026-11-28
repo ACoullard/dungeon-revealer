@@ -41,12 +41,7 @@ type Props = JSX.IntrinsicElements["mesh"] & {
   font?: string;
   anchorX?: number | "left" | "center" | "right";
   anchorY?:
-    | number
-    | "top"
-    | "top-baseline"
-    | "middle"
-    | "bottom-baseline"
-    | "bottom";
+    number | "top" | "top-baseline" | "middle" | "bottom-baseline" | "bottom";
   clipRect?: [number, number, number, number];
   depthOffset?: number;
   overflowWrap?: "normal" | "break-word";
@@ -79,7 +74,7 @@ export const CanvasText = forwardRef<CanvasTextRef, Props>(
             createElement((child as React.ReactElement).type, {
               ref: setBaseMtl,
               attach: "material",
-            })
+            }),
           );
           // Once the base material has been assigned, grab the resulting upgraded material,
           // and apply the original material props to that.
@@ -89,7 +84,7 @@ export const CanvasText = forwardRef<CanvasTextRef, Props>(
                 object={textRef.current.material}
                 {...(child as React.ReactElement).props}
                 attach={null}
-              />
+              />,
             );
           }
         } else n.push(child);
@@ -109,5 +104,5 @@ export const CanvasText = forwardRef<CanvasTextRef, Props>(
         {nodes}
       </textMeshImpl>
     );
-  }
+  },
 );

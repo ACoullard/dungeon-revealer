@@ -14,13 +14,13 @@ export const brightness = ([r, g, b]: Rgb) => (r + g + b) / 3;
 export const imageToScreen = async (
   page: Page,
   map: MapSize,
-  [x, y]: ImagePoint
+  [x, y]: ImagePoint,
 ): Promise<ImagePoint> => {
   const box = await page.locator("canvas").first().boundingBox();
   if (!box) throw new Error("Map canvas is not rendered.");
   const scale = Math.min(
     (box.width * 0.95) / map.width,
-    (box.height * 0.95) / map.height
+    (box.height * 0.95) / map.height,
   );
   return [
     box.x + box.width / 2 + (x - map.width / 2) * scale,
@@ -30,7 +30,7 @@ export const imageToScreen = async (
 
 export const readPixels = async (
   page: Page,
-  points: ReadonlyArray<ImagePoint>
+  points: ReadonlyArray<ImagePoint>,
 ): Promise<Array<Rgb>> => {
   const png = PNG.sync.read(await page.screenshot());
   return points.map(([x, y]) => {
@@ -42,7 +42,7 @@ export const readPixels = async (
 export const readMapBrightness = async (
   page: Page,
   map: MapSize,
-  point: ImagePoint
+  point: ImagePoint,
 ) => {
   const [pixel] = await readPixels(page, [
     await imageToScreen(page, map, point),
@@ -62,7 +62,7 @@ export const expectMapBrightness = async (
   map: MapSize,
   point: ImagePoint,
   range: { min?: number; max?: number },
-  message: string
+  message: string,
 ) => {
   const { min = 0, max = 255 } = range;
   await expect
@@ -73,7 +73,7 @@ export const expectMapBrightness = async (
           ? "in range"
           : `brightness ${value} is outside [${min}, ${max}]`;
       },
-      { message }
+      { message },
     )
     .toBe("in range");
 };
@@ -111,7 +111,7 @@ export const dragOnMap = async (
   map: MapSize,
   from: ImagePoint,
   to: ImagePoint,
-  options: { button?: "left" | "right" } = {}
+  options: { button?: "left" | "right" } = {},
 ) => {
   const start = await imageToScreen(page, map, from);
   const end = await imageToScreen(page, map, to);
@@ -128,7 +128,7 @@ export const clickOnMap = async (
   page: Page,
   map: MapSize,
   point: ImagePoint,
-  options: { button?: "left" | "right" } = {}
+  options: { button?: "left" | "right" } = {},
 ) => {
   const [x, y] = await imageToScreen(page, map, point);
   await page.mouse.click(x, y, options);
@@ -137,7 +137,7 @@ export const clickOnMap = async (
 export const uploadMapViaLibrary = async (
   page: Page,
   filePath: string,
-  title: string
+  title: string,
 ) => {
   await page.getByText("Map Library", { exact: true }).click();
   const fileChooser = page.waitForEvent("filechooser");

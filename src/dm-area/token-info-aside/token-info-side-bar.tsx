@@ -69,7 +69,7 @@ const TokenInfoSideBarRenderer = (props: {
 }): React.ReactElement => {
   const { data, isLoading, hasNext, loadNext } = usePagination(
     TokenInfoSideBar_NotesFragment,
-    props.notesRef
+    props.notesRef,
   );
 
   const _loadMore = () => {
@@ -83,7 +83,7 @@ const TokenInfoSideBarRenderer = (props: {
         onComplete: (error: Error | null) => {
           console.log("Complete", error);
         },
-      }
+      },
       // connectionConfig(
       //   `window-${props.windowId}`,
       //   props.showAll ? "All" : "Entrypoint"
@@ -113,7 +113,7 @@ const TokenInfoSideBarRenderer = (props: {
           if (connection) {
             ConnectionHandler.deleteNode(
               connection,
-              payload.notesUpdates.removedNoteId
+              payload.notesUpdates.removedNoteId,
             );
           }
         }
@@ -129,7 +129,7 @@ const TokenInfoSideBarRenderer = (props: {
             const record = store.create(
               // prettier-ignore
               `${data.notes.__id}-${edge.getValue("cursor")!}-${++newEdgeIdCounter.current}`,
-              "NoteEdge"
+              "NoteEdge",
             );
 
             record.copyFieldsFrom(edge);
@@ -138,7 +138,7 @@ const TokenInfoSideBarRenderer = (props: {
               ConnectionHandler.insertEdgeBefore(
                 connection,
                 record,
-                payload.notesUpdates.addedNode.previousCursor
+                payload.notesUpdates.addedNode.previousCursor,
               );
             } else if (
               // in case we don't have a previous cursor and there is no nextPage the edge must be added the last list item.
@@ -151,7 +151,7 @@ const TokenInfoSideBarRenderer = (props: {
           }
         }
       },
-    }))
+    })),
   );
 
   return (
@@ -179,7 +179,7 @@ const TokenInfoSideBarRenderer = (props: {
                 if (props.activeNoteId !== edge.node.documentId) {
                   actions.showNoteInWindow(
                     edge.node.documentId,
-                    props.windowId
+                    props.windowId,
                   );
                 }
               }}
@@ -262,7 +262,7 @@ export const TokenInfoSideBar = (props: {
     {
       filter: showAll ? "All" : "Entrypoint",
       key: `window-${props.windowId}`,
-    }
+    },
   );
   const notesSearchResult = useQuery<tokenInfoSideBar_SearchQuery>(
     TokenInfoSideBar_SearchQuery,
@@ -271,19 +271,19 @@ export const TokenInfoSideBar = (props: {
     },
     {
       skip: filter === "",
-    }
+    },
   );
 
   const [, cachedNotesResult] = useCurrent(
     notesResult,
     !notesResult.error && !notesResult.data,
-    0
+    0,
   );
 
   const [, cachedData] = useCurrent(
     notesSearchResult,
     !notesSearchResult.error && !notesSearchResult.data,
-    0
+    0,
   );
 
   const actions = useNoteWindowActions();
@@ -326,7 +326,7 @@ export const TokenInfoSideBar = (props: {
                   if (props.activeNoteId !== edge.node.documentId) {
                     actions.showNoteInWindow(
                       edge.node.documentId,
-                      props.windowId
+                      props.windowId,
                     );
                   }
                 }}

@@ -10,7 +10,7 @@ export const useGetIsMounted = () => {
     () => () => {
       ref.current = false;
     },
-    []
+    [],
   );
   return React.useCallback(() => ref.current, []);
 };

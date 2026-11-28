@@ -54,7 +54,7 @@ export const ConfigureGridMapTool: MapTool = {
         props.mapContext.helper.coordinates.imageToCanvas([
           configureGridContext.state.offsetX,
           configureGridContext.state.offsetY,
-        ])
+        ]),
       );
 
     const [columnWidth, columnHeight] =
@@ -62,7 +62,7 @@ export const ConfigureGridMapTool: MapTool = {
         props.mapContext.helper.vector.imageToCanvas([
           configureGridContext.state.columnWidth,
           configureGridContext.state.columnHeight,
-        ])
+        ]),
       );
 
     return (
@@ -111,7 +111,7 @@ const CompleteGrid = (props: {
           ]}
           lineWidth={lineWidth}
           color={gridColor}
-        />
+        />,
       );
       currentY = currentY - props.columnHeight;
     } while (currentY > (-1 * props.dimensions.height) / 2);
@@ -129,7 +129,7 @@ const CompleteGrid = (props: {
           ]}
           lineWidth={lineWidth}
           color={gridColor}
-        />
+        />,
       );
       currentY = currentY + props.columnHeight;
     } while (currentY < props.dimensions.height / 2);
@@ -146,7 +146,7 @@ const CompleteGrid = (props: {
           ]}
           lineWidth={lineWidth}
           color={gridColor}
-        />
+        />,
       );
       currentX = currentX - props.columnWidth;
     } while (currentX > (-1 * props.dimensions.width) / 2);
@@ -164,7 +164,7 @@ const CompleteGrid = (props: {
           ]}
           lineWidth={lineWidth}
           color={gridColor}
-        />
+        />,
       );
       currentX = currentX + props.columnWidth;
     } while (currentX < props.dimensions.width / 2);

@@ -6,10 +6,10 @@ import { SpringValue } from "react-spring";
  * Useful for positioning a element according to its dimensions.
  */
 export const useAnimatedDimensions = <T extends HTMLElement>(
-  ref: React.MutableRefObject<T | null>
+  ref: React.MutableRefObject<T | null>,
 ): SpringValue<[number, number]> => {
   const [value] = React.useState(
-    () => new SpringValue({ from: [0, 0] as [number, number] })
+    () => new SpringValue({ from: [0, 0] as [number, number] }),
   );
 
   React.useLayoutEffect(() => {

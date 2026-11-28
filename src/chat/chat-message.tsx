@@ -123,7 +123,7 @@ type DiceRollResultContextValue = {
 export const DiceRollResultContext =
   React.createContext<DiceRollResultContextValue>(
     // TODO: Use context that throws by default
-    undefined as any
+    undefined as any,
   );
 
 const UserMessageRenderer = ({
@@ -142,9 +142,9 @@ const UserMessageRenderer = ({
       content.replace(
         /{(r)?(\d*)}/g,
         // prettier-ignore
-        (_, isReferenced, index) => `<FormattedDiceRoll index="${index}"${isReferenced ? ` reference="yes"` : ``} />`
+        (_, isReferenced, index) => `<FormattedDiceRoll index="${index}"${isReferenced ? ` reference="yes"` : ``} />`,
       ),
-    [content]
+    [content],
   );
 
   return (
@@ -276,7 +276,7 @@ const SharedResourceRenderer: React.FC<{
 }> = ({ message: messageKey }) => {
   const message = useFragment(
     ChatMessage_SharedResourceChatMessageFragment,
-    messageKey
+    messageKey,
   );
 
   let resourceContent: React.ReactNode = <strong>CONTENT UNAVAILABLE</strong>;
@@ -309,7 +309,7 @@ export const ChatMessage = React.memo(
   (props: { message: chatMessage_message$key }) => {
     const message = useFragment(ChatMessageFragment, props.message);
     return <ChatMessageRenderer message={message} />;
-  }
+  },
 );
 
 const ChatMessageRenderer = (props: { message: chatMessage_message$data }) => {

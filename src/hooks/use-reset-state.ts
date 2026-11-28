@@ -13,7 +13,7 @@ const isEqual = (a: Array<unknown>, b: Array<unknown>) => {
 // returns a stateful value, that reinitializes once the dependencyList changes
 export const useResetState = <T>(
   initialValueOrCreateValue: T | (() => T),
-  dependencyList: Array<unknown> = []
+  dependencyList: Array<unknown> = [],
 ): [T, (value: T | ((value: T) => T)) => void] => {
   const [, triggerRerender] = React.useState(0);
   const stateRef = React.useRef({
@@ -49,7 +49,7 @@ export const useResetState = <T>(
       if (oldState === stateRef.current.state) return;
       triggerRerender((i) => i + 1);
     },
-    [triggerRerender]
+    [triggerRerender],
   );
 
   return [stateRef.current.state, setState];

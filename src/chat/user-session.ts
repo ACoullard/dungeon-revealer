@@ -12,7 +12,7 @@ const UserRecord = t.type(
     id: t.string,
     name: t.string,
   },
-  "UserRecord"
+  "UserRecord",
 );
 
 type UserRecordType = t.TypeOf<typeof UserRecord>;
@@ -28,7 +28,7 @@ const mapNullUserToError = (input: string | null): E.Either<Error, string> =>
 const formatDecodeError = (errors: t.Errors) => {
   const lines = PathReporter.report(E.left(errors));
   return new Error(
-    "Invalid schema. \n" + lines.map((line) => `- ${line}`).join("\n")
+    "Invalid schema. \n" + lines.map((line) => `- ${line}`).join("\n"),
   );
 };
 
@@ -40,8 +40,8 @@ export const getUser = (): UserRecordType | null =>
     E.chain(flow(UserRecord.decode, E.mapLeft(formatDecodeError))),
     E.fold(
       () => null,
-      (value) => value
-    )
+      (value) => value,
+    ),
   );
 
 export const saveUser = (user: UserRecordType) => {

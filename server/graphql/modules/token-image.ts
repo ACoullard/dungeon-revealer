@@ -21,8 +21,8 @@ export const decodeImageId = flow(
   E.chainW(([, type, id]) =>
     type === TOKEN_IMAGE_URI
       ? E.right(parseInt(id, 10))
-      : E.left(new Error(`Invalid type '${type}'.`))
-  )
+      : E.left(new Error(`Invalid type '${type}'.`)),
+  ),
 );
 
 export const GraphQLTokenImageType = t.objectType<lib.TokenImageType>({
@@ -124,11 +124,11 @@ const TokenImageConnectionCursorModel = io.tuple([
 const buildTokenImagesCursor = (record: TokenImageType) =>
   pipe(
     ["1", "TokenImages", record.createdAt, record.id].join(":"),
-    Relay.base64Encode
+    Relay.base64Encode,
   );
 
 const decodeTokenImagesCursor = (
-  cursor: string | null | undefined
+  cursor: string | null | undefined,
 ): RT.ReaderTask<any, null | { lastCreatedAt: number; lastId: number }> =>
   cursor === "" || cursor == null
     ? RT.of(null)
@@ -136,7 +136,7 @@ const decodeTokenImagesCursor = (
         Relay.base64Decode(cursor),
         (value) => value.split(":"),
         applyDecoder(TokenImageConnectionCursorModel),
-        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId }))
+        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId })),
       );
 
 type TokenImageEdgeType = {
@@ -204,7 +204,7 @@ export const queryFields = [
         pipe(
           sequenceReaderTask(
             decodeTokenImagesCursor(args.after),
-            Relay.decodeFirst(50)(args.first)
+            Relay.decodeFirst(50)(args.first),
           ),
           RT.chainW(([cursor, first]) =>
             pipe(
@@ -219,12 +219,12 @@ export const queryFields = [
                   listData: records,
                   amount: first,
                   encodeCursor: buildTokenImagesCursor,
-                })
-              )
-            )
-          )
+                }),
+              ),
+            ),
+          ),
         ),
-        context
+        context,
       ),
   }),
 ];
@@ -314,7 +314,7 @@ export const mutationFields = [
           sha256: args.input.sha256,
           sourceSha256: args.input.sourceSha256 ?? null,
         }),
-        context
+        context,
       ),
   }),
 ];

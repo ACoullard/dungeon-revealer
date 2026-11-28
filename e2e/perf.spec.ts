@@ -34,7 +34,7 @@ const measure = async (
   browser: Browser,
   baseURL: string,
   mapId: string,
-  map: MapSize
+  map: MapSize,
 ): Promise<Sample> => {
   const context = await browser.newContext({
     baseURL,
@@ -72,7 +72,7 @@ const measure = async (
     (response) =>
       /\/api\/map\/[^/]+\/fog$/.test(response.url()) &&
       response.request().method() === "POST",
-    { timeout: 120_000 }
+    { timeout: 120_000 },
   );
   await shroudAll(page);
   await fogSaved;
@@ -107,11 +107,11 @@ for (const map of maps) {
       runs: RUNS,
       medianMapVisibleMs: median(samples.map((s) => s.mapVisibleMs)),
       medianLoadLongestTaskMs: median(
-        samples.map((s) => longest(s.loadLongTasks))
+        samples.map((s) => longest(s.loadLongTasks)),
       ),
       medianLoadBlockedMs: median(samples.map((s) => total(s.loadLongTasks))),
       medianFogSaveLongestTaskMs: median(
-        samples.map((s) => longest(s.fogSaveLongTasks))
+        samples.map((s) => longest(s.fogSaveLongTasks)),
       ),
       samples,
     };

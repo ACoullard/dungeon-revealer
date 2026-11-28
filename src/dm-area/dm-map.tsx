@@ -150,7 +150,7 @@ const BrushSettings = (): React.ReactElement => {
       }),
     }),
     { store },
-    [state.brushShape]
+    [state.brushShape],
   );
 
   return (
@@ -185,7 +185,7 @@ const AreaSelectSettings = (): React.ReactElement => {
       },
     }),
     { store },
-    [state.snapToGrid]
+    [state.snapToGrid],
   );
 
   return (
@@ -266,7 +266,7 @@ const ShowGridSettingsPopup = React.memo(
     enterConfigureGridMode: () => void;
   }) => {
     const [mapUpdateGrid] = useMutation<dmMap_mapUpdateGridMutation>(
-      MapUpdateGridMutation
+      MapUpdateGridMutation,
     );
     const map = useFragment(ShowGridSettingsPopupMapFragment, props.map);
     const grid = useFragment(ShowGridSettingsPopupGridFragment, props.grid);
@@ -275,7 +275,7 @@ const ShowGridSettingsPopup = React.memo(
     const [showGrid, setShowGrid] = useResetState(map.showGrid, []);
     const [showGridToPlayers, setShowGridToPlayers] = useResetState(
       map.showGridToPlayers,
-      []
+      [],
     );
 
     const syncState = useDebounceCallback(() => {
@@ -357,7 +357,7 @@ const ShowGridSettingsPopup = React.memo(
         </VStack>
       </Toolbar.Popup>
     );
-  }
+  },
 );
 
 const GridSettingButtonMapFragment = graphql`
@@ -492,13 +492,13 @@ const TokenMarkerSettings = (): React.ReactElement => {
       },
     }),
     { store },
-    [tokenMarkerContext.state]
+    [tokenMarkerContext.state],
   );
 
   React.useEffect(() => {
     updateRadiusRef.current = (factor) => {
       tokenMarkerContext.state.tokenRadius.set(
-        (configureGridContext.state.columnWidth / 2) * factor * 0.9
+        (configureGridContext.state.columnWidth / 2) * factor * 0.9,
       );
       set({
         radius: tokenMarkerContext.state.tokenRadius.get(),
@@ -576,11 +576,11 @@ const activeDmMapToolIdModel: PersistedStateModel<
         if (value !== null) {
           console.log(
             "Error occurred while trying to decode value.\n" +
-              JSON.stringify(err, null, 2)
+              JSON.stringify(err, null, 2),
           );
         }
         return DragPanZoomMapTool.id;
-      }, identity)
+      }, identity),
     ),
 };
 
@@ -618,7 +618,7 @@ export const DmMap = (props: {
   saveFogProgress: (image: HTMLCanvasElement) => void;
   updateToken: (
     id: string,
-    changes: Omit<Partial<MapTokenEntity>, "id">
+    changes: Omit<Partial<MapTokenEntity>, "id">,
   ) => void;
   controlRef: React.MutableRefObject<MapControlInterface | null>;
 }): React.ReactElement => {
@@ -628,7 +628,7 @@ export const DmMap = (props: {
 
   const [activeToolId, setActiveToolId] = usePersistedState(
     "activeDmTool",
-    activeDmMapToolIdModel
+    activeDmMapToolIdModel,
   );
 
   const userSelectedTool = React.useMemo(() => {
@@ -731,7 +731,7 @@ export const DmMap = (props: {
         columnWidth: map.grid?.columnWidth ?? 50,
         columnHeight: map.grid?.columnHeight ?? 50,
       }),
-      [map.grid]
+      [map.grid],
     );
 
   return (
@@ -796,13 +796,13 @@ export const DmMap = (props: {
           UpdateTokenContext.Provider,
           { value: props.updateToken },
         ] as ComponentWithPropsTuple<
-          React.ComponentProps<typeof UpdateTokenContext["Provider"]>
+          React.ComponentProps<(typeof UpdateTokenContext)["Provider"]>
         >,
         [
           IsDungeonMasterContext.Provider,
           { value: true },
         ] as ComponentWithPropsTuple<
-          React.ComponentProps<typeof IsDungeonMasterContext["Provider"]>
+          React.ComponentProps<(typeof IsDungeonMasterContext)["Provider"]>
         >,
       ]}
     >
@@ -867,7 +867,7 @@ export const DmMap = (props: {
                             FogMode.shroud,
                             [0, 0],
                             [context.fogCanvas.width, context.fogCanvas.height],
-                            canvasContext
+                            canvasContext,
                           );
                           context.fogTexture.needsUpdate = true;
                           props.saveFogProgress(context.fogCanvas);
@@ -897,7 +897,7 @@ export const DmMap = (props: {
                             FogMode.clear,
                             [0, 0],
                             [context.fogCanvas.width, context.fogCanvas.height],
-                            canvasContext
+                            canvasContext,
                           );
                           context.fogTexture.needsUpdate = true;
                           props.saveFogProgress(context.fogCanvas);
@@ -1121,7 +1121,7 @@ const GridConfigurator = (props: {
 }): React.ReactElement => {
   const map = useFragment(GridConfigurator_MapFragment, props.map);
   const [mapUpdateGrid] = useMutation<dmMap_mapUpdateGridMutation>(
-    MapUpdateGridMutation
+    MapUpdateGridMutation,
   );
 
   const { state, setState } = React.useContext(ConfigureGridMapToolContext);

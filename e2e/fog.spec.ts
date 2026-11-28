@@ -27,7 +27,7 @@ test("the DM reveals an area and players see it after sending", async ({
     image,
     image.lowerRoomPoint,
     { min: BRIGHT },
-    "a new map has no fog"
+    "a new map has no fog",
   );
 
   await shroudAll(page);
@@ -36,7 +36,7 @@ test("the DM reveals an area and players see it after sending", async ({
     image,
     image.lowerRoomPoint,
     DM_FOG,
-    "shroud all covers the map"
+    "shroud all covers the map",
   );
 
   await selectDmTool(page, "Area");
@@ -46,14 +46,14 @@ test("the DM reveals an area and players see it after sending", async ({
     image,
     image.upperRoomPoint,
     { min: BRIGHT },
-    "the selected area is revealed"
+    "the selected area is revealed",
   );
   await expectMapBrightness(
     page,
     image,
     image.lowerRoomPoint,
     DM_FOG,
-    "the rest stays fogged"
+    "the rest stays fogged",
   );
 
   await page.keyboard.press("Control+s");
@@ -68,14 +68,14 @@ test("the DM reveals an area and players see it after sending", async ({
     image,
     image.upperRoomPoint,
     { min: BRIGHT },
-    "players see the revealed area"
+    "players see the revealed area",
   );
   await expectMapBrightness(
     player,
     image,
     image.lowerRoomPoint,
     { max: PLAYER_FOG_MAX },
-    "players do not see fogged areas"
+    "players do not see fogged areas",
   );
   await player.close();
 });
@@ -93,14 +93,14 @@ test("brush strokes are saved and survive a reload", async ({
     image,
     image.upperRoomPoint,
     DM_FOG,
-    "shroud all covers the map"
+    "shroud all covers the map",
   );
 
   await selectDmTool(page, "Brush");
   const fogSaved = page.waitForResponse(
     (response) =>
       /\/api\/map\/[^/]+\/fog$/.test(response.url()) &&
-      response.request().method() === "POST"
+      response.request().method() === "POST",
   );
   await dragOnMap(page, image, [220, 265], [700, 265]);
   expect((await fogSaved).ok()).toBe(true);
@@ -109,20 +109,20 @@ test("brush strokes are saved and survive a reload", async ({
   await page.reload();
   await expect(page.locator("canvas").first()).toBeVisible();
   expect(
-    await page.evaluate(() => window.localStorage.getItem("loadedMapId"))
+    await page.evaluate(() => window.localStorage.getItem("loadedMapId")),
   ).toBe(JSON.stringify(id));
   await expectMapBrightness(
     page,
     image,
     image.upperRoomPoint,
     { min: BRIGHT },
-    "the brushed area is still revealed"
+    "the brushed area is still revealed",
   );
   await expectMapBrightness(
     page,
     image,
     image.lowerRoomPoint,
     DM_FOG,
-    "unbrushed areas stay fogged"
+    "unbrushed areas stay fogged",
   );
 });

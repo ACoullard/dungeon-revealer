@@ -10,7 +10,7 @@ test.use({ baseURL: PROTECTED_SERVER_URL });
 
 const expectRejected = async (page: Page) => {
   await expect(
-    page.getByText("Invalid Password", { exact: true })
+    page.getByText("Invalid Password", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Try again." }).click();
 };
@@ -45,23 +45,23 @@ test("the API enforces roles", async ({ request }) => {
 
   expect((await request.get("/api/map", { headers: as() })).status()).toBe(401);
   expect(
-    (await request.get("/api/map", { headers: as(PC_PASSWORD) })).status()
+    (await request.get("/api/map", { headers: as(PC_PASSWORD) })).status(),
   ).toBe(200);
   expect(
     (
       await request.get(`/api/map/${mapA.id}`, { headers: as(PC_PASSWORD) })
-    ).status()
+    ).status(),
   ).toBe(401);
   expect(
     (
       await request.get(`/api/map/${mapA.id}`, { headers: as(DM_PASSWORD) })
-    ).status()
+    ).status(),
   ).toBe(200);
   expect(
     (
       await request.get(`/api/map/${mapA.id}/map`, {
         params: { authorization: PC_PASSWORD },
       })
-    ).status()
+    ).status(),
   ).toBe(200);
 });

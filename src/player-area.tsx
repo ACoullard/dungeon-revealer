@@ -83,7 +83,7 @@ const PlayerMap = ({
   isMapOnly: boolean;
 }) => {
   const currentMap = useQuery<playerArea_PlayerMap_ActiveMapQuery>(
-    PlayerMap_ActiveMapQuery
+    PlayerMap_ActiveMapQuery,
   );
   const [mapPing] = useMutation<playerArea_MapPingMutation>(MapPingMutation);
 
@@ -131,7 +131,7 @@ const PlayerMap = ({
         });
       }
     },
-    [currentMap, fetch]
+    [currentMap, fetch],
   );
 
   const [toolbarPosition, setToolbarPosition] = useSpring(() => ({
@@ -185,7 +185,7 @@ const PlayerMap = ({
         },
         threshold: 5,
       },
-    }
+    },
   );
   const noteWindowActions = useNoteWindowActions();
   return (
@@ -256,7 +256,7 @@ const PlayerMap = ({
               style={{
                 transform: to(
                   [toolbarPosition.position],
-                  ([x, y]) => `translate(${x}px, ${y}px)`
+                  ([x, y]) => `translate(${x}px, ${y}px)`,
                 ),
               }}
             >
@@ -319,7 +319,7 @@ const PlayerMap = ({
                             noteWindowActions.showNoteInWindow(
                               null,
                               "note-editor",
-                              true
+                              true,
                             );
                           }}
                         >
@@ -412,7 +412,7 @@ export const PlayerArea: React.FC<{
         return res;
       });
     },
-    [usedPassword]
+    [usedPassword],
   );
 
   useAsyncEffect(
@@ -424,7 +424,7 @@ export const PlayerArea: React.FC<{
       }
       setMode("READY");
     },
-    [localFetch]
+    [localFetch],
   );
 
   if (mode === "LOADING") {

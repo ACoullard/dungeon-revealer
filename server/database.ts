@@ -17,7 +17,7 @@ const loadDatabase = ({ databasePath }: { databasePath: string }) =>
 
 const runMigrations = async (
   db: sqlite.Database,
-  { dataPath }: { dataPath: string }
+  { dataPath }: { dataPath: string },
 ) => {
   const result = await db.get(`PRAGMA "user_version";`);
   let userVersion = null;

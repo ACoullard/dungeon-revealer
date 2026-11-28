@@ -92,7 +92,7 @@ const Plane = React.forwardRef(
       scale: SpringValue<[number, number, number]>;
       children: React.ReactNode;
     },
-    ref: React.ForwardedRef<THREE.Mesh>
+    ref: React.ForwardedRef<THREE.Mesh>,
   ) => {
     const showContextMenu = useShowContextMenu();
     const sharedMapState = React.useContext(SharedMapState);
@@ -132,11 +132,11 @@ const Plane = React.forwardRef(
         {children}
       </animated.group>
     );
-  }
+  },
 );
 
 const SharedMapState = React.createContext<SharedMapToolState>(
-  undefined as any
+  undefined as any,
 );
 
 type TokenPartialChanges = Omit<Partial<MapTokenEntity>, "id">;
@@ -205,7 +205,7 @@ const TokenRenderer = (props: {
     debounce(() => {
       updateToken(props.id, pendingChangesRef.current);
       pendingChangesRef.current = {};
-    }, 100)
+    }, 100),
   );
 
   const [isDragging, setIsDragging] = React.useState(false);
@@ -439,7 +439,7 @@ const TokenRenderer = (props: {
         transient: false,
       }),
     }),
-    { store }
+    { store },
   );
   React.useEffect(() => {
     updateRadiusRef.current = (value) => {
@@ -491,7 +491,7 @@ const TokenRenderer = (props: {
   ]);
 
   const initialRadius = useStaticRef(() =>
-    sharedMapState.helper.size.fromImageToThree(Math.max(1, token.radius))
+    sharedMapState.helper.size.fromImageToThree(Math.max(1, token.radius)),
   );
 
   const isDungeonMaster = React.useContext(IsDungeonMasterContext);
@@ -622,7 +622,7 @@ const TokenRenderer = (props: {
           memo[1] - movement[1] / sharedMapState.viewport.factor / mapScale[1];
 
         const [x, y] = sharedMapState.helper.coordinates.canvasToImage(
-          sharedMapState.helper.coordinates.threeToCanvas([newX, newY])
+          sharedMapState.helper.coordinates.threeToCanvas([newX, newY]),
         );
 
         setValues({
@@ -682,7 +682,7 @@ const TokenRenderer = (props: {
       drag: {
         filterTaps: true,
       },
-    }
+    },
   );
 
   const color =
@@ -770,7 +770,7 @@ const TokenRenderer = (props: {
             ([scale], [x, y, z]) =>
               token.tokenImage
                 ? [x, y - 0.04 - initialRadius * scale, z]
-                : [x, y, z]
+                : [x, y, z],
           )}
           renderOrder={LayerRenderOrder.token}
         >
@@ -818,13 +818,13 @@ const TokenLabel = (props: {
       lastBlockBounds.current === null ||
       arrayEquals(
         textRef.current?.textRenderInfo?.blockBounds,
-        lastBlockBounds.current
+        lastBlockBounds.current,
       ) === false
     ) {
       setBlockBounds(
         textRef.current?.textRenderInfo?.blockBounds
           ? [...textRef.current.textRenderInfo.blockBounds]
-          : null
+          : null,
       );
     }
   });
@@ -1004,7 +1004,7 @@ const MarkedAreaRenderer: React.FC<{
       scale: [props.radius, props.radius, props.radius] as [
         number,
         number,
-        number
+        number,
       ],
       opacity: 0,
     },
@@ -1023,12 +1023,12 @@ const MarkedAreaRenderer: React.FC<{
         calculateX(
           props.x,
           props.factor * sharedMapState.ratio,
-          props.dimensions.width
+          props.dimensions.width,
         ),
         calculateY(
           props.y,
           props.factor * sharedMapState.ratio,
-          props.dimensions.height
+          props.dimensions.height,
         ),
         0,
       ]}
@@ -1059,7 +1059,7 @@ const reduceOffsetToMinimum = (offset: number, sideLength: number): number => {
 const drawGridToContext = (
   grid: MapGridEntity,
   ratio: number,
-  canvas: HTMLCanvasElement
+  canvas: HTMLCanvasElement,
 ) => {
   const context = canvas.getContext("2d");
   if (!context) {
@@ -1113,10 +1113,10 @@ const GridRenderer = (props: {
   const three = useThree();
   const maximumTextureSize = three.gl.capabilities.maxTextureSize;
   const [gridCanvas] = React.useState(() =>
-    window.document.createElement("canvas")
+    window.document.createElement("canvas"),
   );
   const [gridTexture] = React.useState(
-    () => new THREE.CanvasTexture(gridCanvas)
+    () => new THREE.CanvasTexture(gridCanvas),
   );
 
   // maximumSideLength * maximumSideLength = MAXIMUM_TEXTURE_SIZE * 1024
@@ -1129,7 +1129,7 @@ const GridRenderer = (props: {
       props.imageWidth,
       props.imageHeight,
       maximumSideLength,
-      maximumSideLength
+      maximumSideLength,
     );
     gridCanvas.width = width;
     gridCanvas.height = height;
@@ -1201,8 +1201,8 @@ const MapPingRenderer = (props: {
           }
         },
       }),
-      [map.id]
-    )
+      [map.id],
+    ),
   );
 
   return (
@@ -1216,7 +1216,7 @@ const MapPingRenderer = (props: {
           dimensions={props.dimensions}
           remove={() =>
             setMarkedAreas((areas) =>
-              areas.filter((area) => area.id !== markedArea.id)
+              areas.filter((area) => area.id !== markedArea.id),
             )
           }
           radius={props.markerRadius}
@@ -1259,7 +1259,7 @@ const FogRenderer = React.memo(
         />
       </mesh>
     );
-  }
+  },
 );
 
 const MapRenderer = (props: {
@@ -1359,9 +1359,9 @@ const MapViewRenderer = (props: {
         props.mapImage.naturalWidth,
         props.mapImage.naturalHeight,
         maximumSideLength,
-        maximumSideLength
+        maximumSideLength,
       ),
-    [maximumSideLength, props.mapImage]
+    [maximumSideLength, props.mapImage],
   );
 
   const [mapCanvas] = React.useState(() => {
@@ -1398,7 +1398,7 @@ const MapViewRenderer = (props: {
         0,
         0,
         fogCanvas.width,
-        fogCanvas.height
+        fogCanvas.height,
       );
     } else {
       const context = fogCanvas.getContext("2d")!;
@@ -1420,14 +1420,14 @@ const MapViewRenderer = (props: {
       props.mapImage.naturalWidth,
       props.mapImage.naturalHeight,
       viewport.width * 0.95,
-      viewport.height * 0.95
+      viewport.height * 0.95,
     );
   }, [props.mapImage, viewport]);
 
   const isDragAllowed = React.useRef(true);
 
   const [pointerPosition] = React.useState(
-    () => new SpringValue({ from: [0, 0, 0] as [number, number, number] })
+    () => new SpringValue({ from: [0, 0, 0] as [number, number, number] }),
   );
 
   const isAltPressed = useIsKeyPressed("Alt");
@@ -1469,7 +1469,7 @@ const MapViewRenderer = (props: {
         }
         const vector = new THREE.Vector2(
           (x / size.width) * 2 - 1,
-          -(y / size.height) * 2 + 1
+          -(y / size.height) * 2 + 1,
         );
         raycaster.setFromCamera(vector, camera);
         const [intersection] = raycaster.intersectObject(planeRef.current);
@@ -1482,7 +1482,7 @@ const MapViewRenderer = (props: {
           coordinates.threeToCanvas([
             (intersection.point.x - offsetX) / scale,
             (intersection.point.y - offsetY) / scale,
-          ])
+          ]),
         );
       },
     };
@@ -1509,7 +1509,7 @@ const MapViewRenderer = (props: {
             coordinates.threeToCanvas([
               (x - position[0]) / scale[0],
               (y - position[1]) / scale[1],
-            ]) as Vector2D
+            ]) as Vector2D,
           );
         },
         imageCoordinatesToThreePoint: ([x, y]: Vector2D) => {
@@ -1758,7 +1758,7 @@ export const MapView = (props: {
               const outOfRange: THREE.Intersection[] = [];
               const inRange: THREE.Intersection[] = [];
               const ordered = intersects.sort(
-                (i1, i2) => i2.object.renderOrder - i1.object.renderOrder
+                (i1, i2) => i2.object.renderOrder - i1.object.renderOrder,
               );
               for (const intersect of ordered) {
                 if (
@@ -1797,7 +1797,7 @@ export const MapView = (props: {
 
 const MapToolRenderer = <
   LocalState extends {} = any,
-  ContextState extends {} = any
+  ContextState extends {} = any,
 >(props: {
   tool: MapTool;
   toolRef: React.MutableRefObject<{

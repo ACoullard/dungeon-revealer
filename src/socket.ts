@@ -16,7 +16,7 @@ export const useSocket = () => {
     () => () => {
       if (ref.current) ref.current.close();
     },
-    []
+    [],
   );
   return ref.current;
 };

@@ -72,7 +72,7 @@ export const PlayerMapTool: MapTool = {
         eventOptions: {
           passive: false,
         },
-      }
+      },
     );
     return null;
   },

@@ -4,7 +4,7 @@ type ShowFileDialogFunction = () => void;
 type OnSelectFileFunction = (file: File) => void;
 
 export const useSelectFileDialog = (
-  onSelect: OnSelectFileFunction
+  onSelect: OnSelectFileFunction,
 ): [React.ReactNode, ShowFileDialogFunction] => {
   const ref = React.useRef<HTMLInputElement>(null);
 
@@ -17,7 +17,7 @@ export const useSelectFileDialog = (
         onSelect(file);
       }
     },
-    [onSelect]
+    [onSelect],
   );
 
   const node = React.useMemo(
@@ -30,7 +30,7 @@ export const useSelectFileDialog = (
         style={{ display: "none" }}
       />
     ),
-    [onChange]
+    [onChange],
   );
 
   const showFileDialog = React.useCallback(() => {

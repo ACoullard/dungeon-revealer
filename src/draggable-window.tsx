@@ -172,7 +172,7 @@ export const DraggableWindow = ({
     },
     {
       initial: () => [props.width.get(), props.height.get()],
-    }
+    },
   );
 
   return (

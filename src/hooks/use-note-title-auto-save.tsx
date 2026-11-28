@@ -23,7 +23,7 @@ export const useNoteTitleAutoSave = (noteId: string, initialTitle: string) => {
   const previousTitle = React.useRef(title);
 
   const [mutate] = useMutation<useNoteTitleAutoSave_noteUpdateTitleMutation>(
-    UseNoteTitleAutoSave_noteUpdateTitleMutation
+    UseNoteTitleAutoSave_noteUpdateTitleMutation,
   );
 
   const mutateRef = React.useRef({
@@ -46,8 +46,8 @@ export const useNoteTitleAutoSave = (noteId: string, initialTitle: string) => {
             input: { ...input, id: mutateRef.current.noteId },
           },
         }),
-      500
-    )
+      500,
+    ),
   );
 
   React.useEffect(() => {

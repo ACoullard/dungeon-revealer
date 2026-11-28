@@ -35,10 +35,10 @@ const nodeField = t.field({
             }
 
             return RT.of(null);
-          }
-        )
+          },
+        ),
       ),
-      context
+      context,
     ),
 });
 

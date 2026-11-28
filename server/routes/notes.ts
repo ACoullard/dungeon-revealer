@@ -38,8 +38,8 @@ const importNoteWithReport = (name: string) =>
           data: { message: `Successfully imported ${name}.` },
           error: null,
         } as ImportNoteResult);
-      }
-    )
+      },
+    ),
   );
 
 export const resolveStreamContentString = (input: Readable) =>
@@ -89,8 +89,8 @@ export default ({ db, roleMiddleware }: Dependencies) => {
           file.on("data", (chunk) => {
             chunks.push(
               new Uint8Array(
-                typeof chunk === "string" ? Buffer.from(chunk) : chunk
-              )
+                typeof chunk === "string" ? Buffer.from(chunk) : chunk,
+              ),
             );
           });
 
@@ -110,10 +110,10 @@ export default ({ db, roleMiddleware }: Dependencies) => {
                       amountOfImportedRecords,
                       amountOfFailedRecords,
                       latest: result,
-                    })
+                    }),
                 );
                 response.end();
-              }
+              },
             );
           });
         } else if (filename.endsWith(".zip")) {
@@ -130,7 +130,7 @@ export default ({ db, roleMiddleware }: Dependencies) => {
                 const noteContents = await resolveStreamContentString(entry);
 
                 const result = await importNoteWithReport(entry.path)(
-                  noteContents
+                  noteContents,
                 )({ db })();
                 if (result.error === null) {
                   amountOfImportedRecords = amountOfImportedRecords + 1;
@@ -143,7 +143,7 @@ export default ({ db, roleMiddleware }: Dependencies) => {
                       amountOfImportedRecords,
                       amountOfFailedRecords,
                       latest: result,
-                    })
+                    }),
                 );
               } else {
                 entry.autodrain();
@@ -153,7 +153,7 @@ export default ({ db, roleMiddleware }: Dependencies) => {
             await fs.unlink(tmpFile);
           });
         }
-      }
+      },
     );
 
     request.busboy.once("close", () => {

@@ -7,9 +7,9 @@ import { useGetIsMounted } from "./use-get-is-mounted";
  */
 export const useAsyncTask = <
   TArgs extends any[],
-  THandler extends (...args: TArgs) => Promise<void>
+  THandler extends (...args: TArgs) => Promise<void>,
 >(
-  handler: THandler
+  handler: THandler,
 ): [boolean, (...args: TArgs) => void] => {
   const [isRunning, setIsRunning] = React.useState(false);
   const getIsMounted = useGetIsMounted();
@@ -24,7 +24,7 @@ export const useAsyncTask = <
         }
       });
     },
-    [isRunning, handler, getIsMounted]
+    [isRunning, handler, getIsMounted],
   );
 
   return [isRunning, newHandler];

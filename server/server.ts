@@ -56,7 +56,7 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
   // Maybe for cross-browser support
   app.use(logger("dev"));
   app.use(
-    favicon(path.resolve(env.PUBLIC_PATH, "images", "icons", "favicon.ico"))
+    favicon(path.resolve(env.PUBLIC_PATH, "images", "icons", "favicon.ico")),
   );
 
   // Needed to handle JSON posts, size limit of 50mb
@@ -234,7 +234,7 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
   app.use(
     express.static(path.join(env.PUBLIC_PATH), {
       maxAge: "1y",
-    })
+    }),
   );
 
   // catch 404 and forward to error handler
@@ -286,13 +286,13 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
       const role = getRole(password);
       if (role === null) {
         console.log(
-          `WS ${socket.handshake.address} ${socket.id} client authenticate failed`
+          `WS ${socket.handshake.address} ${socket.id} client authenticate failed`,
         );
         return;
       }
 
       console.log(
-        `WS client ${socket.handshake.address} ${socket.id} authenticate ${role}`
+        `WS client ${socket.handshake.address} ${socket.id} authenticate ${role}`,
       );
 
       authenticatedSockets.add(socket);

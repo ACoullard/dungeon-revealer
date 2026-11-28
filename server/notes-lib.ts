@@ -28,7 +28,7 @@ const sanitizeNoteContent = (content: string) => {
     converter.makeHtml(contentLines.join("\n")),
     {
       allowedTags: [],
-    }
+    },
   );
 
   return sanitizedContent;
@@ -40,7 +40,7 @@ const applyNoteVisibility = (note: db.NoteModelType) => {
       return pipe(
         auth.requireAdmin(),
         RTE.rightReaderTask,
-        RTE.map(() => note)
+        RTE.map(() => note),
       );
     case "public":
       return RTE.right(note);
@@ -54,7 +54,7 @@ export const getNoteById = (id: string) =>
     auth.requireAuth(),
     RTE.rightReaderTask,
     RTE.chainW(() => db.getNoteById(id)),
-    RTE.chainW(applyNoteVisibility)
+    RTE.chainW(applyNoteVisibility),
   );
 
 export const getMaybeNoteById = (id: string) =>
@@ -67,7 +67,7 @@ export const getMaybeNoteById = (id: string) =>
         return applyNoteVisibility(note);
       }
       return RTE.of(null);
-    })
+    }),
   );
 
 export const getPaginatedNotes = ({
@@ -98,8 +98,8 @@ export const getPaginatedNotes = ({
         onlyPublic: session.role === "user",
         onlyEntryPoints,
         cursor,
-      })
-    )
+      }),
+    ),
   );
 
 export const createNote = ({
@@ -122,7 +122,7 @@ export const createNote = ({
         access: "admin",
         sanitizedContent: sanitizeNoteContent(content),
         isEntryPoint,
-      })
+      }),
     ),
     RTE.chain(getNoteById),
     RTE.chainW((note) =>
@@ -134,9 +134,9 @@ export const createNote = ({
           isEntryPoint: note.isEntryPoint,
           access: note.type,
         }),
-        RTE.map(() => note)
-      )
-    )
+        RTE.map(() => note),
+      ),
+    ),
   );
 
 export const updateNoteContent = ({
@@ -158,8 +158,8 @@ export const updateNoteContent = ({
         access: note.type,
         sanitizedContent: sanitizeNoteContent(content),
         isEntryPoint: note.isEntryPoint,
-      })
-    )
+      }),
+    ),
   );
 
 export const updateNoteAccess = ({
@@ -173,7 +173,7 @@ export const updateNoteAccess = ({
     auth.requireAdmin(),
     RTE.rightReaderTask,
     RTE.chainW(() =>
-      pipe(db.NoteAccessTypeModel.decode(access), RTE.fromEither)
+      pipe(db.NoteAccessTypeModel.decode(access), RTE.fromEither),
     ),
     RTE.chainW((access) =>
       pipe(
@@ -199,16 +199,18 @@ export const updateNoteAccess = ({
                         access,
                         isEntryPoint: note.isEntryPoint,
                       }),
-                      RTE.chainW(() => invalidateResources([`Note:${note.id}`]))
+                      RTE.chainW(() =>
+                        invalidateResources([`Note:${note.id}`]),
+                      ),
                     )
                   : RTE.right(undefined),
-                RTE.map(() => noteId)
-              )
-            )
-          )
-        )
-      )
-    )
+                RTE.map(() => noteId),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 
 const publishNotesUpdate = (payload: NotesUpdatesPayload) =>
@@ -218,11 +220,11 @@ const publishNotesUpdate = (payload: NotesUpdatesPayload) =>
       pipe(
         E.tryCatch(
           () => deps.pubSub.publish("notesUpdates", payload),
-          E.toError
+          E.toError,
         ),
-        RTE.fromEither
-      )
-    )
+        RTE.fromEither,
+      ),
+    ),
   );
 
 export const updateNoteIsEntryPoint = ({
@@ -259,13 +261,13 @@ export const updateNoteIsEntryPoint = ({
                       isEntryPoint: isEntryPoint,
                     })
                   : RTE.right(undefined),
-                RTE.map(() => noteId)
-              )
-            )
-          )
-        )
-      )
-    )
+                RTE.map(() => noteId),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 
 export const updateNoteTitle = ({ id, title }: { id: string; title: string }) =>
@@ -294,11 +296,11 @@ export const updateNoteTitle = ({ id, title }: { id: string; title: string }) =>
                   isEntryPoint: note.isEntryPoint,
                 })
               : RTE.right(undefined),
-            RTE.map(() => noteId)
-          )
-        )
-      )
-    )
+            RTE.map(() => noteId),
+          ),
+        ),
+      ),
+    ),
   );
 
 export const deleteNote = (noteId: string) =>
@@ -315,9 +317,9 @@ export const deleteNote = (noteId: string) =>
           isEntryPoint: note.isEntryPoint,
           access: note.type,
         }),
-        RTE.chainW(() => db.deleteNote(note.id))
-      )
-    )
+        RTE.chainW(() => db.deleteNote(note.id)),
+      ),
+    ),
   );
 
 export const findPublicNotes = (query: string) =>
@@ -325,7 +327,7 @@ export const findPublicNotes = (query: string) =>
     auth.requireAuth(),
     RTE.rightReaderTask,
     RTE.chainW(() => RTE.ask<auth.SessionDependency>()),
-    RTE.chainW((d) => db.searchNotes(query, d.session.role === "user"))
+    RTE.chainW((d) => db.searchNotes(query, d.session.role === "user")),
   );
 
 export const importNote = flow(
@@ -336,8 +338,8 @@ export const importNote = flow(
       ...d,
       access: "public",
       isEntryPoint: d.isEntryPoint,
-    })
-  )
+    }),
+  ),
 );
 
 interface NotesChangedAccessPayload {
@@ -428,7 +430,7 @@ export const subscribeToNotesUpdates = (params: {
     auth.requireAuth(),
     RTE.rightReaderTask,
     RTE.chainW(() =>
-      RTE.ask<NotesUpdatesDependency & auth.SessionDependency>()
+      RTE.ask<NotesUpdatesDependency & auth.SessionDependency>(),
     ),
     RTE.map((deps) =>
       pipe(
@@ -442,8 +444,8 @@ export const subscribeToNotesUpdates = (params: {
                 lastId: payload.noteId,
                 lastCreatedAt: payload.createdAt,
               },
-              params.cursor
-            ) || !params.hasNextPage
+              params.cursor,
+            ) || !params.hasNextPage,
         ),
         map((payload) => {
           const hasAccess =
@@ -559,8 +561,8 @@ export const subscribeToNotesUpdates = (params: {
           (value): value is typeof value =>
             value.addedNodeId !== null ||
             value.removedNoteId !== null ||
-            value.updatedNoteId !== null
-        )
-      )
-    )
+            value.updatedNoteId !== null,
+        ),
+      ),
+    ),
   );

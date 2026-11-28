@@ -12,6 +12,6 @@ export const useInvokeOnScrollEnd = (action: () => void) => {
         currentTarget.clientHeight;
       if (hasReachedBottom) action();
     },
-    [action]
+    [action],
   );
 };

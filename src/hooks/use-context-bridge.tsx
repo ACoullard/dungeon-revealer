@@ -17,8 +17,8 @@ export function useContextBridge(...contexts: Array<React.Context<any>>) {
           (acc, Context, i) => (
             <Context.Provider value={cRef.current[i]} children={acc} />
           ),
-          children
+          children,
         ),
-    []
+    [],
   );
 }

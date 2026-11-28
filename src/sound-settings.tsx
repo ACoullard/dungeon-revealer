@@ -20,8 +20,8 @@ const readSoundMode = flow(
   E.chainW(SoundMode.decode),
   E.fold(
     () => SoundMode.encode("all"),
-    (value) => value
-  )
+    (value) => value,
+  ),
 );
 
 const writeSoundMode = pipe(writeValueToLocalStorage("settings.sound"));

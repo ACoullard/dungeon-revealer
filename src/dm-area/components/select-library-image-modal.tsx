@@ -182,7 +182,7 @@ export const SelectLibraryImageModal: React.FC<{
       if (state.mode === "LOADED") {
         fetchMore();
       }
-    }, [state])
+    }, [state]),
   );
 
   return (

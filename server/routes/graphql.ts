@@ -94,10 +94,10 @@ export default ({
   const applyExecuteMiddleware =
     <T>(apply: (target: T) => MaybePromise<T>) =>
     (
-      input: MaybePromise<AsyncIterableIterator<T> | T>
+      input: MaybePromise<AsyncIterableIterator<T> | T>,
     ): MaybePromise<AsyncIterableIterator<T> | T> => {
       const handler = (
-        result: AsyncIterableIterator<T> | T
+        result: AsyncIterableIterator<T> | T,
       ): AsyncIterableIterator<T> | MaybePromise<T> => {
         if (isAsyncIterable(result)) {
           return map(apply)(result);
@@ -111,12 +111,12 @@ export default ({
   const execute = flow(
     liveQueryStore.execute,
     applyExecuteMiddleware(graphQLErrorLogger),
-    applyLiveQueryJSONDiffPatchGenerator
+    applyLiveQueryJSONDiffPatchGenerator,
   );
 
   const subscribe = flow(
     originalSubscribe,
-    applyExecuteMiddleware(graphQLErrorLogger)
+    applyExecuteMiddleware(graphQLErrorLogger),
   );
 
   const socketIOGraphQLServer = registerSocketIOGraphQLServer({
@@ -164,7 +164,7 @@ export default ({
         const targetPath = path.join(fileStoragePath, filePath);
         fs.mkdirpSync(path.dirname(targetPath));
         const writeStream = fs.createWriteStream(
-          path.join(fileStoragePath, filePath)
+          path.join(fileStoragePath, filePath),
         );
         req.pipe(writeStream);
         writeStream.on("close", () => {
@@ -178,7 +178,7 @@ export default ({
         const targetPath = path.join(fileStoragePath, filePath);
         fs.mkdirpSync(path.dirname(targetPath));
         const writeStream = fs.createWriteStream(
-          path.join(fileStoragePath, filePath)
+          path.join(fileStoragePath, filePath),
         );
         req.pipe(writeStream);
         writeStream.on("close", () => {
@@ -194,7 +194,7 @@ export default ({
     "/files",
     expressStatic(fileStoragePath, {
       maxAge: "1y",
-    })
+    }),
   );
 
   return { router, socketIOGraphQLServer };

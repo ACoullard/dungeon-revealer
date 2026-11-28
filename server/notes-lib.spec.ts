@@ -23,7 +23,7 @@ const createPubSub = (...events: Array<lib.NotesUpdatesPayload>) => {
 };
 
 const createSession = (
-  role: "unauthenticated" | "admin" | "user" = "unauthenticated"
+  role: "unauthenticated" | "admin" | "user" = "unauthenticated",
 ) => ({
   id: "1",
   role,
@@ -37,7 +37,7 @@ const getRight = <T>(value: E.Either<any, T>): T => {
 };
 
 const getAllValues = async <T>(
-  asyncIterable: AsyncIterableIterator<T>
+  asyncIterable: AsyncIterableIterator<T>,
 ): Promise<Array<T>> => {
   const values: Array<T> = [];
   for await (const value of asyncIterable) {

@@ -22,7 +22,7 @@ const mapA = "187a3ed1-2c29-419b-a79e-1d3f0fbe641e";
 const mapB = "59e838db-c4ce-435e-8318-d7ab569b142a";
 const goblinToken = "a98aa9e9-e014-44fc-b530-4ff035d6cc58";
 const png = fs.readFileSync(
-  path.join(__dirname, "..", "e2e", "fixtures", "assets", "upload-map.png")
+  path.join(__dirname, "..", "e2e", "fixtures", "assets", "upload-map.png"),
 );
 
 type TestServer = {
@@ -33,7 +33,7 @@ type TestServer = {
 };
 
 const startServer = async (
-  passwords: { DM_PASSWORD?: string; PC_PASSWORD?: string } = {}
+  passwords: { DM_PASSWORD?: string; PC_PASSWORD?: string } = {},
 ): Promise<TestServer> => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "dr-routes-"));
   const dataDirectory = path.join(directory, "data");
@@ -44,11 +44,11 @@ const startServer = async (
   });
   fs.writeFileSync(
     path.join(publicDirectory, "index.html"),
-    '<html><head><base href="/" /></head></html>'
+    '<html><head><base href="/" /></head></html>',
   );
   fs.writeFileSync(
     path.join(publicDirectory, "images", "icons", "favicon.ico"),
-    ""
+    "",
   );
 
   const env = {
@@ -82,7 +82,7 @@ describe("map routes", () => {
     expect(response.status).toBe(200);
     expect(response.body.data.currentMapId).toBe(mapA);
     expect(
-      response.body.data.maps.map((map: { id: string }) => map.id).sort()
+      response.body.data.maps.map((map: { id: string }) => map.id).sort(),
     ).toEqual([mapA, mapB].sort());
   });
 
@@ -92,10 +92,10 @@ describe("map routes", () => {
     expect((await app.get(`/api/map/${mapA}/fog`)).status).toBe(200);
     expect((await app.get(`/api/map/${mapA}/fog-live`)).status).toBe(200);
     expect((await app.get(`/api/map/${mapB}/fog-live`)).body.error.code).toBe(
-      "ERR_MAP_NO_FOG"
+      "ERR_MAP_NO_FOG",
     );
     expect((await app.get(`/api/map/unknown/map`)).body.error.code).toBe(
-      "ERR_MAP_DOES_NOT_EXIST"
+      "ERR_MAP_DOES_NOT_EXIST",
     );
   });
 
@@ -107,7 +107,7 @@ describe("map routes", () => {
       .attach("image", png, "fog.png");
     expect(response.status).toBe(200);
     expect(response.body.data.fogProgressRevision).not.toBe(
-      before.fogProgressRevision
+      before.fogProgressRevision,
     );
     const fog = await app.get(`/api/map/${mapB}/fog`);
     expect(fog.status).toBe(200);
@@ -135,7 +135,7 @@ describe("map routes", () => {
     const app = request(server.httpServer);
     await app.post("/api/active-map").send({ mapId: mapB }).expect(200);
     expect((await app.get("/api/active-map")).body.data.activeMap.id).toBe(
-      mapB
+      mapB,
     );
   });
 
@@ -146,11 +146,11 @@ describe("map routes", () => {
       .send({ x: 10, y: 20, label: "Moved" });
     expect(response.status).toBe(200);
     const token = (await app.get(`/api/map/${mapA}`)).body.data.tokens.find(
-      (token: { id: string }) => token.id === goblinToken
+      (token: { id: string }) => token.id === goblinToken,
     );
     expect(token).toMatchObject({ x: 10, y: 20, label: "Moved" });
     expect(
-      (await app.patch(`/api/map/${mapA}/token/unknown`).send({ x: 1 })).status
+      (await app.patch(`/api/map/${mapA}/token/unknown`).send({ x: 1 })).status,
     ).toBe(404);
   });
 
@@ -180,10 +180,10 @@ describe("authorization", () => {
     const app = request(server.httpServer);
     expect((await app.get("/api/auth")).body.data.role).toBe(null);
     expect(
-      (await app.get("/api/auth").set(as("pc-secret"))).body.data.role
+      (await app.get("/api/auth").set(as("pc-secret"))).body.data.role,
     ).toBe("PC");
     expect(
-      (await app.get("/api/auth").set(as("dm-secret"))).body.data.role
+      (await app.get("/api/auth").set(as("dm-secret"))).body.data.role,
     ).toBe("DM");
   });
 
@@ -196,17 +196,17 @@ describe("authorization", () => {
         await app
           .get(`/api/map/${mapA}/map`)
           .query({ authorization: "pc-secret" })
-      ).status
+      ).status,
     ).toBe(200);
   });
 
   it("requires the DM role for DM routes", async () => {
     const app = request(server.httpServer);
     expect(
-      (await app.get(`/api/map/${mapA}`).set(as("pc-secret"))).status
+      (await app.get(`/api/map/${mapA}`).set(as("pc-secret"))).status,
     ).toBe(401);
     expect(
-      (await app.get(`/api/map/${mapA}`).set(as("dm-secret"))).status
+      (await app.get(`/api/map/${mapA}`).set(as("dm-secret"))).status,
     ).toBe(200);
     expect(
       (
@@ -214,7 +214,7 @@ describe("authorization", () => {
           .post(`/api/map/${mapA}/fog`)
           .set(as("pc-secret"))
           .attach("image", png, "fog.png")
-      ).status
+      ).status,
     ).toBe(401);
   });
 
@@ -228,7 +228,7 @@ describe("authorization", () => {
     const goblin = (
       await app.get(`/api/map/${mapA}`).set(as("dm-secret"))
     ).body.data.tokens.find(
-      (token: { id: string }) => token.id === goblinToken
+      (token: { id: string }) => token.id === goblinToken,
     );
     expect(goblin).toMatchObject({ x: 5, y: 6, label: "Goblin" });
 
@@ -241,7 +241,7 @@ describe("authorization", () => {
     const locked = (
       await app.get(`/api/map/${mapA}`).set(as("dm-secret"))
     ).body.data.tokens.find(
-      (token: { id: string }) => token.id === lockedToken
+      (token: { id: string }) => token.id === lockedToken,
     );
     expect(locked.x).not.toBe(1);
 
@@ -252,7 +252,7 @@ describe("authorization", () => {
           .patch(`/api/map/${mapA}/token/${hiddenToken}`)
           .set(as("pc-secret"))
           .send({ x: 1, y: 1 })
-      ).status
+      ).status,
     ).toBe(404);
   });
 });

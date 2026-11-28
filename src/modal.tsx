@@ -23,7 +23,7 @@ type CreateModalRegistrationResult = {
 type CreateModalRegistrationFunction = () => CreateModalRegistrationResult;
 
 const Context = React.createContext<CreateModalRegistrationFunction>(
-  null as any
+  null as any,
 );
 
 /**
@@ -50,7 +50,7 @@ const Provider: React.FC<{}> = ({ children }) => {
       return {
         destroy: () => {
           const index = registeredModals.findIndex(
-            (registration) => registration === modalRegistration
+            (registration) => registration === modalRegistration,
           );
           if (index === -1) {
             throw new Error("Inconsistent state.");
@@ -158,20 +158,20 @@ const ModalPortal: React.FC<{
     >
       {children}
     </ModalBackground>,
-    modalElement
+    modalElement,
   );
 };
 
 // TODO: convert to const enum once all consumers use ts
 export enum ModalDialogSize {
-  "DEFAULT" = "DEFAULT",
-  "SMALL" = "SMALL",
+  DEFAULT = "DEFAULT",
+  SMALL = "SMALL",
 }
 
 // TODO: convert to const enum once all consumers use ts
 export enum DialogSizeMappings {
-  "DEFAULT" = 1024,
-  "SMALL" = 512,
+  DEFAULT = 1024,
+  SMALL = 512,
 }
 
 const Dialog: React.FC<
@@ -192,7 +192,7 @@ const Dialog: React.FC<
           onSubmitOuter(ev);
         }
       },
-      [onSubmitOuter]
+      [onSubmitOuter],
     );
   return (
     <form

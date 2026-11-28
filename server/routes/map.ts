@@ -104,7 +104,7 @@ export default ({
         if (upload === null) return respondNoFileSent(res);
         const map = await maps.updateFogProgressImage(
           req.params.id,
-          upload.filePath
+          upload.filePath,
         );
         emitter.emit("invalidate", `Map:${map.id}`);
         res.status(200).json({ error: null, data: map });
@@ -118,7 +118,7 @@ export default ({
         if (upload === null) return respondNoFileSent(res);
         const map = await maps.updateFogLiveImage(
           req.params.id,
-          upload.filePath
+          upload.filePath,
         );
         settings.set("currentMapId", map.id);
         emitter.emit("invalidate", "Query.activeMap");

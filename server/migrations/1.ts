@@ -38,7 +38,7 @@ export const migrate = async ({
       .filter((fileName) => fileName.endsWith(".json"));
     for (const noteFileName of noteFileNames) {
       const record = fs.readJSONSync(
-        path.join(legacyNoteDirectory, noteFileName)
+        path.join(legacyNoteDirectory, noteFileName),
       );
       const content = `# ${record.title}\n\n${record.content}`;
       await db.run(
@@ -47,7 +47,7 @@ export const migrate = async ({
         record.title,
         content,
         new Date(record.createdAt).getTime(),
-        new Date(record.updatedAt).getTime()
+        new Date(record.updatedAt).getTime(),
       );
     }
   }

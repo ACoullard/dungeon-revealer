@@ -128,7 +128,7 @@ const Content = ({
       loadedMapId: loadedMapId ?? "",
       noMap: loadedMapId === null,
     },
-    {}
+    {},
   );
 
   React.useEffect(() => {
@@ -156,7 +156,7 @@ const Content = ({
         return res;
       });
     },
-    [dmPassword]
+    [dmPassword],
   );
 
   const updateToken = React.useCallback(
@@ -169,7 +169,7 @@ const Content = ({
         body: JSON.stringify({ ...updates, socketId: socket.id }),
       });
     },
-    [loadedMapId, localFetch, socket.id]
+    [loadedMapId, localFetch, socket.id],
   );
 
   const dmPasswordRef = React.useRef(dmPassword);
@@ -217,7 +217,7 @@ const Content = ({
         return;
       }
     },
-    [dmAreaResponse.data?.map?.id, dmPassword]
+    [dmAreaResponse.data?.map?.id, dmPassword],
   );
 
   const sendProgressFogTaskRef = React.useRef<null | ISendRequestTask>(null);
@@ -244,7 +244,7 @@ const Content = ({
         "image",
         new File([blob], "fog.png", {
           type: "image/png",
-        })
+        }),
       );
 
       const task = sendRequest({
@@ -261,7 +261,7 @@ const Content = ({
         return;
       }
     },
-    [dmAreaResponse.data?.map?.id, dmPassword]
+    [dmAreaResponse.data?.map?.id, dmPassword],
   );
 
   const hideMap = React.useCallback(async () => {
@@ -281,7 +281,7 @@ const Content = ({
   }, []);
 
   const [importModalFile, setImportModalFile] = React.useState<null | File>(
-    null
+    null,
   );
 
   const actions = useNoteWindowActions();
@@ -295,7 +295,7 @@ const Content = ({
     () => () => {
       objectUrlCleanupRef.current?.();
     },
-    []
+    [],
   );
   const [cropperNode, selectFile] = useTokenImageUpload();
   const relayEnvironment = useRelayEnvironment();
@@ -538,13 +538,13 @@ export const DmArea = () => {
         return res;
       });
     },
-    [dmPassword]
+    [dmPassword],
   );
 
   useAsyncEffect(
     function* (_, c) {
       const result: { data: { role: string } } = yield* c(
-        localFetch("/auth").then((res) => res.json())
+        localFetch("/auth").then((res) => res.json()),
       );
       if (!result.data.role || result.data.role !== "DM") {
         setMode("authenticate");
@@ -552,7 +552,7 @@ export const DmArea = () => {
       }
       setMode("authenticated");
     },
-    [localFetch]
+    [localFetch],
   );
 
   if (mode === "loading") {

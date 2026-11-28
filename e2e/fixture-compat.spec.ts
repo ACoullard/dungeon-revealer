@@ -27,14 +27,14 @@ test.describe("data created by 1.17.1", () => {
       mapA,
       mapA.revealedPoint,
       { min: BRIGHT },
-      "revealed area is visible"
+      "revealed area is visible",
     );
     await expectMapBrightness(
       page,
       mapA,
       mapA.fogPoint,
       { max: PLAYER_FOG_MAX },
-      "fogged area is black"
+      "fogged area is black",
     );
   });
 
@@ -45,7 +45,7 @@ test.describe("data created by 1.17.1", () => {
       mapA,
       mapA.revealedPoint,
       { min: BRIGHT },
-      "map is rendered"
+      "map is rendered",
     );
     // Sample below the token center to avoid the label text.
     const below = ([x, y]: readonly [number, number]) => [x, y + 60] as const;
@@ -56,7 +56,7 @@ test.describe("data created by 1.17.1", () => {
     expect(goblin[1], "goblin token is green").toBeGreaterThan(goblin[0] + 20);
     expect(
       hidden[0],
-      "hidden token is not drawn; the room floor shows through"
+      "hidden token is not drawn; the room floor shows through",
     ).toBeGreaterThan(BRIGHT);
   });
 
@@ -67,14 +67,14 @@ test.describe("data created by 1.17.1", () => {
       mapA,
       mapA.revealedPoint,
       { min: BRIGHT },
-      "revealed area is bright"
+      "revealed area is bright",
     );
     await expectMapBrightness(
       page,
       mapA,
       mapA.fogPoint,
       DM_FOG,
-      "fogged area is dimmed"
+      "fogged area is dimmed",
     );
   });
 
@@ -85,7 +85,7 @@ test.describe("data created by 1.17.1", () => {
       mapA,
       mapA.fogPoint,
       DM_FOG,
-      "map A fog is shown"
+      "map A fog is shown",
     );
     await loadMapViaLibrary(page, mapB.title);
     await expectMapBrightness(
@@ -93,14 +93,14 @@ test.describe("data created by 1.17.1", () => {
       mapB,
       mapB.revealedPoint,
       { min: BRIGHT },
-      "map B revealed area is bright"
+      "map B revealed area is bright",
     );
     await expectMapBrightness(
       page,
       mapB,
       mapB.fogPoint,
       DM_FOG,
-      "map B fogged area is dimmed"
+      "map B fogged area is dimmed",
     );
   });
 });

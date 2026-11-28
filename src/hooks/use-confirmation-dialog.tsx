@@ -52,10 +52,10 @@ export const useConfirmationDialog = () => {
                 </Modal.Actions>
               </Modal.Footer>
             </Modal.Dialog>
-          </Modal>
+          </Modal>,
         );
       },
-      []
+      [],
     ),
   ] as const;
 };

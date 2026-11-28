@@ -26,7 +26,7 @@ const PartialSelectVariableModel = t.intersection([
       t.type({
         label: t.string,
         value: t.unknown,
-      })
+      }),
     ),
   }),
   t.partial({
@@ -85,7 +85,7 @@ const tryParseJsonSafe = (key: string) =>
           };
       }
     }),
-    E.fold((err) => null, identity)
+    E.fold((err) => null, identity),
   );
 
 type ComplexOption = Exclude<
@@ -96,7 +96,7 @@ type ComplexOption = Exclude<
 const getVariableProps = (props: { [key: string]: any }) =>
   Object.entries(props)
     .filter(
-      ([key, value]) => key.startsWith("var-") && typeof value === "string"
+      ([key, value]) => key.startsWith("var-") && typeof value === "string",
     )
     .map(([name, value]) => ({
       name: name.replace("var-", ""),
@@ -112,7 +112,7 @@ const toLevaInputSetting = (input: ComplexOption) => {
         type: LevaInputs.SELECT,
         label: input.label,
         options: Object.fromEntries(
-          input.options.map((option) => [option.label, option])
+          input.options.map((option) => [option.label, option]),
         ),
       };
     case "number":
@@ -213,7 +213,7 @@ const ComplexChatMessageButton = (props: {
           }),
         ] as any,
       ]),
-    { store }
+    { store },
   );
 
   React.useEffect(() => {
@@ -236,7 +236,7 @@ const ComplexChatMessageButton = (props: {
                   name,
                   state[name],
                 ]),
-              ])
+              ]),
             ),
           });
         }}

@@ -9,5 +9,5 @@ export const camelCaseKeys: (obj: { [key: string]: unknown }) => {
 } = flow(
   Object.entries,
   (entries) => entries.map(([key, value]) => [toCamelCase(key), value]),
-  Object.fromEntries
+  Object.fromEntries,
 );

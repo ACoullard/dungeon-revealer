@@ -129,7 +129,7 @@ const WindowContext = React.createContext("NON_EXISTING_WINDOW");
 export const useWindowContext = () => React.useContext(WindowContext);
 
 const extractNode = (
-  input: tokenInfoAside_nodeQuery$data | null | undefined
+  input: tokenInfoAside_nodeQuery$data | null | undefined,
 ) => {
   if (!input?.note) return null;
   return input.note;
@@ -165,15 +165,15 @@ const PermissionsMenu = (props: {
 }) => {
   const data = useFragment(
     TokenInfoAside_permissionsPopUpFragment,
-    props.fragmentRef
+    props.fragmentRef,
   );
   const [updateNoteAccess] =
     useMutation<tokenInfoAside_noteUpdateAccessMutation>(
-      TokenInfoAside_noteUpdateAccessMutation
+      TokenInfoAside_noteUpdateAccessMutation,
     );
   const [updateIsEntryPoint] =
     useMutation<tokenInfoAside_noteUpdateIsEntryPointMutation>(
-      TokenInfoAside_nodeUpdateIsEntryPointMutation
+      TokenInfoAside_nodeUpdateIsEntryPointMutation,
     );
   const ref = React.useRef<null | HTMLDivElement>(null);
   useOnClickOutside<HTMLDivElement>(ref, props.close);
@@ -266,12 +266,12 @@ const WindowRenderer = (props: {
     React.useMemo(() => ({ documentId: props.noteId ?? "" }), [props.noteId]),
     React.useMemo(
       () => ({ skip: isSkipped, fetchPolicy: "store-and-network" }),
-      [isSkipped]
-    )
+      [isSkipped],
+    ),
   );
 
   const [showLibrary, setShowLibrary] = React.useState(
-    props.initialShowLibrary
+    props.initialShowLibrary,
   );
 
   const isLoading = !data.data && !data.error && !isSkipped;
@@ -282,14 +282,14 @@ const WindowRenderer = (props: {
   const sideBarRef = React.useRef<HTMLDivElement>(null);
 
   const [shareNoteMutation] = useMutation<tokenInfoAside_shareNoteMutation>(
-    TokenInfoAside_shareResourceMutation
+    TokenInfoAside_shareResourceMutation,
   );
 
   const [createNoteMutation] = useMutation<tokenInfoAside_NoteCreateMutation>(
-    TokenInfoAside_NoteCreateMutation
+    TokenInfoAside_NoteCreateMutation,
   );
   const [deleteNoteMutation] = useMutation<tokenInfoAside_NoteDeleteMutation>(
-    TokenInfoAside_NoteDeleteMutation
+    TokenInfoAside_NoteDeleteMutation,
   );
 
   const [permissionPopUpNode, setPermissionPopUpNode] =
@@ -345,7 +345,7 @@ const WindowRenderer = (props: {
                   close={() => setPermissionPopUpNode(null)}
                   position={{ x: coords.left, y: coords.bottom }}
                   fragmentRef={node}
-                />
+                />,
               );
             },
             title: "Edit access",
@@ -391,7 +391,7 @@ const WindowRenderer = (props: {
       onCompleted: (data) => {
         actions.showNoteInWindow(
           data.noteCreate.note.documentId,
-          props.windowId
+          props.windowId,
         );
         setIsEditMode(true);
       },

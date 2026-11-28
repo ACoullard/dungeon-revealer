@@ -51,7 +51,7 @@ export const getOptimalDimensions = (
   idealWidth: number,
   idealHeight: number,
   maxWidth: number,
-  maxHeight: number
+  maxHeight: number,
 ) => {
   const ratio = Math.min(maxWidth / idealWidth, maxHeight / idealHeight);
   if (ratio > 1) {

@@ -24,7 +24,7 @@ const IDParts = t.tuple([t.string, t.string, t.string]);
 export const decodeId = flow(
   base64Decode,
   (content: string) => content.split(":"),
-  IDParts.decode
+  IDParts.decode,
 );
 
 export const decodeFirst =
@@ -33,10 +33,10 @@ export const decodeFirst =
     first == null
       ? RT.of(defaultCount)
       : first < 0
-      ? () => () => Promise.reject(new Error("Invalid first argument."))
-      : first > maximumCount
-      ? () => () => Promise.reject(new Error("Invalid first argument."))
-      : RT.of(first);
+        ? () => () => Promise.reject(new Error("Invalid first argument."))
+        : first > maximumCount
+          ? () => () => Promise.reject(new Error("Invalid first argument."))
+          : RT.of(first);
 
 export const buildConnectionObject = <T>(params: {
   listData: T[];

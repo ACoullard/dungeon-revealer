@@ -6,10 +6,10 @@ import type { RecordProxy } from "relay-runtime";
  */
 export const isAbstractGraphQLMemberType = <
   T extends { readonly __typename: string },
-  A extends Exclude<T["__typename"], "%other">
+  A extends Exclude<T["__typename"], "%other">,
 >(
   input: RecordProxy<T>,
-  expectedType: A
+  expectedType: A,
 ): input is RecordProxy<Extract<T, { readonly __typename: A }>> => {
   return input.getValue("__typename") === expectedType;
 };

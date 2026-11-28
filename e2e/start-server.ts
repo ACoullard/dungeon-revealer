@@ -10,7 +10,7 @@ const repoRoot = path.resolve(__dirname, "..");
 
 if (!fs.existsSync(path.join(repoRoot, "build", "index.html"))) {
   console.error(
-    "Missing build/index.html. Run `npm run build:frontend` first."
+    "Missing build/index.html. Run `npm run build:frontend` first.",
   );
   process.exit(1);
 }

@@ -2,7 +2,7 @@ import * as React from "react";
 
 export type ComponentWithPropsTuple<TProps = any> = [
   (props: TProps) => React.ReactElement,
-  TProps
+  TProps,
 ];
 
 type ArrayOrOne<T> = T | Array<T>;
@@ -23,6 +23,6 @@ export const FlatContextProvider = (props: {
       (innerNode, [Component, props]) => (
         <Component {...props}>{innerNode}</Component>
       ),
-      <>{props.children}</>
+      <>{props.children}</>,
     );
 };

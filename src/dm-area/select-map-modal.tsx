@@ -161,7 +161,7 @@ const MapList = (props: {
 }): React.ReactElement => {
   const { data, isLoading, hasNext, loadNext } = usePagination(
     SelectMapModal_MapList_MapsFragment,
-    props.maps
+    props.maps,
   );
   const onScroll = useInvokeOnScrollEnd(() => {
     if (isLoading || !hasNext) {
@@ -207,7 +207,7 @@ const ActiveMap = (props: {
 }): React.ReactElement => {
   const activeMap = useFragment(
     SelectMapModal_ActiveMap_MapFragment,
-    props.activeMap
+    props.activeMap,
   );
 
   return (
@@ -318,8 +318,8 @@ export const SelectMapModal = ({
       () => ({
         titleNeedle: filter,
       }),
-      [filter]
-    )
+      [filter],
+    ),
   );
   const activeMapResponse = useQuery<selectMapModal_ActiveMapQuery>(
     SelectMapModal_ActiveMapQuery,
@@ -327,30 +327,30 @@ export const SelectMapModal = ({
       () => ({
         activeMapId: activeMapId ?? "",
       }),
-      [activeMapId]
+      [activeMapId],
     ),
-    { skip: !activeMapId }
+    { skip: !activeMapId },
   );
 
   const [mapImageRequestUpload] =
     useMutation<selectMapModal_MapImageRequestUploadMutation>(
-      SelectMapModal_MapImageRequestUploadMutation
+      SelectMapModal_MapImageRequestUploadMutation,
     );
   const [mapCreate] = useMutation<selectMapModal_MapCreateMutation>(
-    SelectMapModal_MapCreateMutation
+    SelectMapModal_MapCreateMutation,
   );
   const [mapDelete] = useMutation<selectMapModal_MapDeleteMutation>(
-    SelectMapModal_MapDeleteMutation
+    SelectMapModal_MapDeleteMutation,
   );
   const [mapUpdateTitle] = useMutation<selectMapModal_MapUpdateTitleMutation>(
-    SelectMapModal_MapUpdateTitleMutation
+    SelectMapModal_MapUpdateTitleMutation,
   );
 
   const onChangeFilter = React.useCallback(
     (ev) => {
       setFilterValue(ev.target.value);
     },
-    [setFilterValue]
+    [setFilterValue],
   );
 
   // TODO: find a better way of propagating the inner relay id to his level :)
@@ -483,7 +483,7 @@ export const SelectMapModal = ({
                 onCompleted: () => {
                   setModalState(null);
                   setActiveMapId((activeMapId) =>
-                    activeMapId === mapId ? null : activeMapId
+                    activeMapId === mapId ? null : activeMapId,
                   );
                 },
               });
@@ -513,7 +513,7 @@ export const SelectMapModal = ({
                 {
                   method: "PUT",
                   body: modalState.data.file,
-                }
+                },
               );
 
               if (uploadResponse.status !== 200) {
@@ -522,7 +522,7 @@ export const SelectMapModal = ({
                   "Received invalid response code: " +
                     uploadResponse.status +
                     "\n\n" +
-                    body
+                    body,
                 );
               }
 
@@ -554,7 +554,7 @@ export const SelectMapModal = ({
                     store,
                     mapsConnection,
                     createdMap,
-                    "Map"
+                    "Map",
                   );
 
                   ConnectionHandler.insertEdgeAfter(mapsConnection, edge);
@@ -592,7 +592,7 @@ const CreateNewMapModal = ({
   createMap: (title: string) => void;
 }): React.ReactElement => {
   const [inputValue, setInputValue] = React.useState(() =>
-    extractDefaultTitleFromFileName(file.name)
+    extractDefaultTitleFromFileName(file.name),
   );
   const [error, setError] = React.useState<string | null>("");
 
@@ -601,7 +601,7 @@ const CreateNewMapModal = ({
       setInputValue(ev.target.value);
       setError(null);
     },
-    [setInputValue, setError]
+    [setInputValue, setError],
   );
 
   return (
@@ -660,7 +660,7 @@ const ChangeMapTitleModal: React.FC<{
     (ev) => {
       setInputValue(ev.target.value);
     },
-    [setInputValue]
+    [setInputValue],
   );
   const submit = React.useCallback(() => {
     if (inputValue.trim().length === 0) {

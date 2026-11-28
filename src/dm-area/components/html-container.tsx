@@ -94,7 +94,7 @@ type Template = { content: string; variables: Map<string, Attribute> };
 type TemplateMap = Map<string, Template>;
 
 const transformTemplateExtension = (
-  templateMap: TemplateMap
+  templateMap: TemplateMap,
 ): ShowdownExtension => ({
   type: "lang",
   filter: (text) => {
@@ -116,7 +116,7 @@ const transformTemplateExtension = (
       if (templateAttributes) {
         const templateContents = text.substring(
           startTagMatch.index + matchStringLength,
-          endTagIndex
+          endTagIndex,
         );
         templateMap.set(templateAttributes.id.value.value, {
           content: templateContents.replace(/^\s*/gm, ""),
@@ -134,7 +134,7 @@ const transformTemplateExtension = (
 
 const scopedStyleBlockExtension = (
   selectorScope: string,
-  onCSSNodes: (nodes: Array<string>) => void
+  onCSSNodes: (nodes: Array<string>) => void,
 ): ShowdownExtension => ({
   type: "lang",
   filter: (text) => {
@@ -153,7 +153,7 @@ const scopedStyleBlockExtension = (
 
       const cssStyleSheet = text.substring(
         startTagMatch.index + startTagMatch[1].length,
-        endTagIndex
+        endTagIndex,
       );
 
       text = text.substr(endTagIndex + END_TAG.length);
@@ -305,7 +305,7 @@ export const HtmlContainer = React.memo(
 
     const scope = React.useMemo(
       () => props.scopeHash ?? randomHash(),
-      [props.scopeHash]
+      [props.scopeHash],
     );
     const styleSheet = useUserStyleSheetOrchestrator(scope);
 
@@ -324,7 +324,7 @@ export const HtmlContainer = React.memo(
               transformTemplateExtension(templateMap),
               scopedStyleBlockExtension(
                 `[data-css-scope-hash="${scope}"]`,
-                styleSheet.addRules
+                styleSheet.addRules,
               ),
             ]}
             components={components}
@@ -338,5 +338,5 @@ export const HtmlContainer = React.memo(
         </HtmlContainerStyled>
       </TemplateContext.Provider>
     );
-  }
+  },
 );

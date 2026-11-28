@@ -135,8 +135,8 @@ const GraphQLDiceRollDiceRollNode = t.objectType<
             result.value === object.detail.min
               ? DiceRollType.MIN
               : result.value === object.detail.max
-              ? DiceRollType.MAX
-              : DiceRollType.DEFAULT,
+                ? DiceRollType.MAX
+                : DiceRollType.DEFAULT,
         })),
     }),
   ],
@@ -243,19 +243,19 @@ const GraphQLSharedResourceChatMessageType =
         resolve: (
           input,
           args,
-          context
+          context,
         ): Promise<NotesModule.NoteModelType | ImageModule.ImageModelType> => {
           switch (input.resource.type) {
             case "NOTE": {
               return RT.run(
                 NotesModule.resolveNote(input.resource.id),
-                context
+                context,
               ) as SharedResourceResourceResolveType;
             }
             case "IMAGE": {
               return RT.run(
                 ImageModule.resolveImage(input.resource.id),
-                context
+                context,
               ) as SharedResourceResourceResolveType;
             }
           }

@@ -101,7 +101,7 @@ const applyPropertyAllowListPLugin = (): Plugin => ({
     }
 
     declarationNode.replaceWith(
-      new helpers.Comment({ text: `REDACTED '${declarationNode.prop}'.` })
+      new helpers.Comment({ text: `REDACTED '${declarationNode.prop}'.` }),
     );
   },
 });
@@ -128,7 +128,7 @@ export const processUserStyleSheet =
   (css: string): Promise<Array<string>> =>
     postcss(
       prefixRulesPlugin(opts.selectorScope),
-      applyPropertyAllowListPLugin()
+      applyPropertyAllowListPLugin(),
     )
       .process(css, { from: undefined })
       .then((result) => result.root.nodes.map((node) => stringifyAst(node)));

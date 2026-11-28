@@ -20,7 +20,6 @@ jobs:
           echo "COMMIT_SHORT=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
           echo "DOCKER_REPO=ghcr.io/${{ github.repository }}" >> $GITHUB_ENV
 
-
       - name: Use Node.js 16.x
         uses: actions/setup-node@v3
         with:
@@ -69,7 +68,7 @@ jobs:
             ${{ env.DOCKER_REPO }}:dev
             ${{ env.DOCKER_REPO }}:${{ env.COMMIT }}
             ${{ env.DOCKER_REPO }}:${{ env.COMMIT_SHORT }}
-          # NOTE: the image source label below is required to make an image 
+          # NOTE: the image source label below is required to make an image
           # publicly accessible in the Github Container Registry.
           labels: |
             org.opencontainers.image.source="https://github.com/${{ github.repository }}"
@@ -106,7 +105,7 @@ jobs:
             ${{ env.DOCKER_REPO }}:stable
             ${{ env.DOCKER_REPO }}:latest
             ${{ env.DOCKER_REPO }}:${{ env.GH_TAG }}
-          # NOTE: the image source label below is required to make an image 
+          # NOTE: the image source label below is required to make an image
           # publicly accessible in the Github Container Registry.
           labels: |
             org.opencontainers.image.source="https://github.com/${{ github.repository }}"

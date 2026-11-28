@@ -30,7 +30,7 @@ export type TokenImageType = db.TokenImageType;
 export const getTokenById = (id: string) =>
   pipe(
     checkAuthenticated(),
-    RT.chainW(() => db.getTokenById(parseInt(id, 10)))
+    RT.chainW(() => db.getTokenById(parseInt(id, 10))),
   );
 
 export const isTypeOfTokenImage = db.TokenImageModel.is;
@@ -66,8 +66,7 @@ export type RequestTokenImageUploadUrl = {
 };
 
 export type RequestTokenImageUploadResult =
-  | RequestTokenImageUploadDuplicate
-  | RequestTokenImageUploadUrl;
+  RequestTokenImageUploadDuplicate | RequestTokenImageUploadUrl;
 
 export const requestTokenImageUpload = (params: {
   sha256: string;
@@ -89,10 +88,10 @@ export const requestTokenImageUpload = (params: {
                 ({
                   type: "Url" as const,
                   uploadUrl,
-                } as RequestTokenImageUploadResult)
-            )
-          )
-    )
+                }) as RequestTokenImageUploadResult,
+            ),
+          ),
+    ),
   );
 
 export const createTokenImageUploadRequestUrl = (params: {
@@ -115,9 +114,9 @@ export const createTokenImageUploadRequestUrl = (params: {
       deps.tokenImageUploadRegister.set(params.sha256, record);
       return () =>
         Promise.resolve(
-          `${deps.publicUrl}/files/token-image/${params.sha256}.${params.extension}`
+          `${deps.publicUrl}/files/token-image/${params.sha256}.${params.extension}`,
         );
-    })
+    }),
   );
 
 const buildTokenImagePath = (fileStoragePath: string) =>
@@ -133,8 +132,7 @@ export type CreateTokenImageFailure = {
 };
 
 export type CreateTokenImageResult =
-  | CreateTokenImageSuccess
-  | CreateTokenImageFailure;
+  CreateTokenImageSuccess | CreateTokenImageFailure;
 
 export const createTokenImage = (params: {
   title: string;
@@ -156,8 +154,8 @@ export const createTokenImage = (params: {
           fs.pathExists(
             join(
               buildTokenImagePath(deps.fileStoragePath),
-              `${record.sha256}.${record.fileExtension}`
-            )
+              `${record.sha256}.${record.fileExtension}`,
+            ),
           ),
         RT.fromTask,
         RT.chainW((exists) =>
@@ -173,22 +171,22 @@ export const createTokenImage = (params: {
                   RT.of({
                     type: "Success",
                     tokenImageId,
-                  } as CreateTokenImageResult)
+                  } as CreateTokenImageResult),
                 ),
-                RT.flatten
+                RT.flatten,
               )
             : RT.of({
                 type: "Failure",
-              } as CreateTokenImageResult)
-        )
+              } as CreateTokenImageResult),
+        ),
       );
-    })
+    }),
   );
 
 export const getPaginatedTokenImages = (
-  args: db.GetPaginatedTokenImagesParameter
+  args: db.GetPaginatedTokenImagesParameter,
 ) =>
   pipe(
     checkAdmin(),
-    RT.chainW(() => db.getPaginatedTokenImages(args))
+    RT.chainW(() => db.getPaginatedTokenImages(args)),
   );

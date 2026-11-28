@@ -35,39 +35,39 @@ type Dependencies = {
 const getTimestamp = () => new Date().getTime();
 
 export const decodeNote: (
-  input: unknown
+  input: unknown,
 ) => E.Either<DecodeError, NoteModelType> = flow(
   t.UnknownRecord.decode,
   E.map(camelCaseKeys),
-  E.chain(NoteModel.decode)
+  E.chain(NoteModel.decode),
 );
 
 const MaybeUnknownRecord = t.union(
   [t.null, t.undefined, t.UnknownRecord],
-  "MaybeUnknownRecord"
+  "MaybeUnknownRecord",
 );
 
 export const decodeMaybeNote: (
-  input: unknown
+  input: unknown,
 ) => E.Either<DecodeError, NoteModelType | null> = flow(
   MaybeUnknownRecord.decode,
   E.chain((value) =>
-    value == null ? E.right(null) : NoteModel.decode(camelCaseKeys(value))
-  )
+    value == null ? E.right(null) : NoteModel.decode(camelCaseKeys(value)),
+  ),
 );
 
 const decodeNoteList: (
-  input: unknown
+  input: unknown,
 ) => E.Either<DecodeError, NodeModelListType> = flow(
   t.UnknownArray.decode,
   E.chain((arr) =>
-    A.sequence(E.either)(arr.map((element) => decodeNote(element)))
-  )
+    A.sequence(E.either)(arr.map((element) => decodeNote(element))),
+  ),
 );
 
 export const getNoteById =
   (
-    id: string
+    id: string,
   ): RTE.ReaderTaskEither<Dependencies, DecodeError, NoteModelType> =>
   ({ db }) =>
     pipe(
@@ -87,16 +87,16 @@ export const getNoteById =
         WHERE
           "id" = ?;
       `,
-            id
+            id,
           ),
-        E.toError
+        E.toError,
       ),
-      TE.chainW(flow(decodeNote, TE.fromEither))
+      TE.chainW(flow(decodeNote, TE.fromEither)),
     );
 
 export const getMaybeNoteById =
   (
-    id: string
+    id: string,
   ): RTE.ReaderTaskEither<Dependencies, DecodeError, NoteModelType | null> =>
   ({ db }) =>
     pipe(
@@ -116,11 +116,11 @@ export const getMaybeNoteById =
           WHERE
             "id" = ?;
         `,
-            id
+            id,
           ),
-        E.toError
+        E.toError,
       ),
-      TE.chainW(flow(decodeMaybeNote, TE.fromEither))
+      TE.chainW(flow(decodeMaybeNote, TE.fromEither)),
     );
 
 export const getPaginatedNotes =
@@ -159,7 +159,7 @@ export const getPaginatedNotes =
                 ? `("created_at" < $last_created_at OR ("created_at" = $last_created_at AND "id" < $last_id))`
                 : null,
               params.onlyEntryPoints ? `"is_entry_point" = 1` : null,
-              params.onlyPublic ? `"type" = 'public'` : null
+              params.onlyPublic ? `"type" = 'public'` : null,
             )}
             ORDER BY
               "created_at" DESC,
@@ -171,11 +171,11 @@ export const getPaginatedNotes =
               $last_created_at: params.cursor?.lastCreatedAt,
               $last_id: params.cursor?.lastId,
               $first: params.first,
-            }
+            },
           ),
-        E.toError
+        E.toError,
       ),
-      TE.chainW(flow(decodeNoteList, TE.fromEither))
+      TE.chainW(flow(decodeNoteList, TE.fromEither)),
     );
 
 export const deleteNote =
@@ -192,7 +192,7 @@ export const deleteNote =
         `,
           {
             $id: noteId,
-          }
+          },
         );
         await db.run(
           /* SQL */ `
@@ -204,10 +204,10 @@ export const deleteNote =
         `,
           {
             $id: noteId,
-          }
+          },
         );
       }, E.toError),
-      TE.map(() => noteId)
+      TE.map(() => noteId),
     );
 
 export const updateOrInsertNote =
@@ -250,7 +250,7 @@ export const updateOrInsertNote =
             $is_entry_point: BooleanFromNumber.encode(record.isEntryPoint),
             $created_at: getTimestamp(),
             $updated_at: getTimestamp(),
-          }
+          },
         );
 
         await db.run(
@@ -274,10 +274,10 @@ export const updateOrInsertNote =
             $title: record.title,
             $sanitized_content: record.sanitizedContent,
             $access: record.access,
-          }
+          },
         );
       }, E.toError),
-      TE.map(() => record.id)
+      TE.map(() => record.id),
     );
 
 export const NoteSearchMatch = t.type(
@@ -286,7 +286,7 @@ export const NoteSearchMatch = t.type(
     title: t.string,
     preview: t.string,
   },
-  "SearchMatch"
+  "SearchMatch",
 );
 
 export type NoteSearchMatchType = t.TypeOf<typeof NoteSearchMatch>;
@@ -296,22 +296,22 @@ type NoteSearchMatchListType = Array<NoteSearchMatchType>;
 const decodeNoteSearchMatch = flow(
   t.UnknownRecord.decode,
   E.map(camelCaseKeys),
-  E.chain(NoteSearchMatch.decode)
+  E.chain(NoteSearchMatch.decode),
 );
 
 export const decodeNoteSearchMatchList: (
-  input: unknown
+  input: unknown,
 ) => E.Either<DecodeError, NoteSearchMatchListType> = flow(
   t.UnknownArray.decode,
   E.chain((arr) =>
-    A.sequence(E.either)(arr.map((element) => decodeNoteSearchMatch(element)))
-  )
+    A.sequence(E.either)(arr.map((element) => decodeNoteSearchMatch(element))),
+  ),
 );
 
 export const searchNotes =
   (
     query: string,
-    onlyPublic: boolean
+    onlyPublic: boolean,
   ): RTE.ReaderTaskEither<Dependencies, DecodeError, NoteSearchMatchListType> =>
   ({ db }) =>
     pipe(
@@ -335,9 +335,9 @@ export const searchNotes =
               $query: `(title:"${query}" OR (title:"${query}"* OR content:"${query}"*))${
                 onlyPublic ? ` AND access:"public"` : ""
               }`,
-            }
+            },
           ),
-        E.toError
+        E.toError,
       ),
-      TE.chainW(flow(decodeNoteSearchMatchList, TE.fromEither))
+      TE.chainW(flow(decodeNoteSearchMatchList, TE.fromEither)),
     );

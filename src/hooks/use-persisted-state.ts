@@ -7,7 +7,7 @@ export type PersistedStateModel<T = unknown> = {
 
 export const usePersistedState = <T = unknown>(
   name: string,
-  model: PersistedStateModel<T>
+  model: PersistedStateModel<T>,
 ) => {
   const [value, setValue] = React.useState(() => {
     const rawValue = window.localStorage.getItem(name);

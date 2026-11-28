@@ -36,7 +36,7 @@ const useChatHistory = (size = 10): [string[], (text: string) => void] => {
         return newData;
       });
     },
-    [size]
+    [size],
   );
 
   return [data, pushValue];
@@ -53,7 +53,7 @@ export const ChatTextArea: React.FC<{}> = () => {
     (ev: React.ChangeEvent<HTMLTextAreaElement>) => {
       setValue(ev.currentTarget.value);
     },
-    []
+    [],
   );
 
   const onSubmit = React.useCallback(() => {
@@ -73,7 +73,7 @@ export const ChatTextArea: React.FC<{}> = () => {
         ev.preventDefault();
       }
     },
-    [onSubmit, chatHistory, value]
+    [onSubmit, chatHistory, value],
   );
 
   const onKeyDown = React.useCallback(
@@ -91,7 +91,7 @@ export const ChatTextArea: React.FC<{}> = () => {
       }
       ev.stopPropagation();
     },
-    [value]
+    [value],
   );
 
   return (

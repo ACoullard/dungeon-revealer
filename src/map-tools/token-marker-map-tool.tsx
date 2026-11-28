@@ -40,7 +40,7 @@ type TokenMarkerContextValue = {
 
 export const TokenMarkerContext = React.createContext<TokenMarkerContextValue>(
   // TODO: use context that throws if no value is provided.
-  undefined as any
+  undefined as any,
 );
 
 const createDefaultTokenMarkerState = (): TokenMarkerState => ({
@@ -68,12 +68,12 @@ const tokenMarkerPersistedStateModel: PersistedStateModel<TokenMarkerState> = {
         if (value !== null) {
           console.log(
             "Error occurred while trying to decode value.\n" +
-              JSON.stringify(err, null, 2)
+              JSON.stringify(err, null, 2),
           );
         }
 
         return createDefaultTokenMarkerState();
-      }, identity)
+      }, identity),
     ),
 };
 
@@ -83,7 +83,7 @@ export const TokenMarkerContextProvider = (props: {
 }): React.ReactElement => {
   const [state, setState] = usePersistedState(
     "tokenMarkerMapToolSettings",
-    tokenMarkerPersistedStateModel
+    tokenMarkerPersistedStateModel,
   );
   return (
     <TokenMarkerContext.Provider
@@ -110,7 +110,7 @@ export const TokenMarkerMapTool: MapTool = {
 
     const [addToken] =
       useMutation<tokenMarkerMapToolMapTokeMapTokenAddManyMutation>(
-        TokenMarkerMapToolMapTokenAddManyMutation
+        TokenMarkerMapToolMapTokenAddManyMutation,
       );
 
     props.useMapGesture({
@@ -178,7 +178,7 @@ export const TokenMarkerMapTool: MapTool = {
         position={props.mapContext.pointerPosition}
         scale={tokenMarkerContext.state.tokenRadius.to((radius) => {
           const [width] = props.mapContext.helper.vector.canvasToThree(
-            props.mapContext.helper.vector.imageToCanvas([radius, radius])
+            props.mapContext.helper.vector.imageToCanvas([radius, radius]),
           );
 
           return [width, width, width];

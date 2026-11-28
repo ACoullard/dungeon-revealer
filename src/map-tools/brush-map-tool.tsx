@@ -56,10 +56,10 @@ export const brushToolStateModel: PersistedStateModel<BrushToolState> = {
       E.fold((err) => {
         console.log(
           "Error occurred while trying to decode value.\n" +
-            JSON.stringify(err, null, 2)
+            JSON.stringify(err, null, 2),
         );
         return createDefaultValue();
-      }, identity)
+      }, identity),
     ),
 };
 
@@ -79,7 +79,7 @@ export type BrushToolContextValue = {
 
 export const BrushToolContext = React.createContext<BrushToolContextValue>(
   // TODO: use context that throw error if value is not provided
-  undefined as any
+  undefined as any,
 );
 
 export const Square = (props: {
@@ -88,12 +88,12 @@ export const Square = (props: {
   color: string;
 }): React.ReactElement => {
   const [initialWidth] = React.useState(() =>
-    isAnimatableValue(props.width) ? props.width.get() : props.width
+    isAnimatableValue(props.width) ? props.width.get() : props.width,
   );
 
   const points = React.useMemo(() => {
     const points = calculateSquareCoordinates([0, 0], initialWidth).map(
-      (p) => [...p, 0] as [number, number, number]
+      (p) => [...p, 0] as [number, number, number],
     );
     points.push(points[0]);
     return points;
@@ -127,7 +127,7 @@ const Circle = (props: {
   position: MaybeAnimatableValue<[number, number, number]>;
 }) => {
   const [initialRadius] = React.useState(() =>
-    isAnimatableValue(props.radius) ? props.radius.get() : props.radius
+    isAnimatableValue(props.radius) ? props.radius.get() : props.radius,
   );
 
   const radius = isAnimatableValue(props.radius) ? initialRadius : props.radius;
@@ -166,7 +166,7 @@ export const BrushToolContextProvider = (props: {
     () => ({
       onDrawEnd: props.onDrawEnd,
     }),
-    [props.onDrawEnd]
+    [props.onDrawEnd],
   );
 
   const value = React.useMemo(
@@ -175,7 +175,7 @@ export const BrushToolContextProvider = (props: {
       setState,
       handlers,
     }),
-    [state, handlers]
+    [state, handlers],
   );
 
   return (
@@ -212,7 +212,7 @@ export const BrushMapTool: MapTool = {
           brushContext.state.brushShape,
           brushContext.state.brushSize.get(),
           props.mapContext.helper.coordinates.threeToCanvas(position),
-          canvasContext!
+          canvasContext!,
         );
         props.mapContext.fogTexture.needsUpdate = true;
         localState.lastPointerPosition = position;
@@ -241,10 +241,10 @@ export const BrushMapTool: MapTool = {
             brushContext.state.brushShape,
             brushContext.state.brushSize.get(),
             props.mapContext.helper.coordinates.threeToCanvas(
-              localState.lastPointerPosition
+              localState.lastPointerPosition,
             ),
             props.mapContext.helper.coordinates.threeToCanvas(position),
-            canvasContext
+            canvasContext,
           );
           props.mapContext.fogTexture.needsUpdate = true;
           localState.lastPointerPosition = position;
@@ -281,7 +281,7 @@ export const BrushMapTool: MapTool = {
               (radius) =>
                 (radius * props.mapContext.dimensions.width) /
                 props.mapContext.fogCanvas.width /
-                2
+                2,
             )}
           />
         );
@@ -292,7 +292,7 @@ export const BrushMapTool: MapTool = {
             width={brushContext.state.brushSize.to(
               (value) =>
                 (value * props.mapContext.dimensions.width) /
-                props.mapContext.fogCanvas.width
+                props.mapContext.fogCanvas.width,
             )}
             position={props.mapContext.pointerPosition}
             color="red"

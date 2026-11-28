@@ -14,7 +14,7 @@ type Vector2D = [number, number];
 
 const setCompositeMode = (
   fogMode: FogMode,
-  context: CanvasRenderingContext2D
+  context: CanvasRenderingContext2D,
 ): void => {
   switch (fogMode) {
     case FogMode.clear: {
@@ -33,7 +33,7 @@ export const applyInitialFog = (
   brushShape: BrushShape,
   brushSize: number,
   coordinates: Vector2D,
-  context: CanvasRenderingContext2D
+  context: CanvasRenderingContext2D,
 ) => {
   context.lineWidth = 2;
   setCompositeMode(fogMode, context);
@@ -47,7 +47,7 @@ export const applyInitialFog = (
         brushSize / 2,
         0,
         Math.PI * 2,
-        true
+        true,
       );
       break;
     }
@@ -56,7 +56,7 @@ export const applyInitialFog = (
         coordinates[0] - brushSize / 2,
         coordinates[1] - brushSize / 2,
         brushSize,
-        brushSize
+        brushSize,
       );
       break;
     }
@@ -68,7 +68,7 @@ export const applyFogRectangle = (
   fogMode: FogMode,
   p1: Vector2D,
   p2: Vector2D,
-  context: CanvasRenderingContext2D
+  context: CanvasRenderingContext2D,
 ) => {
   setCompositeMode(fogMode, context);
   context.beginPath();
@@ -78,7 +78,7 @@ export const applyFogRectangle = (
 
 export const midBetweenPoints = (
   point1: Vector2D,
-  point2: Vector2D
+  point2: Vector2D,
 ): Vector2D => [
   point1[0] + (point2[0] - point1[0]) / 2,
   point1[1] + (point2[1] - point1[1]) / 2,
@@ -90,7 +90,7 @@ export const applyFog = (
   brushSize: number,
   from: Vector2D,
   to: Vector2D,
-  context: CanvasRenderingContext2D
+  context: CanvasRenderingContext2D,
 ) => {
   setCompositeMode(fogMode, context);
   switch (brushShape) {
@@ -104,7 +104,7 @@ export const applyFog = (
         from[0],
         from[1],
         midCoordinates[0],
-        midCoordinates[1]
+        midCoordinates[1],
       );
       context.lineTo(to[0], to[1]);
       context.stroke();
@@ -134,7 +134,7 @@ export const applyFog = (
         to[0] - brushSize / 2,
         to[1] - brushSize / 2,
         brushSize,
-        brushSize
+        brushSize,
       );
 
       const optimalPoints = calculateOptimalRhombus(from, to, brushSize);
@@ -152,7 +152,7 @@ export const applyFog = (
 const calculateOptimalRhombus = (
   from: Vector2D,
   to: Vector2D,
-  width: number
+  width: number,
 ) => {
   const midCoordinates = midBetweenPoints(from, to);
   const fromSquareCoordinates = calculateSquareCoordinates(from, width);
@@ -239,7 +239,7 @@ type SquareCoordinates2D = [Vector2D, Vector2D, Vector2D, Vector2D];
 
 export const calculateSquareCoordinates = (
   center: Vector2D,
-  width: number
+  width: number,
 ): SquareCoordinates2D => {
   // Corners
   // 1 - bottom left

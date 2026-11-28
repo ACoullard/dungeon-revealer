@@ -53,7 +53,7 @@ export const TokenImageCropper = (props: {
       | {
           type: "TokenImage";
           tokenImageId: string;
-        }
+        },
   ) => unknown;
   onClose: () => void;
 }): React.ReactElement => {
@@ -61,14 +61,14 @@ export const TokenImageCropper = (props: {
   const [zoom, setZoom] = React.useState(1);
   const [rotation, setRotation] = React.useState(0);
   const [croppedAreaPixels, setCroppedAreaPixels] = React.useState<Area | null>(
-    null
+    null,
   );
   const [title, setTitle] = React.useState(props.initialImageTitle);
   const data = useQuery<tokenImageCropper_TokenLibraryImagesQuery>(
     TokenLibraryImagesQuery,
     useStaticRef(() => ({
       sourceImageSha256: props.sourceImageHash,
-    }))
+    })),
   );
 
   const windowDimensions = useWindowDimensions();
@@ -321,7 +321,7 @@ export const TokenImageCropper = (props: {
                   const file = await cropImage(
                     props.imageUrl,
                     croppedAreaPixels,
-                    rotation
+                    rotation,
                   );
                   props.onConfirm({ type: "File", file, title });
                 }}
@@ -359,7 +359,7 @@ const cropImage = async (imageUrl: string, crop: Area, rotation: number) => {
   ctx.drawImage(
     image,
     safeArea / 2 - image.width * 0.5,
-    safeArea / 2 - image.height * 0.5
+    safeArea / 2 - image.height * 0.5,
   );
   const data = ctx.getImageData(0, 0, safeArea, safeArea);
 
@@ -371,7 +371,7 @@ const cropImage = async (imageUrl: string, crop: Area, rotation: number) => {
   ctx.putImageData(
     data,
     Math.round(0 - safeArea / 2 + image.width * 0.5 - crop.x),
-    Math.round(0 - safeArea / 2 + image.height * 0.5 - crop.y)
+    Math.round(0 - safeArea / 2 + image.height * 0.5 - crop.y),
   );
 
   return await new Promise<File>((resolve, reject) => {

@@ -13,7 +13,7 @@ const ImageModel = io.type(
     id: io.string,
     url: io.string,
   },
-  "Image"
+  "Image",
 );
 
 export const isTypeOfImage = ImageModel.is;
@@ -27,8 +27,8 @@ export const decodeImageId = flow(
   E.chainW(([, type, id]) =>
     type === IMAGE_URI
       ? E.right(id)
-      : E.left(new Error(`Invalid type '${type}'.`))
-  )
+      : E.left(new Error(`Invalid type '${type}'.`)),
+  ),
 );
 
 export const resolveImage = (id: string) =>
@@ -37,7 +37,7 @@ export const resolveImage = (id: string) =>
       id: id,
       url: `/images/${id}`,
     }),
-    RTE.fold(() => RT.of(null), RT.of)
+    RTE.fold(() => RT.of(null), RT.of),
   );
 
 export const GraphQLImageType = t.objectType<ImageModelType>({

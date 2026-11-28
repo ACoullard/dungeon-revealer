@@ -62,7 +62,7 @@ export const useShowSelectNoteModal = () => {
             onSelectNote(documentId);
           }}
           onClose={close}
-        />
+        />,
       );
     }, []),
   ] as const;
@@ -74,7 +74,7 @@ const ActiveNoteRenderer = (props: {
 }): React.ReactElement | null => {
   const query = useQuery<selectNoteModal_ActiveContentQuery>(
     SelectNoteModal_ActiveContentQuery,
-    { documentId: props.activeNoteDocumentId }
+    { documentId: props.activeNoteDocumentId },
   );
 
   if (query.error || !query?.data?.note) {
@@ -99,7 +99,7 @@ export const SelectNoteModal: React.FC<{
 }> = (props) => {
   const sideBarData = useQuery<selectNoteModal_NotesQuery>(
     SelectNoteModal_ReferenceQuery,
-    {}
+    {},
   );
   const [activeNoteId, setActiveNoteId] = React.useState<{
     id: string;

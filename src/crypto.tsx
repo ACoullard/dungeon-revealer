@@ -10,7 +10,7 @@ const generateHexFromUint8Array = (arr: Uint8Array) =>
 
 const generateSHA256HashNative = async (
   crypto: SubtleCrypto,
-  arrayBuffer: ArrayBuffer
+  arrayBuffer: ArrayBuffer,
 ) => {
   const buf = await crypto.digest("SHA-256", arrayBuffer);
   return new Uint8Array(buf);

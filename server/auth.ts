@@ -15,8 +15,8 @@ export const requireAdmin = () =>
       (d) => () => () =>
         isAdmin(d.session.role)
           ? Promise.resolve(undefined)
-          : Promise.reject(new Error("Insufficient permissions."))
-    )
+          : Promise.reject(new Error("Insufficient permissions.")),
+    ),
   );
 
 export const requireAuth = () =>
@@ -26,6 +26,6 @@ export const requireAuth = () =>
       (d) => () => () =>
         d.session.role === "unauthenticated"
           ? Promise.reject(new Error("Unauthenticated access."))
-          : Promise.resolve(undefined)
-    )
+          : Promise.resolve(undefined),
+    ),
   );

@@ -20,5 +20,5 @@ const levaTheme = {
 };
 
 export const ThemedLevaPanel = (
-  props: React.ComponentProps<typeof LevaPanel>
+  props: React.ComponentProps<typeof LevaPanel>,
 ) => <LevaPanel {...props} theme={levaTheme} />;

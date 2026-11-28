@@ -6,7 +6,7 @@ export const isRGBColor = (input: string): boolean =>
 
 export const isRGBAColor = (input: string): boolean =>
   /^rgba\( *[0-9]{1,3} *, *[0-9]{1,3} *, *[0-9]{1,3} *, *\d+(\.\d*)? *\)/.test(
-    input
+    input,
   );
 
 export const isColor = (input: string): boolean =>

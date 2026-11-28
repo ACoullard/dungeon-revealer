@@ -38,10 +38,10 @@ export const updateManyMapToken = (params: {
           isMovableByPlayers: params.props.isMovableByPlayers,
           tokenImageId: params.props.tokenImageId,
           rotation: params.props.rotation,
-        })
+        }),
     ),
     RT.chainW(() => invalidateResourcesRT([`Map:${params.mapId}`])),
-    RT.map(() => null)
+    RT.map(() => null),
   );
 
 export const removeManyMapToken = (params: {
@@ -53,10 +53,10 @@ export const removeManyMapToken = (params: {
     RT.chainW(() => RT.ask<MapsDependency>()),
     RT.chainW(
       (deps) => () => () =>
-        deps.maps.removeTokensById(params.mapId, params.tokenIds)
+        deps.maps.removeTokensById(params.mapId, params.tokenIds),
     ),
     RT.chainW(() => invalidateResourcesRT([`Map:${params.mapId}`])),
-    RT.map(() => null)
+    RT.map(() => null),
   );
 
 export const addManyMapToken = (params: {
@@ -78,10 +78,11 @@ export const addManyMapToken = (params: {
     auth.requireAdmin(),
     RT.chainW(() => RT.ask<MapsDependency>()),
     RT.chainW(
-      (deps) => () => () => deps.maps.addTokens(params.mapId, params.tokenProps)
+      (deps) => () => () =>
+        deps.maps.addTokens(params.mapId, params.tokenProps),
     ),
     RT.chainW(() => invalidateResourcesRT([`Map:${params.mapId}`])),
-    RT.map(() => null)
+    RT.map(() => null),
   );
 
 export const getPaginatedMaps = (params: {
@@ -108,7 +109,7 @@ export const getPaginatedMaps = (params: {
       if (params.titleNeedle) {
         const titleNeedle = params.titleNeedle.toLowerCase();
         allMaps = allMaps.filter((map) =>
-          map.title.toLowerCase().includes(titleNeedle)
+          map.title.toLowerCase().includes(titleNeedle),
         );
       }
       let index = -1;
@@ -122,7 +123,7 @@ export const getPaginatedMaps = (params: {
 
       const batch = allMaps.slice(index, index + params.first);
       return batch;
-    })
+    }),
   );
 
 type MapImageUploadRegisterRecord = {
@@ -173,7 +174,7 @@ export const createMapImageUploadUrl = (params: {
         uploadUrl: `${deps.publicUrl}/files/map-image/${key}.${params.extension}`,
         id: key,
       };
-    })
+    }),
   );
 
 export type MapCreateError = {
@@ -198,7 +199,7 @@ export const mapCreate = (params: {
   pipe(
     auth.requireAdmin(),
     RT.chainW(() =>
-      RT.ask<MapImageUploadRegisterDependency & MapsDependency>()
+      RT.ask<MapImageUploadRegisterDependency & MapsDependency>(),
     ),
     RT.chain((deps) => () => async (): Promise<MapCreateResult> => {
       const record = deps.mapImageUploadRegister.get(params.mapImageUploadId);
@@ -211,7 +212,7 @@ export const mapCreate = (params: {
 
       const filePath = path.join(
         buildMapImagePath(deps.fileStoragePath),
-        `${record.id}.${record.fileExtension}`
+        `${record.id}.${record.fileExtension}`,
       );
 
       if (false === (await fs.pathExists(filePath))) {
@@ -233,14 +234,14 @@ export const mapCreate = (params: {
         type: "success",
         createdMap,
       };
-    })
+    }),
   );
 
 export const mapDelete = (params: { mapId: string }) =>
   pipe(
     auth.requireAdmin(),
     RT.chainW(() => RT.ask<MapsDependency>()),
-    RT.chain((deps) => () => () => deps.maps.deleteMap(params.mapId))
+    RT.chain((deps) => () => () => deps.maps.deleteMap(params.mapId)),
   );
 
 export type MapUpdateTitleResult = {
@@ -253,15 +254,15 @@ export const mapUpdateTitle = (params: { mapId: string; newTitle: string }) =>
     RT.chainW(() => RT.ask<MapsDependency>()),
     RT.chain(
       (deps) => () => () =>
-        deps.maps.updateMapSettings(params.mapId, { title: params.newTitle })
+        deps.maps.updateMapSettings(params.mapId, { title: params.newTitle }),
     ),
     RT.chainW((map) =>
       pipe(
         invalidateResourcesRT([`Map:${map.id}`]),
-        RT.map(() => map)
-      )
+        RT.map(() => map),
+      ),
     ),
-    RT.map((updatedMap): MapUpdateTitleResult => ({ updatedMap }))
+    RT.map((updatedMap): MapUpdateTitleResult => ({ updatedMap })),
   );
 
 export type MapUpdateGridResult = {
@@ -283,15 +284,15 @@ export const mapUpdateGrid = (params: {
           grid: params.grid ? params.grid : null,
           showGrid: params.showGrid,
           showGridToPlayers: params.showGridToPlayers,
-        })
+        }),
     ),
     RT.chainW((map) =>
       pipe(
         invalidateResourcesRT([`Map:${map.id}`]),
-        RT.map(() => map)
-      )
+        RT.map(() => map),
+      ),
     ),
-    RT.map((updatedMap): MapUpdateTitleResult => ({ updatedMap }))
+    RT.map((updatedMap): MapUpdateTitleResult => ({ updatedMap })),
   );
 
 export const getActiveMap = () =>
@@ -304,14 +305,14 @@ export const getActiveMap = () =>
         return deps.maps.get(currentMapId);
       }
       return null;
-    })
+    }),
   );
 
 export const getMapById = (params: { mapId: string }) =>
   pipe(
     auth.requireAdmin(),
     RT.chainW(() => RT.ask<MapsDependency>()),
-    RT.chain((deps) => () => async () => deps.maps.get(params.mapId))
+    RT.chain((deps) => () => async () => deps.maps.get(params.mapId)),
   );
 
 export const setActiveMap = (params: { activeMapId: string }) =>
@@ -320,9 +321,9 @@ export const setActiveMap = (params: { activeMapId: string }) =>
     RT.chainW(() => RT.ask<SettingsDependency>()),
     RT.chain(
       (deps) => () => async () =>
-        deps.settings.set("currentMapId", params.activeMapId)
+        deps.settings.set("currentMapId", params.activeMapId),
     ),
-    RT.map(() => true)
+    RT.map(() => true),
   );
 
 export type MapPing = {

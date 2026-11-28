@@ -15,7 +15,7 @@ test("notes created with 1.17.1 are found by full text search", async ({
   await openNotes(page);
   await page.getByPlaceholder("Search Note").fill("waterfall");
   await expect(
-    page.getByRole("button", { name: goblinLairNote.title })
+    page.getByRole("button", { name: goblinLairNote.title }),
   ).toBeVisible();
 });
 

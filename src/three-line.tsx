@@ -26,7 +26,7 @@ export type ThreeLine2 = Line2;
  */
 export const ThreeLine = React.forwardRef<Line2, LineProps>(function Line(
   { points, color = "black", vertexColors, lineWidth, dashed, ...rest },
-  ref
+  ref,
 ) {
   const [line2] = React.useState(() => new Line2());
   const [lineMaterial] = React.useState(() => new LineMaterial());
@@ -39,7 +39,7 @@ export const ThreeLine = React.forwardRef<Line2, LineProps>(function Line(
 
     if (vertexColors) {
       const cValues = vertexColors.map((c) =>
-        c instanceof Color ? c.toArray() : c
+        c instanceof Color ? c.toArray() : c,
       );
       geom.setColors(cValues.flat());
     }

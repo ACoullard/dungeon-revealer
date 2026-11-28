@@ -74,7 +74,7 @@ export const ContextMenuRenderer = (props: {
       }
       return hits;
     },
-    [map.tokens]
+    [map.tokens],
   );
 
   const { state, copyContent, showContextMenu, setCopyContent } =
@@ -83,11 +83,11 @@ export const ContextMenuRenderer = (props: {
 
   const [mapTokenDeleteMany] =
     useMutation<mapContextMenuRendererMapTokenRemoveManyMutation>(
-      MapContextMenuRendererMapTokenRemoveManyMutation
+      MapContextMenuRendererMapTokenRemoveManyMutation,
     );
   const [mapTokenAddMany] =
     useMutation<mapContextMenuRendererMapTokenAddManyMutation>(
-      MapContextMenuRendererMapTokenAddManyMutation
+      MapContextMenuRendererMapTokenAddManyMutation,
     );
 
   if (state === null) {

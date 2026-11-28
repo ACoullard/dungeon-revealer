@@ -100,7 +100,7 @@ const ChatWindow = styled.div`
 
 export const useChatSoundsAndUnreadCount = (
   chatState: "hidden" | "show",
-  isLoggedIn: boolean
+  isLoggedIn: boolean,
 ) => {
   const [hasUnreadMessages, setHasUnreadMessages] = React.useState(false);
   const [playDiceRollSound] = useSound(diceRollSound, {
@@ -137,7 +137,7 @@ export const useChatSoundsAndUnreadCount = (
 
           if (
             data.chatMessagesAdded.messages.some(
-              (message) => message.containsDiceRoll === true
+              (message) => message.containsDiceRoll === true,
             )
           ) {
             mode = "dice-roll-message";
@@ -161,12 +161,12 @@ export const useChatSoundsAndUnreadCount = (
         }
       },
     })),
-    { skip: isLoggedIn === false }
+    { skip: isLoggedIn === false },
   );
 
   return [hasUnreadMessages, () => setHasUnreadMessages(false)] as [
     boolean,
-    () => void
+    () => void,
   ];
 };
 
@@ -182,7 +182,7 @@ export const Chat: React.FC<{
       updater: (store) => {
         const chat = ConnectionHandler.getConnection(
           store.getRoot(),
-          "chatMessages_chat"
+          "chatMessages_chat",
         );
 
         const records = store
@@ -195,12 +195,12 @@ export const Chat: React.FC<{
             store,
             chat,
             chatMessage,
-            "ChatMessage"
+            "ChatMessage",
           );
           ConnectionHandler.insertEdgeAfter(chat, edge);
         }
       },
-    }))
+    })),
   );
 
   useSubscription<chatUserUpdateSubscription>(
@@ -210,7 +210,7 @@ export const Chat: React.FC<{
       updater: (store) => {
         const users = ConnectionHandler.getConnection(
           store.getRoot(),
-          "chatUserList_users"
+          "chatUserList_users",
         );
 
         const updateRecord = store.getRootField("userUpdate");
@@ -224,7 +224,7 @@ export const Chat: React.FC<{
             store,
             users,
             updateRecord.getLinkedRecord("user"),
-            "User"
+            "User",
           );
           ConnectionHandler.insertEdgeAfter(users, edge);
           root.setValue(updateRecord.getValue("usersCount"), "usersCount");
@@ -236,7 +236,7 @@ export const Chat: React.FC<{
           root.setValue(updateRecord.getValue("usersCount"), "usersCount");
         }
       },
-    }))
+    })),
   );
 
   const retryRef = React.useRef<null | (() => void)>(null);

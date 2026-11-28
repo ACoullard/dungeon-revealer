@@ -25,7 +25,7 @@ export const isFileDrag = (ev: React.DragEvent) => {
 };
 
 export const useDropZone = <THTMLElement extends HTMLElement>(
-  onFilesDropped: FilesDroppedHandler
+  onFilesDropped: FilesDroppedHandler,
 ): [Handlers<THTMLElement>] => {
   const handlers: Handlers<THTMLElement> = React.useMemo(
     () => ({
@@ -63,7 +63,7 @@ export const useDropZone = <THTMLElement extends HTMLElement>(
         }
       },
     }),
-    [onFilesDropped]
+    [onFilesDropped],
   );
 
   return [handlers];

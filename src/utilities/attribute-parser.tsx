@@ -124,7 +124,7 @@ export const parseAttributes = (template: string): AttributesMap => {
           type: startCharacter.type,
           value: template.substring(
             startCharacter.startIndex,
-            startCharacter.endIndex
+            startCharacter.endIndex,
           ),
           location: {
             start: indexOffset + startCharacter.startIndex,

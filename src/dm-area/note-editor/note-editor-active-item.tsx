@@ -38,7 +38,7 @@ export const NoteEditorActiveItem: React.FC<{
   const node = useFragment(NoteEditorActiveItem_NodeFragment, nodeRef);
 
   const [mutate] = useMutation<noteEditorActiveItemNoteUpdateContentMutation>(
-    NoteEditorActiveItemNoteUpdateContentMutation
+    NoteEditorActiveItemNoteUpdateContentMutation,
   );
 
   const mutateRef = React.useRef(mutate);
@@ -55,8 +55,8 @@ export const NoteEditorActiveItem: React.FC<{
             input: { id: node.id, content },
           },
         }),
-      500
-    )
+      500,
+    ),
   );
 
   const [content, setContent] = React.useState(node.content || "");
@@ -112,5 +112,5 @@ const EditorContainer = styled.div`
 const MarkdownEditor = React.lazy(() =>
   import("../components/markdown-editor").then((mod) => ({
     default: mod.MarkdownEditor,
-  }))
+  })),
 );

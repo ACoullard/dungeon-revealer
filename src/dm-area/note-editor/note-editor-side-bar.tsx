@@ -34,7 +34,7 @@ const NotesRenderer: React.FC<{
 }> = (props) => {
   const { data, isLoading, hasNext, loadNext } = usePagination(
     NoteEditorSideBar_notesFragment,
-    props.notesRef
+    props.notesRef,
   );
 
   const _loadMore = () => {
@@ -113,7 +113,7 @@ export const NoteEditorSideBar: React.FC<{
     },
     {
       skip: filter === "",
-    }
+    },
   );
 
   const [, cachedData] = useCurrent(data, !data.error && !data.data, 0);

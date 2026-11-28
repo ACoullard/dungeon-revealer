@@ -42,7 +42,7 @@ export type ReceivedFileUpload = {
  * Resolves with `null` if the request contained no file.
  */
 export const receiveFileUpload = (
-  request: express.Request
+  request: express.Request,
 ): Promise<ReceivedFileUpload | null> =>
   new Promise((resolve, reject) => {
     let upload: Promise<ReceivedFileUpload> | null = null;
@@ -52,7 +52,7 @@ export const receiveFileUpload = (
       (
         _fieldName: string,
         file: NodeJS.ReadableStream,
-        info: { filename: string }
+        info: { filename: string },
       ) => {
         const filePath = getTmpFile();
         const writeStream = fs.createWriteStream(filePath);
@@ -62,13 +62,13 @@ export const receiveFileUpload = (
               filePath,
               fileName: info.filename,
               fileExtension: parseFileExtension(info.filename),
-            })
+            }),
           );
           writeStream.once("error", rejectUpload);
           file.once("error", rejectUpload);
         });
         file.pipe(writeStream);
-      }
+      },
     );
     request.busboy.once("error", reject);
     request.busboy.once("close", () => {
@@ -102,7 +102,7 @@ export const createResourceTaskProcessor = () => {
           if (queueMap.get(operationIdentifier) === queue) {
             queueMap.delete(operationIdentifier);
           }
-        }, 500).unref()
+        }, 500).unref(),
       );
 
     return queue;

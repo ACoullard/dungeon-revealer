@@ -13,6 +13,6 @@ export const registerSoundPlayback = () => {
       });
       sound.play();
     },
-    { once: true }
+    { once: true },
   );
 };

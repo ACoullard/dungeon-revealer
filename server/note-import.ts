@@ -39,11 +39,11 @@ const BooleanFromString = new t.Type(
         return t.failure(
           input,
           context,
-          `Invalid value: '${value}'. Expected 'True' or 'False'`
+          `Invalid value: '${value}'. Expected 'True' or 'False'`,
         );
-      })
+      }),
     ),
-  (value) => (value ? "True" : "False")
+  (value) => (value ? "True" : "False"),
 );
 
 const NoteMetaData = t.type({
@@ -84,18 +84,18 @@ const sanitizeMetaDataLines = flow(
       StringUtilities.split1(":"),
       O.map(
         ([key, value]) =>
-          [camelCase(key.trim()), value.trim()] as [string, string]
-      )
-    )
+          [camelCase(key.trim()), value.trim()] as [string, string],
+      ),
+    ),
   ),
   A.filter(O.isSome),
-  A.map((value) => value.value)
+  A.map((value) => value.value),
 );
 
 const getRecord = (name: string) => (records: [string, string][]) =>
   pipe(
     O.fromNullable(records.find((record) => record[0] === name)),
-    O.map(([, value]) => value)
+    O.map(([, value]) => value),
   );
 
 const getIdRecord = getRecord("id");
@@ -117,27 +117,27 @@ const decodeMetaData = (records: [string, string][]) =>
         getIdRecord(records),
         O.fold(
           () => E.left(new Error("Missing id.")),
-          (value) => E.right(value)
+          (value) => E.right(value),
         ),
-        E.chain(decodeId)
+        E.chain(decodeId),
       ),
       title: pipe(
         getTitleRecord(records),
         O.fold(
           () => E.left(new Error("Missing title.")),
-          (value) => E.right(value)
-        )
+          (value) => E.right(value),
+        ),
       ),
       isEntryPoint: pipe(
         getIsEntryPointRecord(records),
         O.fold(
           () => E.left(new Error("Missing isEntryPoint.")),
-          (value) => E.right(value)
+          (value) => E.right(value),
         ),
         E.chainW(BooleanFromString.decode),
-        E.mapLeft(() => new Error("Failed parsing isEntryPoint."))
+        E.mapLeft(() => new Error("Failed parsing isEntryPoint.")),
       ),
-    })
+    }),
   );
 
 const normalizeLineEndings = (content: string) =>
@@ -150,21 +150,21 @@ const parseBody = (content: string) =>
     O.map(([, body]) => body.replace(/^\n*/, "")),
     O.fold(
       () => E.left(new Error("Could not find body.")),
-      (body) => E.right(body)
-    )
+      (body) => E.right(body),
+    ),
   );
 
 const extractMetaData = flow(
   parseMetaDataLines,
   sanitizeMetaDataLines,
-  decodeMetaData
+  decodeMetaData,
 );
 
 export const parseNoteData = flow(normalizeLineEndings, (content) =>
   pipe(
     sequenceTE(
       pipe(parseMetaHead(content), E.chain(extractMetaData)),
-      parseBody(content)
+      parseBody(content),
     ),
     E.map(([metadata, body]) => {
       return NoteImportData.encode({
@@ -172,6 +172,6 @@ export const parseNoteData = flow(normalizeLineEndings, (content) =>
         content: body,
         sanitizedContent: md.markdownToPlainText(body),
       });
-    })
-  )
+    }),
+  ),
 );

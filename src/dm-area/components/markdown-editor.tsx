@@ -26,7 +26,7 @@ import { HtmlContainer } from "./html-container";
 const insertImageIntoEditor = (
   monaco: Monaco,
   editor: monacoEditor.editor.IStandaloneCodeEditor,
-  id: string
+  id: string,
 ) => {
   const model = editor.getModel();
   const selection = editor.getSelection();
@@ -40,7 +40,7 @@ const insertImageIntoEditor = (
         selection.startLineNumber,
         selection.startColumn,
         selection.endLineNumber,
-        selection.endColumn
+        selection.endColumn,
       ),
       text: placeholderTemplate,
     },
@@ -50,7 +50,7 @@ const insertImageIntoEditor = (
 const wrapMarkdownSelection = (
   editor: monacoEditor.editor.IStandaloneCodeEditor,
   wrapper: { left: string; right: string },
-  replace: { regexp: RegExp; replace: string }
+  replace: { regexp: RegExp; replace: string },
 ) => {
   const model = editor?.getModel();
   const selection = editor?.getSelection();
@@ -106,7 +106,7 @@ const listKinds: { [listKind: string]: MdList } = {
 const toggleMarkdownList = (
   monaco: Monaco,
   editor: monacoEditor.editor.IStandaloneCodeEditor,
-  listKind: MdList
+  listKind: MdList,
 ) => {
   const model = editor.getModel();
   const selection = editor.getSelection();
@@ -186,8 +186,8 @@ const toggleMarkdownList = (
         model.getLineContent(selection.startLineNumber).length +
           1 +
           listKind.prefix.length +
-          1
-      )
+          1,
+      ),
     );
     editor.focus();
   }
@@ -205,7 +205,7 @@ const useImageCommand: (opts: {
   const [reactTreeNode, showFileDialog] = useSelectFileDialog(
     React.useCallback((file) => {
       stateRef.current.onSelectImage?.(file);
-    }, [])
+    }, []),
   );
 
   const stateRef = React.useRef<{
@@ -220,7 +220,7 @@ const useImageCommand: (opts: {
     () => () => {
       stateRef.current.isMounted = false;
     },
-    []
+    [],
   );
 
   const onClick = React.useCallback(() => {
@@ -238,7 +238,7 @@ const useImageCommand: (opts: {
             selection.startLineNumber,
             selection.startColumn,
             selection.endLineNumber,
-            selection.endColumn
+            selection.endColumn,
           ),
           text: placeholderTemplate,
         },
@@ -279,7 +279,7 @@ const useImageCommand: (opts: {
                 start.lineNumber,
                 start.column,
                 end.lineNumber,
-                end.column
+                end.column,
               ),
               text: content,
             },
@@ -324,7 +324,7 @@ const getParseLinkRegex = () => /\[([^\]]*)\]\(([^)]*)\)/;
 // @TODO: optimize this function
 const getMarkdownLinkSelectionRange = (
   column: number,
-  text: string
+  text: string,
 ): {
   type: "link";
   id: string;
@@ -365,7 +365,7 @@ const getMarkdownLinkSelectionRange = (
 
 const getMarkdownImageSelectionRange = (
   column: number,
-  text: string
+  text: string,
 ): {
   type: "image";
   id: string;
@@ -430,7 +430,7 @@ const replaceRange = (
   s: string,
   start: number,
   end: number,
-  substitute: string
+  substitute: string,
 ) => {
   return s.substring(0, start) + substitute + s.substring(end);
 };
@@ -552,7 +552,7 @@ const AsideSelectNote: React.FC<{
           isEntryPoint: false,
         },
       },
-    }
+    },
   );
 
   const query = useQuery<markdownEditor_asideNoteQuery>(
@@ -562,13 +562,13 @@ const AsideSelectNote: React.FC<{
     },
     {
       skip: !props.noteId,
-    }
+    },
   );
 
   const [, dataProps] = useCurrent(
     query.data,
     !query.data && !query.error,
-    300
+    300,
   );
 
   const isValidNoteIdWithoutResult = props.noteId && !query.data?.asideNote;
@@ -667,11 +667,11 @@ export const MarkdownEditor: React.FC<{
         return json.data.item.id;
       });
     },
-    [accessToken]
+    [accessToken],
   );
 
   const ref = React.useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(
-    null
+    null,
   );
   const editorStateRef = React.useRef({
     decorations: [] as string[],
@@ -690,7 +690,7 @@ export const MarkdownEditor: React.FC<{
         editorOnResizeRef.current = () => undefined;
       }
     },
-    []
+    [],
   );
 
   const [menu, setMenu] = React.useState<
@@ -763,7 +763,7 @@ export const MarkdownEditor: React.FC<{
                   selection.startLineNumber,
                   1,
                   selection.startLineNumber,
-                  selectedText.length + 1
+                  selectedText.length + 1,
                 ),
                 text: newText,
               },
@@ -780,7 +780,7 @@ export const MarkdownEditor: React.FC<{
               wrapMarkdownSelection(
                 editor,
                 { left: "**", right: "**" },
-                { regexp: /\*\*/g, replace: "" }
+                { regexp: /\*\*/g, replace: "" },
               );
             }
           }}
@@ -795,7 +795,7 @@ export const MarkdownEditor: React.FC<{
               wrapMarkdownSelection(
                 editor,
                 { left: "_", right: "_" },
-                { regexp: /_/g, replace: "" }
+                { regexp: /_/g, replace: "" },
               );
             }
           }}
@@ -810,7 +810,7 @@ export const MarkdownEditor: React.FC<{
               wrapMarkdownSelection(
                 editor,
                 { left: "~~", right: "~~" },
-                { regexp: /~~/g, replace: "" }
+                { regexp: /~~/g, replace: "" },
               );
             }
           }}
@@ -838,26 +838,26 @@ export const MarkdownEditor: React.FC<{
                   selection.startLineNumber - 1,
                   1,
                   selection.endLineNumber + 1,
-                  model.getLineContent(selection.endLineNumber + 1).length + 1
+                  model.getLineContent(selection.endLineNumber + 1).length + 1,
                 );
                 editor.setSelection(newRange);
                 wrapMarkdownSelection(
                   editor,
                   { left: "```\n", right: "\n```" },
-                  { regexp: /\n{0,1}\`\`\`\n{0,1}/g, replace: "" }
+                  { regexp: /\n{0,1}\`\`\`\n{0,1}/g, replace: "" },
                 );
               } else {
                 wrapMarkdownSelection(
                   editor,
                   { left: "```\n", right: "\n```" },
-                  { regexp: /\n{0,1}\`\`\`\n{0,1}/g, replace: "" }
+                  { regexp: /\n{0,1}\`\`\`\n{0,1}/g, replace: "" },
                 );
               }
             } else {
               wrapMarkdownSelection(
                 editor,
                 { left: "`", right: "`" },
-                { regexp: /\`/g, replace: "" }
+                { regexp: /\`/g, replace: "" },
               );
             }
           }}
@@ -882,7 +882,7 @@ export const MarkdownEditor: React.FC<{
                     toggleMarkdownList(
                       monaco,
                       ref.current,
-                      listKinds.unordered
+                      listKinds.unordered,
                     );
                 }}
               >
@@ -939,7 +939,7 @@ export const MarkdownEditor: React.FC<{
               wrapMarkdownSelection(
                 editor,
                 { left: "[", right: "]()" },
-                { regexp: /\[(.*)\]\(.*\)/g, replace: "$1" }
+                { regexp: /\[(.*)\]\(.*\)/g, replace: "$1" },
               );
             }
           }}
@@ -967,7 +967,7 @@ export const MarkdownEditor: React.FC<{
               {
                 regexp: /\<ChatMacro.*message="(.*)".*\<\/ChatMacro\>/gs,
                 replace: "$1",
-              }
+              },
             );
           }}
         >
@@ -1043,17 +1043,17 @@ export const MarkdownEditor: React.FC<{
                 if (!selectionRange) {
                   editorStateRef.current.decorations = editor.deltaDecorations(
                     editorStateRef.current.decorations,
-                    []
+                    [],
                   );
                   setMenu(null);
                   return;
                 }
 
                 const startPosition = model.getPositionAt(
-                  selectionRange.position.start
+                  selectionRange.position.start,
                 );
                 const endPosition = model.getPositionAt(
-                  selectionRange.position.end
+                  selectionRange.position.end,
                 );
                 editorStateRef.current.decorations = editor.deltaDecorations(
                   editorStateRef.current.decorations,
@@ -1063,11 +1063,11 @@ export const MarkdownEditor: React.FC<{
                         startPosition.lineNumber,
                         startPosition.column,
                         endPosition.lineNumber,
-                        endPosition.column
+                        endPosition.column,
                       ),
                       options: { inlineClassName: ".active-image-component" },
                     },
-                  ]
+                  ],
                 );
 
                 if (selectionRange.type === "image") {
@@ -1137,12 +1137,12 @@ export const MarkdownEditor: React.FC<{
                           value,
                           menu.data.textPosition.start,
                           menu.data.textPosition.end,
-                          newTag
+                          newTag,
                         );
 
                         editor.setValue(newValue);
                         const position = model.getPositionAt(
-                          menu.data.textPosition.start
+                          menu.data.textPosition.start,
                         );
                         editor.setPosition(position);
 
@@ -1158,10 +1158,10 @@ export const MarkdownEditor: React.FC<{
                         });
 
                         const startPosition = model.getPositionAt(
-                          menu.data.textPosition.start
+                          menu.data.textPosition.start,
                         );
                         const endPosition = model.getPositionAt(
-                          menu.data.textPosition.start + newTag.length
+                          menu.data.textPosition.start + newTag.length,
                         );
 
                         editorStateRef.current.decorations =
@@ -1173,13 +1173,13 @@ export const MarkdownEditor: React.FC<{
                                   startPosition.lineNumber,
                                   startPosition.column,
                                   endPosition.lineNumber,
-                                  endPosition.column
+                                  endPosition.column,
                                 ),
                                 options: {
                                   inlineClassName: ".active-image-component",
                                 },
                               },
-                            ]
+                            ],
                           );
                         setShowMediaLibrary(false);
                         setTimeout(() => editor.focus());
@@ -1202,12 +1202,12 @@ export const MarkdownEditor: React.FC<{
                       value,
                       menu.data.textPosition.start,
                       menu.data.textPosition.end,
-                      newTag
+                      newTag,
                     );
 
                     editor.setValue(newValue);
                     const position = model.getPositionAt(
-                      menu.data.textPosition.start
+                      menu.data.textPosition.start,
                     );
                     editor.setPosition(position);
 
@@ -1224,10 +1224,10 @@ export const MarkdownEditor: React.FC<{
                     });
 
                     const startPosition = model.getPositionAt(
-                      menu.data.textPosition.start
+                      menu.data.textPosition.start,
                     );
                     const endPosition = model.getPositionAt(
-                      menu.data.textPosition.start + newTag.length
+                      menu.data.textPosition.start + newTag.length,
                     );
 
                     editorStateRef.current.decorations =
@@ -1239,19 +1239,19 @@ export const MarkdownEditor: React.FC<{
                               startPosition.lineNumber,
                               startPosition.column,
                               endPosition.lineNumber,
-                              endPosition.column
+                              endPosition.column,
                             ),
                             options: {
                               inlineClassName: ".active-image-component",
                             },
                           },
-                        ]
+                        ],
                       );
                   }}
                 />
               ) : null}
             </SideMenu>,
-            sideBarRef.current
+            sideBarRef.current,
           )
         : null}
       {showMediaLibrary2 ? (

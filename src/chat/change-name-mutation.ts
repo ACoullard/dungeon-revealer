@@ -29,7 +29,7 @@ export const useChangeNameMutation = () => {
         },
       });
     },
-    [mutate]
+    [mutate],
   );
 
   return changeName;

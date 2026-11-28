@@ -164,7 +164,7 @@ export const NoteSearch = (props: {
               <Result
                 onClick={() => {
                   noteWindowActions.focusOrShowNoteInNewWindow(
-                    edge.node.documentId
+                    edge.node.documentId,
                   );
                   props.close();
                 }}

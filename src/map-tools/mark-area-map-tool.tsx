@@ -9,7 +9,7 @@ type MarkAreaToolContextValue = {
 export const MarkAreaToolContext =
   React.createContext<MarkAreaToolContextValue>(
     // TODO: use context that throws if no value is provided
-    undefined as any
+    undefined as any,
   );
 
 export const MarkAreaMapTool: MapTool = {
@@ -43,7 +43,7 @@ export const MarkAreaMapTool: MapTool = {
             props.mapContext.helper.threePointToImageCoordinates([
               point.x,
               point.y,
-            ])
+            ]),
           );
         }
       },

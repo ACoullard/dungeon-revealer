@@ -10,7 +10,7 @@ type LiveQueryStoreDependency = {
 
 export const invalidateResources =
   (
-    identifier: Array<string>
+    identifier: Array<string>,
   ): RTE.ReaderTaskEither<LiveQueryStoreDependency, Error, void> =>
   (deps) =>
     TE.tryCatch(() => deps.liveQueryStore.invalidate(identifier), E.toError);

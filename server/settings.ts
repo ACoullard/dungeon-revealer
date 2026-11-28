@@ -21,7 +21,7 @@ export class Settings {
     } catch (err) {
       fs.writeFileSync(
         this._settingsPath,
-        JSON.stringify(defaultSettings, undefined, 2)
+        JSON.stringify(defaultSettings, undefined, 2),
       );
     }
 
@@ -34,12 +34,12 @@ export class Settings {
 
   set<TKey extends keyof SettingsEntity>(
     name: TKey,
-    value: SettingsEntity[TKey]
+    value: SettingsEntity[TKey],
   ) {
     this.settings[name] = value;
     fs.writeFileSync(
       this._settingsPath,
-      JSON.stringify(this.settings, undefined, 2)
+      JSON.stringify(this.settings, undefined, 2),
     );
   }
 }

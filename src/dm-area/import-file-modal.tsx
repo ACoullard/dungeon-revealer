@@ -87,10 +87,10 @@ const ImageImportModal: React.FC<{
 
   const [mapImageRequestUpload] =
     useMutation<importFileModal_MapImageRequestUploadMutation>(
-      ImportFileModal_MapImageRequestUploadMutation
+      ImportFileModal_MapImageRequestUploadMutation,
     );
   const [mapCreate] = useMutation<importFileModal_MapCreateMutation>(
-    ImportFileModal_MapCreateMutation
+    ImportFileModal_MapCreateMutation,
   );
 
   React.useEffect(() => {
@@ -105,7 +105,7 @@ const ImageImportModal: React.FC<{
 
   const fileTitleWithoutExtension = React.useMemo(
     () => extractDefaultTitleFromFileName(file.name),
-    [file]
+    [file],
   );
 
   const [isCreatingMap, onClickCreateMap] = useAsyncTask(
@@ -127,7 +127,7 @@ const ImageImportModal: React.FC<{
         {
           method: "PUT",
           body: file,
-        }
+        },
       );
 
       if (uploadResponse.status !== 200) {
@@ -136,7 +136,7 @@ const ImageImportModal: React.FC<{
           "Received invalid response code: " +
             uploadResponse.status +
             "\n\n" +
-            body
+            body,
         );
       }
 
@@ -152,7 +152,7 @@ const ImageImportModal: React.FC<{
           close();
         },
       });
-    }, [file, fileTitleWithoutExtension, close])
+    }, [file, fileTitleWithoutExtension, close]),
   );
 
   const [isImportingMediaLibraryItem, onClickImportMediaLibraryItem] =
@@ -172,7 +172,7 @@ const ImageImportModal: React.FC<{
 
         await task.done;
         close();
-      }, [file, close, accessToken])
+      }, [file, close, accessToken]),
     );
 
   const areButtonsDisabled = isImportingMediaLibraryItem || isCreatingMap;
@@ -240,7 +240,7 @@ const NoteImportLogRenderer = (props: {
   const virtuosoRef = React.useRef<VirtuosoHandle | null>(null);
 
   const [filter, setFilter] = React.useState(
-    "failure" as "none" | "success" | "failure"
+    "failure" as "none" | "success" | "failure",
   );
 
   const logs = React.useMemo(() => {
@@ -290,7 +290,7 @@ const NoteImportLogRenderer = (props: {
 };
 
 const NoteImportModal: React.FC<{ file: File; close: () => void }> = (
-  props
+  props,
 ) => {
   const [state, setState] = React.useState<
     "notStarted" | "inProgress" | "finished"
@@ -314,7 +314,7 @@ const NoteImportModal: React.FC<{ file: File; close: () => void }> = (
     () => () => {
       request.current?.abort();
     },
-    []
+    [],
   );
 
   const onClickImport = () => {

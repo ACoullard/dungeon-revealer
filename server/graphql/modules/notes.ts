@@ -26,8 +26,8 @@ export const decodeNoteId = flow(
   E.chainW(([, type, id]) =>
     type === NOTE_URI
       ? E.right(id)
-      : E.left(new Error(`Invalid type '${type}'.`))
-  )
+      : E.left(new Error(`Invalid type '${type}'.`)),
+  ),
 );
 
 export const GraphQLNoteType = t.objectType<notes.NoteModelType>({
@@ -160,28 +160,28 @@ const resolvePaginatedNotes = ({
         listData: notes,
         amount: first,
         encodeCursor: encodeNotesConnectionCursor,
-      })
+      }),
     ),
     RTE.fold(
       (err) => () => () => Promise.reject(err),
-      (obj) => RT.of(obj)
-    )
+      (obj) => RT.of(obj),
+    ),
   );
 
 export const resolveNote = flow(
   notes.getNoteById,
   RTE.fold(
     (err) => () => () => Promise.reject(err),
-    (obj) => RT.of(obj)
-  )
+    (obj) => RT.of(obj),
+  ),
 );
 
 export const resolveMaybeNote = flow(
   notes.getMaybeNoteById,
   RTE.fold(
     (err) => () => () => Promise.reject(err),
-    (obj) => RT.of(obj)
-  )
+    (obj) => RT.of(obj),
+  ),
 );
 
 const GraphQLNoteSearchResultType = t.objectType<notes.NoteSearchMatchType>({
@@ -255,8 +255,8 @@ const resolveNotesSearch = (query: string) =>
       },
       (edges) => {
         return RT.of({ edges });
-      }
-    )
+      },
+    ),
   );
 
 const NotesConnectionVersion = io.literal("1");
@@ -272,7 +272,7 @@ const NotesConnectionCursorModel = io.tuple([
 ]);
 
 const decodeNotesConnectionCursor = (
-  cursor: string | null | undefined
+  cursor: string | null | undefined,
 ): RT.ReaderTask<any, null | { lastCreatedAt: number; lastId: string }> =>
   cursor === "" || cursor == null
     ? RT.of(null)
@@ -280,7 +280,7 @@ const decodeNotesConnectionCursor = (
         Relay.base64Decode(cursor),
         (value) => value.split(":"),
         applyDecoder(NotesConnectionCursorModel),
-        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId }))
+        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId })),
       );
 
 const encodeNotesConnectionCursor = ({
@@ -293,7 +293,7 @@ const encodeNotesConnectionCursor = ({
   pipe(
     NotesConnectionCursorModel.encode(["1", "NotesConnection", createdAt, id]),
     (content) => content.join(":"),
-    Relay.base64Encode
+    Relay.base64Encode,
   );
 
 const GraphQLNotesFilterEnum = t.enumType<"entrypoint" | "all">({
@@ -329,17 +329,17 @@ export const queryFields = [
         pipe(
           sequenceRT(
             decodeNotesConnectionCursor(args.after),
-            Relay.decodeFirst(50, 10)(args.first)
+            Relay.decodeFirst(50, 10)(args.first),
           ),
           RT.chainW(([cursor, first]) =>
             resolvePaginatedNotes({
               first,
               onlyEntryPoints: args.filter === "entrypoint",
               cursor,
-            })
-          )
+            }),
+          ),
         ),
-        context
+        context,
       );
     },
   }),
@@ -364,7 +364,7 @@ export const queryFields = [
       liveQuery: {
         collectResourceIdentifiers: (
           _: unknown,
-          args: { documentId: string }
+          args: { documentId: string },
         ) => `Note:${args.documentId}`,
       },
     },
@@ -405,8 +405,8 @@ const resolveNoteCreate = flow(
     (err) => {
       throw err;
     },
-    (note) => RT.of({ note })
-  )
+    (note) => RT.of({ note }),
+  ),
 );
 
 const resolveNoteDelete = flow(
@@ -419,8 +419,8 @@ const resolveNoteDelete = flow(
       console.log(JSON.stringify(err, null, 2));
       throw err;
     },
-    (deletedNoteId) => RT.of({ deletedNoteId })
-  )
+    (deletedNoteId) => RT.of({ deletedNoteId }),
+  ),
 );
 
 const GraphQLNoteDeleteInputType = t.inputObjectType({
@@ -487,8 +487,8 @@ const findNoteById = flow(
     (err) => {
       throw err;
     },
-    (note) => RT.of({ note })
-  )
+    (note) => RT.of({ note }),
+  ),
 );
 
 const resolveNoteContentUpdate = flow(notes.updateNoteContent, findNoteById);
@@ -499,7 +499,7 @@ const resolveNoteAccessUpdate = flow(notes.updateNoteAccess, findNoteById);
 
 const resolveNoteIsEntryPointUpdate = flow(
   notes.updateNoteIsEntryPoint,
-  findNoteById
+  findNoteById,
 );
 
 const tryDecodeId = flow(
@@ -508,8 +508,8 @@ const tryDecodeId = flow(
     (err) => {
       throw err;
     },
-    (id) => id
-  )
+    (id) => id,
+  ),
 );
 
 const GraphQLNoteUpdateTitleInputType = t.inputObjectType({
@@ -551,7 +551,7 @@ export const mutationFields = [
           ...args.input,
           id: tryDecodeId(args.input.id),
         }),
-        context
+        context,
       );
     },
   }),
@@ -567,7 +567,7 @@ export const mutationFields = [
           ...args.input,
           id: tryDecodeId(args.input.id),
         }),
-        context
+        context,
       );
     },
   }),
@@ -583,7 +583,7 @@ export const mutationFields = [
           ...args.input,
           id: tryDecodeId(args.input.id),
         }),
-        context
+        context,
       );
     },
   }),
@@ -599,7 +599,7 @@ export const mutationFields = [
           ...args.input,
           id: tryDecodeId(args.input.id),
         }),
-        context
+        context,
       );
     },
   }),
@@ -664,15 +664,15 @@ const GraphQLNotesUpdatesType = t.objectType<{
                     RTE.map((records) => ({
                       previousNote: first(records) ?? null,
                       note,
-                    }))
-                  )
+                    })),
+                  ),
                 ),
                 RTE.fold(
                   (err) => () => () => Promise.reject(err),
-                  (payload) => RT.of(payload)
-                )
+                  (payload) => RT.of(payload),
+                ),
               ),
-              context
+              context,
             )
           : null,
     }),
@@ -714,14 +714,14 @@ export const subscriptionFields: SubscriptionField<any, any, any, any>[] = [
               mode: args.filter ?? "entrypoint",
               cursor,
               hasNextPage: args.hasNextPage,
-            })
+            }),
           ),
           RTE.fold(
             (err) => () => () => Promise.reject(err),
-            (value) => RT.of(value)
-          )
+            (value) => RT.of(value),
+          ),
         ),
-        context
+        context,
       ),
   }),
 ];

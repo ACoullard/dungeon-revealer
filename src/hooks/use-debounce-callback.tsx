@@ -6,7 +6,7 @@ type TCallback = () => void;
  */
 export const useDebounceCallback = (
   callback: TCallback,
-  delay: number
+  delay: number,
 ): TCallback => {
   const ref = React.useRef<{
     timer: number | null;
@@ -31,7 +31,7 @@ export const useDebounceCallback = (
         clearTimeout(ref.current.timer);
       }
     },
-    []
+    [],
   );
 
   return React.useCallback(() => {
@@ -40,7 +40,7 @@ export const useDebounceCallback = (
     }
     ref.current.timer = setTimeout(
       () => ref.current.callback(),
-      ref.current.delay
+      ref.current.delay,
     ) as unknown as number;
   }, []);
 };

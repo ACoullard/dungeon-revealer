@@ -21,7 +21,7 @@ import { State, StoreType } from "leva/dist/declarations/src/types";
 import { levaPluginNotePreview } from "./leva-plugin/leva-plugin-note-preview";
 
 const firstMapValue = <TItemValue extends any>(
-  map: Map<any, TItemValue>
+  map: Map<any, TItemValue>,
 ): TItemValue => map.values().next().value as TItemValue;
 
 const referenceIdSelector = (state: State): string | null =>
@@ -61,8 +61,8 @@ const deserializeTokenMenuExpandedState = flow(
       version: 0,
       state: { ...defaultTokenMenuExpandedStateModel },
     }),
-    identity
-  )
+    identity,
+  ),
 );
 
 const useTokenMenuExpandedState = create<TokenMenuExpandedState>(
@@ -78,8 +78,8 @@ const useTokenMenuExpandedState = create<TokenMenuExpandedState>(
       name: "tokenMenuExpandedState",
       // we deserialize the value in a safe way :)
       deserialize: deserializeTokenMenuExpandedState as any,
-    }
-  )
+    },
+  ),
 );
 
 const tokenMenuStateSelector = (state: TokenMenuExpandedState) =>
@@ -150,7 +150,7 @@ const TokenNotePreview = (props: {
         },
       }),
     },
-    { store }
+    { store },
   );
 
   const [show, setShow] = useTokenNoteDescriptionState();
@@ -178,7 +178,7 @@ const TokenNotePreview = (props: {
 const NoteAsidePreview = (props: { noteId: string }) => {
   const noteProps = useQuery<sharedTokenMenuReferenceNoteQuery>(
     SharedTokenMenuReferenceNoteQuery,
-    { noteId: props.noteId }
+    { noteId: props.noteId },
   );
 
   if (noteProps.data?.note == null) {
@@ -247,7 +247,7 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
   }
 
   const [mutate] = useMutation<sharedTokenMenuUpdateManyMapTokenMutation>(
-    SharedTokenMenuUpdateManyMapTokenMutation
+    SharedTokenMenuUpdateManyMapTokenMutation,
   );
 
   const [, set] = useControls(
@@ -288,7 +288,7 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
           onChange: (
             isVisibleForPlayers: boolean,
             _,
-            { initial, fromPanel }
+            { initial, fromPanel },
           ) => {
             if (initial || !fromPanel) {
               return;
@@ -316,7 +316,7 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
           onChange: (
             isMovableByPlayers: boolean,
             _,
-            { initial, fromPanel }
+            { initial, fromPanel },
           ) => {
             if (initial || !fromPanel) {
               return;
@@ -342,7 +342,7 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
           onChange: (
             tokenImageId: null | string,
             _,
-            { initial, fromPanel }
+            { initial, fromPanel },
           ) => {
             if (initial || !fromPanel) {
               return;
@@ -366,7 +366,7 @@ const MultiTokenPanel = (props: { currentMapId: string }) => {
         }),
       };
     },
-    { store }
+    { store },
   );
 
   // Workaround as dependency array does not seem to work atm :(

@@ -63,7 +63,7 @@ const main = async () => {
           </UserStyleSheetOrchestrator.Provider>
         </ChakraProvider>
       </CacheProvider>,
-      element
+      element,
     );
   }
 };

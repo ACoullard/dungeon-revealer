@@ -25,7 +25,7 @@ const LightBoxImage = styled.img`
 
 export const SplashShareImage = (): React.ReactElement | null => {
   const data = useQuery<splashShareImageSharedSplashImageQuery>(
-    SplashShareImage_SplashShareImageQuery
+    SplashShareImage_SplashShareImageQuery,
   );
   const splashShareImage = useSplashShareImageAction();
   const role = useViewerRole();

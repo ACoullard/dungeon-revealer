@@ -27,7 +27,7 @@ export const useAnimatedWindowDimensions = () => {
     () =>
       new SpringValue({
         from: [window.innerWidth, window.innerHeight] as [number, number],
-      })
+      }),
   );
 
   React.useEffect(() => {

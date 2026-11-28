@@ -112,7 +112,7 @@ export const usePinchWheelZoom = (mapToolState: SharedMapToolState) => {
       eventOptions: {
         passive: false,
       },
-    }
+    },
   );
 };
 

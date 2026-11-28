@@ -41,7 +41,7 @@ const createDatabaseInterface = (db: Database) => {
       ) VALUES (
         ?, ?, ?, ?
       );
-    `)
+    `),
   );
 
   const createFileUploadRecord = ({
@@ -51,7 +51,7 @@ const createDatabaseInterface = (db: Database) => {
     createdAt,
   }: FileUploadRecord) =>
     getInsertOneStatement().then((statement) =>
-      statement.run(id, title, path, createdAt)
+      statement.run(id, title, path, createdAt),
     );
 
   const getSelectManyOffsetStatement = once(() =>
@@ -65,7 +65,7 @@ const createDatabaseInterface = (db: Database) => {
       ORDER BY "created_at" DESC
       LIMIT 20 OFFSET ?
       ;
-    `)
+    `),
   );
 
   const selectManyOffset = ({ offset = 0 }: { offset?: number }) =>
@@ -80,7 +80,7 @@ const createDatabaseInterface = (db: Database) => {
       WHERE
         "id" = ?
       ;
-    `)
+    `),
   );
 
   const selectPath = (id: string) =>
@@ -99,7 +99,7 @@ const createDatabaseInterface = (db: Database) => {
       WHERE
         "id" = ?
       ;
-  `)
+  `),
   );
 
   const selectRecordById = (id: string) =>
@@ -113,7 +113,7 @@ const createDatabaseInterface = (db: Database) => {
       FROM "file_uploads"
       WHERE
         "id" = ?
-    `)
+    `),
   );
 
   const deleteRecordById = (id: string) =>
@@ -127,12 +127,12 @@ const createDatabaseInterface = (db: Database) => {
       WHERE
         "id" = ?
       ;
-    `)
+    `),
   );
 
   const updateTitleWhereId = (id: string, title: string) =>
     getUpdateTitleWhereIdStatement().then((statement) =>
-      statement.run(title, id)
+      statement.run(title, id),
     );
 
   return {
@@ -173,7 +173,7 @@ export class FileStorage {
     const destinationPath = path.join(this._storageDirectoryPath, fileName);
     const relativeDestinationPath = path.relative(
       this._storageDirectoryPath,
-      destinationPath
+      destinationPath,
     );
 
     await fs.move(filePath, destinationPath);
@@ -199,7 +199,7 @@ export class FileStorage {
     const file = await this.getById(id);
     if (!file) return;
     await fs.unlink(
-      path.resolve(path.join(this._storageDirectoryPath, file.path))
+      path.resolve(path.join(this._storageDirectoryPath, file.path)),
     );
     await this._db.deleteRecordById(id);
   }

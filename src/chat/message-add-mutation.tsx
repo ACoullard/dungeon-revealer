@@ -45,8 +45,8 @@ export const useMessageAddMutation = () => {
           }
         },
       }),
-      []
-    )
+      [],
+    ),
   );
   return React.useCallback(
     (input: { rawContent: string; variables?: string }) => {
@@ -54,6 +54,6 @@ export const useMessageAddMutation = () => {
         variables: { input },
       });
     },
-    [mutation]
+    [mutation],
   );
 };

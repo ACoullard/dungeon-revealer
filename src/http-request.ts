@@ -91,7 +91,7 @@ export const sendRequest = (options: ISendRequestOptions): ISendRequestTask => {
   request.send(
     options.method === "POST" || options.method === "PATCH"
       ? options.body
-      : undefined
+      : undefined,
   );
 
   return {

@@ -24,7 +24,7 @@ const publicPath = path.join(
   "..",
   "public",
   "monaco-editor",
-  version
+  version,
 );
 
 for (const file of monacoFiles) {

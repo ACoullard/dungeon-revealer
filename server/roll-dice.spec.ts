@@ -16,10 +16,10 @@ test.each([
   (rolls, numToDrop, expectedIndices) => {
     const indices = getDroppedIndicesDropLowest(
       { numDice: rolls.length, numToDrop, numSides: 6 },
-      rolls
+      rolls,
     );
     expect(indices).toEqual(expectedIndices);
-  }
+  },
 );
 
 test.each([
@@ -32,10 +32,10 @@ test.each([
   (rolls, numToDrop, expectedIndices) => {
     const indices = getDroppedIndicesDropHighest(
       { numDice: rolls.length, numToDrop, numSides: 6 },
-      rolls
+      rolls,
     );
     expect(indices).toEqual(expectedIndices);
-  }
+  },
 );
 
 test.each([
@@ -48,10 +48,10 @@ test.each([
   (rolls, numToDrop, expectedIndices) => {
     const indices = getDroppedIndicesKeepLowestN(
       { numDice: rolls.length, numToDrop, numSides: 6 },
-      rolls
+      rolls,
     );
     expect(indices).toEqual(expectedIndices);
-  }
+  },
 );
 
 test.each([
@@ -64,8 +64,8 @@ test.each([
   (rolls, numToDrop, expectedIndices) => {
     const indices = getDroppedIndicesKeepHighestN(
       { numDice: rolls.length, numToDrop, numSides: 6 },
-      rolls
+      rolls,
     );
     expect(indices).toEqual(expectedIndices);
-  }
+  },
 );

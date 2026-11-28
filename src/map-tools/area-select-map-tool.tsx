@@ -120,17 +120,17 @@ const areaSelectStateModel: PersistedStateModel<AreaSelectState> = {
         if (value !== null) {
           console.log(
             "Error occured while trying to decode value.\n" +
-              JSON.stringify(err, null, 2)
+              JSON.stringify(err, null, 2),
           );
         }
         return createDefaultValue();
-      }, identity)
+      }, identity),
     ),
 };
 
 export const AreaSelectContext = React.createContext<AreaSelectContextValue>(
   // TODO: use context that throw error if value is not provided
-  undefined as any
+  undefined as any,
 );
 
 export const AreaSelectContextProvider = (props: {
@@ -138,7 +138,7 @@ export const AreaSelectContextProvider = (props: {
 }): React.ReactElement => {
   const [state, setState] = usePersistedState(
     "areaSelectTool",
-    areaSelectStateModel
+    areaSelectStateModel,
   );
 
   const value = React.useMemo(
@@ -146,7 +146,7 @@ export const AreaSelectContextProvider = (props: {
       state,
       setState,
     }),
-    [state, setState]
+    [state, setState],
   );
 
   return (
@@ -172,16 +172,16 @@ export const AreaSelectMapTool: MapTool = {
           props.mapContext.helper.vector.imageToCanvas([
             gridContext.state.columnWidth,
             gridContext.state.columnHeight,
-          ])
+          ]),
         ),
         gridPosition: props.mapContext.helper.coordinates.canvasToThree(
           props.mapContext.helper.coordinates.imageToCanvas([
             gridContext.state.offsetX,
             gridContext.state.offsetY,
-          ])
+          ]),
         ),
       }),
-      [gridContext.state]
+      [gridContext.state],
     );
 
     const fadeWidth = 0.05;
@@ -199,7 +199,7 @@ export const AreaSelectMapTool: MapTool = {
       },
       {
         domTarget: window.document,
-      }
+      },
     );
 
     const getSnappedX = (x: number) => {
@@ -267,7 +267,7 @@ export const AreaSelectMapTool: MapTool = {
             brushContext.state.fogMode,
             props.mapContext.helper.coordinates.threeToCanvas([p1[0], p1[1]]),
             props.mapContext.helper.coordinates.threeToCanvas([p2[0], p2[1]]),
-            fogCanvasContext
+            fogCanvasContext,
           );
           props.mapContext.fogTexture.needsUpdate = true;
           brushContext.handlers.onDrawEnd(props.mapContext.fogCanvas);

@@ -152,7 +152,7 @@ type ToolbarType = React.FC<{ horizontal?: boolean }> & {
 export const Toolbar: ToolbarType = ({ children, horizontal, ...props }) => {
   const contextValue = React.useMemo(
     () => ({ horizontal: horizontal ?? false }),
-    [horizontal]
+    [horizontal],
   );
 
   return (

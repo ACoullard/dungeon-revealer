@@ -6,7 +6,7 @@ import * as React from "react";
 export const useCurrent = <T extends any>(
   data: T | null,
   isLoading: boolean,
-  shouldShowLoadingIndicatorThreshold = 300
+  shouldShowLoadingIndicatorThreshold = 300,
 ): [boolean, T | null] => {
   const [, triggerStateUpdate] = React.useState(1);
   const ref = React.useRef({

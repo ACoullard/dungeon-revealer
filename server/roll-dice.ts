@@ -14,7 +14,7 @@ const generateRolls = (token: RollToken, { random }: { random: Random }) =>
 
 const getInvertedIndices = (
   items: Array<unknown>,
-  indices: Set<number>
+  indices: Set<number>,
 ): Set<number> => {
   const invertedIndices = new Set<number>();
   items.forEach((_, index) => {
@@ -27,7 +27,7 @@ const getInvertedIndices = (
 
 export const getDroppedIndicesDropLowest = (
   token: RollToken,
-  rolls: Array<number>
+  rolls: Array<number>,
 ): Set<number> => {
   const lowestIndices = new Set<number>();
   const rollCopy = rolls.slice();
@@ -61,72 +61,72 @@ export const getDroppedIndicesDropLowest = (
 
 export const getDroppedIndicesDropHighest = (
   token: RollToken,
-  rolls: Array<number>
+  rolls: Array<number>,
 ): Set<number> => {
   const lowestIndices = getDroppedIndicesDropLowest(
     {
       ...token,
       numToDrop: Math.max(0, token.numDice - token.numToDrop),
     },
-    rolls
+    rolls,
   );
   return getInvertedIndices(rolls, lowestIndices);
 };
 
 export const getDroppedIndicesKeepHighestN = (
   token: RollToken,
-  rolls: Array<number>
+  rolls: Array<number>,
 ) =>
   getDroppedIndicesDropLowest(
     {
       ...token,
       numToDrop: token.numToDrop,
     },
-    rolls
+    rolls,
   );
 
 export const getDroppedIndicesKeepLowestN = (
   token: RollToken,
-  rolls: Array<number>
+  rolls: Array<number>,
 ) =>
   getDroppedIndicesDropHighest(
     {
       ...token,
       numToDrop: token.numToDrop,
     },
-    rolls
+    rolls,
   );
 
 const calculateValueRemovingLowest = (
   token: RollToken,
-  rolls: number[]
+  rolls: number[],
 ): number =>
   Array.from(
-    getInvertedIndices(rolls, getDroppedIndicesDropLowest(token, rolls))
+    getInvertedIndices(rolls, getDroppedIndicesDropLowest(token, rolls)),
   ).reduce((aggregate: number, index: number) => aggregate + rolls[index], 0);
 
 const calculateValueKeepingHighest = (
   token: RollToken,
-  rolls: number[]
+  rolls: number[],
 ): number =>
   Array.from(
-    getInvertedIndices(rolls, getDroppedIndicesKeepHighestN(token, rolls))
+    getInvertedIndices(rolls, getDroppedIndicesKeepHighestN(token, rolls)),
   ).reduce((aggregate: number, index: number) => aggregate + rolls[index], 0);
 
 const calculateValueRemovingHighest = (
   token: RollToken,
-  rolls: number[]
+  rolls: number[],
 ): number =>
   Array.from(
-    getInvertedIndices(rolls, getDroppedIndicesDropHighest(token, rolls))
+    getInvertedIndices(rolls, getDroppedIndicesDropHighest(token, rolls)),
   ).reduce((aggregate: number, index: number) => aggregate + rolls[index], 0);
 
 const calculateValueKeepingLowest = (
   token: RollToken,
-  rolls: number[]
+  rolls: number[],
 ): number =>
   Array.from(
-    getInvertedIndices(rolls, getDroppedIndicesKeepLowestN(token, rolls))
+    getInvertedIndices(rolls, getDroppedIndicesKeepLowestN(token, rolls)),
   ).reduce((aggregate: number, index: number) => aggregate + rolls[index], 0);
 
 // Custom dice roll rule for format [XdYdl] and [XdYdlN]
@@ -306,25 +306,25 @@ const formatRoll = (result: RollInformation, id: string): DiceRollResult => {
             case "DropLowestN":
               crossedOutIndices = getDroppedIndicesDropLowest(
                 token.detail,
-                rollResults
+                rollResults,
               );
               break;
             case "DropHighestN":
               crossedOutIndices = getDroppedIndicesDropHighest(
                 token.detail,
-                rollResults
+                rollResults,
               );
               break;
             case "KeepHighestN":
               crossedOutIndices = getDroppedIndicesKeepHighestN(
                 token.detail,
-                rollResults
+                rollResults,
               );
               break;
             case "KeepLowestN":
               crossedOutIndices = getDroppedIndicesKeepLowestN(
                 token.detail,
-                rollResults
+                rollResults,
               );
               break;
           }

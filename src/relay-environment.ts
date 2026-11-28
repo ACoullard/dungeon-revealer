@@ -27,7 +27,7 @@ export const createEnvironment = (socket: IOSocket) => {
 
   const executeOperation = (
     request: RequestParameters,
-    variables: Variables
+    variables: Variables,
   ): Observable<GraphQLResponse> => {
     if (!request.text) throw new Error("Missing document.");
     const { text: operation, name, operationKind } = request;
@@ -39,12 +39,12 @@ export const createEnvironment = (socket: IOSocket) => {
             operation,
             variables,
             operationName: name,
-          })
+          }),
         ),
         operationKind === "query"
           ? { ...sink, next: (response) => sink.next(markAsNonFinal(response)) }
-          : sink
-      )
+          : sink,
+      ),
     );
   };
 

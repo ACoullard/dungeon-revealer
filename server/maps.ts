@@ -62,7 +62,7 @@ export type MapTokenEntity = {
 
 const prepareGrid = (
   grid: null | undefined | { [key: string]: unknown },
-  gridColor: string | null | undefined
+  gridColor: string | null | undefined,
 ): MapGridEntity | null => {
   if (!grid) {
     return null;
@@ -118,7 +118,7 @@ export class Maps {
   private _mapsDirectoryPath: string;
   private _processTask: <TReturnType = unknown>(
     operationIdentifier: string,
-    process: () => unknown
+    process: () => unknown,
   ) => Promise<TReturnType>;
 
   constructor({
@@ -127,7 +127,7 @@ export class Maps {
   }: {
     processTask: <TReturnType = unknown>(
       operationIdentifier: string,
-      process: () => unknown
+      process: () => unknown,
     ) => Promise<TReturnType>;
     dataDirectory: string;
   }) {
@@ -151,7 +151,7 @@ export class Maps {
     return mapDirectories.map((directory) => {
       const rawConfig = fs.readFileSync(
         path.join(directory, "settings.json"),
-        "utf-8"
+        "utf-8",
       );
       const rawMap = JSON.parse(rawConfig) as LegacyMapEntity | MapEntity;
       const map: MapEntity = {
@@ -164,7 +164,7 @@ export class Maps {
         showGridToPlayers: rawMap.showGridToPlayers ?? false,
         grid: prepareGrid(
           rawMap.grid,
-          "gridColor" in rawMap ? rawMap.gridColor : null
+          "gridColor" in rawMap ? rawMap.gridColor : null,
         ),
         tokens: "tokens" in rawMap ? rawMap.tokens.map(prepareToken) : [],
         fogProgressRevision:
@@ -225,7 +225,7 @@ export class Maps {
       await fs.move(filePath, path.join(this._buildMapFolderPath(id), mapPath));
       await fs.writeFile(
         path.join(this._mapsDirectoryPath, id, "settings.json"),
-        JSON.stringify(map, undefined, 2)
+        JSON.stringify(map, undefined, 2),
       );
 
       this._maps.push(map);
@@ -239,7 +239,7 @@ export class Maps {
 
     await fs.writeFile(
       path.join(this._buildMapFolderPath(map.id), "settings.json"),
-      JSON.stringify(map, undefined, 2)
+      JSON.stringify(map, undefined, 2),
     );
 
     return map;
@@ -275,7 +275,7 @@ export class Maps {
 
       const fileDestination = path.join(
         mapFolderPath,
-        newMapData.fogProgressPath
+        newMapData.fogProgressPath,
       );
       await fs.move(filePath, fileDestination);
       return await this._updateMapSettings(map, newMapData);
@@ -297,19 +297,19 @@ export class Maps {
 
       if (map.fogProgressPath) {
         await fs.remove(
-          path.join(this._buildMapFolderPath(map.id), map.fogProgressPath)
+          path.join(this._buildMapFolderPath(map.id), map.fogProgressPath),
         );
       }
       if (map.fogLivePath) {
         await fs.remove(
-          path.join(this._buildMapFolderPath(map.id), map.fogLivePath)
+          path.join(this._buildMapFolderPath(map.id), map.fogLivePath),
         );
       }
 
       const livePath = path.join(
         this._mapsDirectoryPath,
         id,
-        newMapData.fogLivePath
+        newMapData.fogLivePath,
       );
       // prettier-ignore
       const progressPath = path.join(this._buildMapFolderPath(map.id), newMapData.fogProgressPath);
@@ -328,7 +328,7 @@ export class Maps {
     {
       filePath,
       fileExtension,
-    }: { filePath: string; fileExtension: string | null }
+    }: { filePath: string; fileExtension: string | null },
   ) {
     return await this._processTask<MapEntity>(`map:${id}`, async () => {
       const map = this._maps.find((map) => map.id === id);
@@ -362,7 +362,7 @@ export class Maps {
       type?: "entity" | null;
       tokenImageId?: null | string;
       rotation?: number | null;
-    }>
+    }>,
   ) {
     return await this._processTask<{ tokens: Array<any> }>(
       `map:${mapId}`,
@@ -400,7 +400,7 @@ export class Maps {
           map,
           tokens: newTokens,
         };
-      }
+      },
     );
   }
 
@@ -443,7 +443,7 @@ export class Maps {
           };
       tokenImageId?: null | string;
       rotation?: number;
-    }
+    },
   ) {
     return await this._processTask<{ map: MapEntity; token: unknown }>(
       `map:${mapId}`,
@@ -456,7 +456,7 @@ export class Maps {
 
         if (!token) {
           throw new Error(
-            `Token with id "${tokenId}" does not exist on map with id "${mapId}".`
+            `Token with id "${tokenId}" does not exist on map with id "${mapId}".`,
           );
         }
 
@@ -518,7 +518,7 @@ export class Maps {
           map: updatedMap,
           token,
         };
-      }
+      },
     );
   }
 
@@ -531,7 +531,7 @@ export class Maps {
       isMovableByPlayers: boolean | undefined;
       tokenImageId: string | null | undefined;
       rotation: number | undefined;
-    }
+    },
   ) {
     return await this._processTask(`map:${mapId}`, async () => {
       const map = this.get(mapId);
@@ -582,7 +582,7 @@ export class Maps {
         throw new Error(`Map with id "${mapId}" not found.`);
       }
       const tokens = (map.tokens || []).filter(
-        (token) => tokenIds.has(token.id) === false
+        (token) => tokenIds.has(token.id) === false,
       );
       await this._updateMapSettings(map, { tokens });
       return tokenIds;

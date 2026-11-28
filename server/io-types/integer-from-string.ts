@@ -25,8 +25,8 @@ export const IntegerFromString = new t.Type(
       E.chain((value) =>
         value === null
           ? t.failure(value, context, "Could not parse integer from string.")
-          : t.success(value)
-      )
+          : t.success(value),
+      ),
     ),
-  (value) => String(value)
+  (value) => String(value),
 );

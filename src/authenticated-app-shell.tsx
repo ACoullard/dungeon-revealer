@@ -101,7 +101,7 @@ const AuthenticatedAppShellRenderer: React.FC<{ isMapOnly: boolean }> = ({
 
   const [hasUnreadMessages, resetUnreadMessages] = useChatSoundsAndUnreadCount(
     chatState,
-    isLoggedIn
+    isLoggedIn,
   );
 
   React.useEffect(() => {
@@ -158,7 +158,7 @@ const AuthenticatedAppShellRenderer: React.FC<{ isMapOnly: boolean }> = ({
                   right: 0,
                   height: "100%",
                   transform: chatPosition.x.to(
-                    (value) => `translateX(${value}px)`
+                    (value) => `translateX(${value}px)`,
                   ),
                   pointerEvents: "none",
                 }}
@@ -175,7 +175,7 @@ const AuthenticatedAppShellRenderer: React.FC<{ isMapOnly: boolean }> = ({
                     onClick={() => {
                       resetUnreadMessages();
                       setShowChatState((showChat) =>
-                        showChat === "show" ? "hidden" : "show"
+                        showChat === "show" ? "hidden" : "show",
                       );
                     }}
                   />
@@ -213,7 +213,7 @@ export const ChatPositionContext = React.createContext<{
 const DiceRollNotes = React.lazy(() =>
   import("./chat/dice-roll-notes").then((mod) => ({
     default: mod.DiceRollNotes,
-  }))
+  })),
 );
 
 type ConnectionMode =
@@ -277,7 +277,7 @@ export const AuthenticatedAppShell: React.FC<{
     }
 
     const tabId = String(
-      parseInt(localStorage.getItem("app.tabId") || "0", 10) + 1
+      parseInt(localStorage.getItem("app.tabId") || "0", 10) + 1,
     );
     localStorage.setItem("app.tabId", tabId);
     localStorage.setItem("app.activeTabId", tabId);

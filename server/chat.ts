@@ -43,7 +43,7 @@ export type ApplicationRecordSchema =
 const isDiceRoll = (part: string) => part.startsWith("[") && part.endsWith("]");
 
 const processRawContent = (
-  message: string
+  message: string,
 ): { content: string; diceRolls: DiceRollResult[] } => {
   const parts = message.split(/(\[[^\[]*\])/).filter(Boolean);
 
@@ -70,7 +70,7 @@ const processRawContent = (
 };
 
 const processVariables = (
-  variables: Record<string, string>
+  variables: Record<string, string>,
 ): Record<string, DiceRollResult | Json> => {
   return Object.fromEntries(
     Object.entries(variables).map(([key, value]) => {
@@ -79,7 +79,7 @@ const processVariables = (
         return [key, rollResult?.(key) ?? value];
       }
       return [key, value];
-    })
+    }),
   );
 };
 

@@ -14,7 +14,7 @@ export const BooleanFromNumber = new t.Type(
       t.number.validate(input, context),
       E.chain((value) => {
         return t.success(Boolean(value));
-      })
+      }),
     ),
-  (value) => (value ? 1 : 0)
+  (value) => (value ? 1 : 0),
 );

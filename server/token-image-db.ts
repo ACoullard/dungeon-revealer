@@ -17,7 +17,7 @@ const buffer = new t.Type(
     Buffer.isBuffer(value)
       ? t.success(value)
       : t.failure(value, context, "Expected Buffer."),
-  (value) => value
+  (value) => value,
 );
 
 export const TokenImageModel = t.type(
@@ -28,14 +28,14 @@ export const TokenImageModel = t.type(
     extension: t.string,
     createdAt: t.number,
   },
-  "TokenImageModel"
+  "TokenImageModel",
 );
 
 export const TokenImageListModel = t.array(TokenImageModel, "TokenImageList");
 
 const MaybeTokenImageModal = t.union(
   [TokenImageModel, t.null, t.undefined],
-  "MaybeTokenImageModal"
+  "MaybeTokenImageModal",
 );
 
 export type TokenImageType = t.TypeOf<typeof TokenImageModel>;
@@ -64,10 +64,10 @@ export const getTokenImageBySHA256 = (sha256: string) =>
           `,
           {
             $sha256: Buffer.from(sha256, "hex"),
-          }
-        )
+          },
+        ),
     ),
-    RT.chainW(applyDecoder(MaybeTokenImageModal))
+    RT.chainW(applyDecoder(MaybeTokenImageModal)),
   );
 
 export const getTokenById = (id: number) =>
@@ -88,10 +88,10 @@ export const getTokenById = (id: number) =>
           WHERE
             "id" = $id
         `,
-          { $id: id }
-        )
+          { $id: id },
+        ),
     ),
-    RT.chainW(applyDecoder(TokenImageModel))
+    RT.chainW(applyDecoder(TokenImageModel)),
   );
 
 export const createTokenImage = (params: {
@@ -131,11 +131,11 @@ export const createTokenImage = (params: {
                 : Buffer.from(params.sourceSha256, "hex"),
             $extension: params.fileExtension,
             $createdAt: getTimestamp(),
-          }
-        )
+          },
+        ),
     ),
     RT.map((result) => result.lastID),
-    RT.chain(applyDecoder(TokenId))
+    RT.chain(applyDecoder(TokenId)),
   );
 
 export type GetPaginatedTokenImagesParameter = {
@@ -149,7 +149,7 @@ export type GetPaginatedTokenImagesParameter = {
 };
 
 export const getPaginatedTokenImages = (
-  params: GetPaginatedTokenImagesParameter
+  params: GetPaginatedTokenImagesParameter,
 ) =>
   pipe(
     RT.ask<Dependencies>(),
@@ -170,7 +170,7 @@ export const getPaginatedTokenImages = (
             params.titleFilter ? `"title" LIKE $titleFilter` : null,
             params.cursor
               ? `("createdAt" < $lastCreatedAt OR ("createdAt" = $lastCreatedAt AND "id" < $lastId))`
-              : null
+              : null,
           )}
           ORDER BY
             "createdAt" DESC,
@@ -187,8 +187,8 @@ export const getPaginatedTokenImages = (
               : undefined,
             $lastCreatedAt: params.cursor?.lastCreatedAt,
             $lastId: params.cursor?.lastId,
-          }
-        )
+          },
+        ),
     ),
-    RT.chain(applyDecoder(TokenImageListModel))
+    RT.chain(applyDecoder(TokenImageListModel)),
   );

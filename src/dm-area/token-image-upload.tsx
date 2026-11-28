@@ -76,7 +76,7 @@ export const useTokenImageUpload = () => {
         | {
             type: "TokenImage";
             tokenImageId: string;
-          }
+          },
     ) => unknown;
     onClose: () => void;
   } | null>(null);
@@ -86,7 +86,7 @@ export const useTokenImageUpload = () => {
     () => () => {
       objectUrlCleanupRef.current?.();
     },
-    []
+    [],
   );
 
   const environment = useRelayEnvironment();
@@ -94,7 +94,7 @@ export const useTokenImageUpload = () => {
   const showCropper = (
     file: File,
     connections: Array<string>,
-    onSelect?: (tokenImageId: { tokenImageId: string }) => void
+    onSelect?: (tokenImageId: { tokenImageId: string }) => void,
   ) => {
     if (!file?.type.match(/image/)) {
       return;
@@ -104,7 +104,7 @@ export const useTokenImageUpload = () => {
       fileHash: string,
       file: File,
       title: string,
-      sourceFileHash: string | null
+      sourceFileHash: string | null,
     ) => {
       let tokenImageId: string;
 
@@ -122,8 +122,8 @@ export const useTokenImageUpload = () => {
                   },
                 },
                 onCompleted: resolve,
-              }
-            )
+              },
+            ),
         );
 
       if (requestTokenImageUpload.__typename === "RequestTokenImageUploadUrl") {
@@ -134,7 +134,7 @@ export const useTokenImageUpload = () => {
         if (res.status !== 200) {
           const body = await res.text();
           throw new Error(
-            "Received invalid response code: " + res.status + "\n\n" + body
+            "Received invalid response code: " + res.status + "\n\n" + body,
           );
         }
         const { tokenImageCreate } =
@@ -153,8 +153,8 @@ export const useTokenImageUpload = () => {
                     connections,
                   },
                   onCompleted: resolve,
-                }
-              )
+                },
+              ),
           );
 
         if (tokenImageCreate.__typename !== "TokenImageCreateSuccess") {

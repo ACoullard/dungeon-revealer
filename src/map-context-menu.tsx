@@ -32,8 +32,9 @@ const createStore = () =>
     setCopyContent: (copyContent) => set({ copyContent }),
   }));
 
-export const ContextMenuStoreContext =
-  React.createContext<ReturnType<typeof createStore> | null>(null);
+export const ContextMenuStoreContext = React.createContext<ReturnType<
+  typeof createStore
+> | null>(null);
 
 type ArrayOrOne<T> = T | Array<T>;
 
