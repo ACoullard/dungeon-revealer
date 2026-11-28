@@ -3,9 +3,16 @@ import { graphql } from "react-relay";
 import { useFragment } from "relay-hooks";
 import { useAccessToken } from "../hooks/use-access-token";
 import { IsDungeonMasterContext } from "../is-dungeon-master-context";
-import type { MapControlInterface } from "../map-view";
 import type { MapTool } from "../map-tools/map-tool";
+import {
+  AreaSelectContext,
+  AreaSelectMapTool,
+} from "../map-tools/area-select-map-tool";
+import { BrushMapTool, BrushToolContext } from "../map-tools/brush-map-tool";
+import { ConfigureGridMapToolContext } from "../map-tools/configure-grid-map-tool";
+import type { MapControlInterface } from "./map-control";
 import { MapEngine } from "./map-engine";
+import type { EngineTool } from "./tools";
 import type { pixiMapView_MapFragment$key } from "./__generated__/pixiMapView_MapFragment.graphql";
 
 const PixiMapViewFragment = graphql`
@@ -30,11 +37,52 @@ const PixiMapViewFragment = graphql`
   }
 `;
 
+const PAN_TOOL: EngineTool = { type: "pan" };
+
+/** Translates the DM's tool selection and settings into an engine tool. */
+const useEngineTool = (activeTool: MapTool | null): EngineTool => {
+  // The tool contexts are only provided in the DM area.
+  const brush = React.useContext(BrushToolContext) ?? null;
+  const areaSelect = React.useContext(AreaSelectContext) ?? null;
+  const grid = React.useContext(ConfigureGridMapToolContext) ?? null;
+
+  const fogMode = brush?.state.fogMode;
+  const brushShape = brush?.state.brushShape;
+  const brushSize = brush?.state.brushSize;
+  const snapToGrid = areaSelect?.state.snapToGrid ?? false;
+  const gridState = grid?.state ?? null;
+
+  return React.useMemo(() => {
+    if (fogMode === undefined || brushShape === undefined || !brushSize) {
+      return PAN_TOOL;
+    }
+    switch (activeTool?.id) {
+      case BrushMapTool.id:
+        return {
+          type: "brush",
+          mode: fogMode,
+          shape: brushShape,
+          getSize: () => brushSize.get(),
+        };
+      case AreaSelectMapTool.id:
+        return {
+          type: "area",
+          mode: fogMode,
+          snap: snapToGrid ? gridState : null,
+        };
+      default:
+        return PAN_TOOL;
+    }
+  }, [activeTool, fogMode, brushShape, brushSize, snapToGrid, gridState]);
+};
+
 export const PixiMapView = (props: {
   map: pixiMapView_MapFragment$key;
   controlRef?: React.MutableRefObject<MapControlInterface | null>;
   activeTool: MapTool | null;
   fogOpacity: number;
+  /** Called with the encoded fog after the DM edits it with a tool. */
+  onFogChange?: (fogImage: Blob) => void;
 }): React.ReactElement => {
   const map = useFragment(PixiMapViewFragment, props.map);
   const accessToken = useAccessToken();
@@ -72,14 +120,32 @@ export const PixiMapView = (props: {
     });
   }, [engine, map.id, map.mapImageUrl, mapImage, tileSource]);
 
-  const fogUrl =
-    (isDungeonMaster ? map.fogProgressImageUrl : null) ??
-    map.fogLiveImageUrl ??
-    null;
+  // The DM edits the fog locally, so their saves must not reload it; only switching maps does.
+  const currentDmFogUrl =
+    map.fogProgressImageUrl ?? map.fogLiveImageUrl ?? null;
+  const [dmFog, setDmFog] = React.useState({
+    mapId: map.id,
+    url: currentDmFogUrl,
+  });
+  if (dmFog.mapId !== map.id) {
+    setDmFog({ mapId: map.id, url: currentDmFogUrl });
+  }
+  const dmFogUrl = dmFog.mapId === map.id ? dmFog.url : currentDmFogUrl;
+  const fogUrl = isDungeonMaster ? dmFogUrl : (map.fogLiveImageUrl ?? null);
 
   React.useEffect(() => {
     engine?.setFog({ url: fogUrl, opacity: props.fogOpacity });
   }, [engine, fogUrl, props.fogOpacity]);
+
+  const { onFogChange } = props;
+  React.useEffect(() => {
+    engine?.setFogChangeListener(onFogChange ?? null);
+  }, [engine, onFogChange]);
+
+  const tool = useEngineTool(isDungeonMaster ? props.activeTool : null);
+  React.useEffect(() => {
+    engine?.setTool(tool);
+  }, [engine, tool]);
 
   React.useEffect(() => {
     if (!props.controlRef || !engine) {
@@ -91,6 +157,10 @@ export const PixiMapView = (props: {
         center: () => engine.center(),
         zoomIn: () => engine.zoomIn(),
         zoomOut: () => engine.zoomOut(),
+      },
+      fog: {
+        fill: (mode) => engine.fillFog(mode),
+        exportImage: () => engine.exportFog(),
       },
       getContext: () => null,
     };

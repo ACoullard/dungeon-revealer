@@ -10,13 +10,12 @@ import {
   openDmMap,
   openPlayerMap,
 } from "./support/map";
+import { selectRenderer } from "./support/renderer";
 
 test.describe("Pixi renderer", () => {
   test.beforeEach(async ({ page, request }) => {
     await setActiveMap(request, mapA.id);
-    await page.addInitScript(() => {
-      window.localStorage.setItem("mapRenderer", "pixi");
-    });
+    await selectRenderer(page, "pixi");
   });
 
   test("players see only the revealed part of the active map", async ({
@@ -95,7 +94,16 @@ test.describe("Pixi renderer", () => {
       "map is rendered",
     );
     const canvas = page.locator("canvas").first();
-    const before = await canvas.screenshot();
+    // Wait until all tiles in view are shown.
+    let before = await canvas.screenshot();
+    await expect
+      .poll(async () => {
+        const current = await canvas.screenshot();
+        const isStable = Buffer.compare(before, current) === 0;
+        before = current;
+        return isStable;
+      })
+      .toBe(true);
     await page.getByRole("button", { name: "Zoom In" }).click();
     await expect
       .poll(async () => Buffer.compare(before, await canvas.screenshot()))

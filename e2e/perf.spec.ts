@@ -17,7 +17,7 @@ import {
 type Sample = {
   mapVisibleMs: number;
   loadLongTasks: Array<number>;
-  fogSaveLongTasks: Array<number> | null;
+  fogSaveLongTasks: Array<number>;
 };
 
 type Renderer = "three" | "pixi";
@@ -71,12 +71,6 @@ const measure = async (
   await page.waitForTimeout(3_000);
   const loadLongTasks = await takeLongTasks();
 
-  // The Pixi renderer cannot edit fog yet.
-  if (renderer === "pixi") {
-    await context.close();
-    return { mapVisibleMs, loadLongTasks, fogSaveLongTasks: null };
-  }
-
   const fogSaved = page.waitForResponse(
     (response) =>
       /\/api\/map\/[^/]+\/fog$/.test(response.url()) &&
@@ -121,10 +115,9 @@ for (const renderer of ["three", "pixi"] as const)
           samples.map((s) => longest(s.loadLongTasks)),
         ),
         medianLoadBlockedMs: median(samples.map((s) => total(s.loadLongTasks))),
-        medianFogSaveLongestTaskMs:
-          renderer === "pixi"
-            ? null
-            : median(samples.map((s) => longest(s.fogSaveLongTasks ?? []))),
+        medianFogSaveLongestTaskMs: median(
+          samples.map((s) => longest(s.fogSaveLongTasks)),
+        ),
         samples,
       };
       console.log(`PERF ${JSON.stringify(result)}`);

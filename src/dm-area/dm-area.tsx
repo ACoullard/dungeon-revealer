@@ -21,7 +21,7 @@ import { Socket } from "socket.io-client";
 import { MapTokenEntity } from "../map-typings";
 import { isFileDrag } from "../hooks/use-drop-zone";
 import { useNoteWindowActions } from "./token-info-aside";
-import { MapControlInterface } from "../map-view";
+import type { MapControlInterface } from "../map-engine/map-control";
 import { useTokenImageUpload } from "./token-image-upload";
 import { dmAreaTokenAddManyMutation } from "./__generated__/dmAreaTokenAddManyMutation.graphql";
 import { dmArea_MapQuery } from "./__generated__/dmArea_MapQuery.graphql";
@@ -176,7 +176,7 @@ const Content = ({
 
   const sendLiveMapTaskRef = React.useRef<null | ISendRequestTask>(null);
   const sendLiveMap = React.useCallback(
-    async (canvas: HTMLCanvasElement) => {
+    async (blob: Blob) => {
       const loadedMapId = dmAreaResponse.data?.map?.id;
 
       if (!loadedMapId) {
@@ -186,11 +186,6 @@ const Content = ({
       if (sendLiveMapTaskRef.current) {
         sendLiveMapTaskRef.current.abort();
       }
-      const blob = await new Promise<Blob>((res) => {
-        canvas.toBlob((blob) => {
-          res(blob!);
-        });
-      });
 
       const image = new File([blob], "fog.live.png", {
         type: "image/png",
@@ -218,7 +213,7 @@ const Content = ({
 
   const sendProgressFogTaskRef = React.useRef<null | ISendRequestTask>(null);
   const saveFogProgress = React.useCallback(
-    async (canvas: HTMLCanvasElement) => {
+    async (blob: Blob) => {
       const loadedMapId = dmAreaResponse.data?.map?.id;
 
       if (!loadedMapId) {
@@ -228,11 +223,6 @@ const Content = ({
       if (sendProgressFogTaskRef.current) {
         sendProgressFogTaskRef.current.abort();
       }
-      const blob = await new Promise<Blob>((res) => {
-        canvas.toBlob((blob) => {
-          res(blob!);
-        });
-      });
 
       const formData = new FormData();
 

@@ -1,6 +1,8 @@
 import {
   autoDetectRenderer,
   Container,
+  FederatedPointerEvent,
+  Graphics,
   ImageSource,
   Renderer,
   Sprite,
@@ -8,10 +10,14 @@ import {
   Ticker,
 } from "pixi.js";
 import { Viewport } from "pixi-viewport";
+import type { FogMode } from "../canvas-draw-utilities";
+import { FogLayer } from "./fog-layer";
+import type { Vector2D } from "./fog-operations";
 import { loadImageBitmap } from "./load-image-bitmap";
 import { TileLayer, TileSource } from "./tile-layer";
+import { createToolController, EngineTool, ToolController } from "./tools";
 
-export type Vector2D = [number, number];
+export type { Vector2D };
 
 type Size = { width: number; height: number };
 
@@ -28,6 +34,7 @@ export type MapImageSource = {
 };
 
 export type FogSource = {
+  /** Changing the URL reloads the fog, discarding edits. */
   url: string | null;
   opacity: number;
 };
@@ -69,8 +76,8 @@ class StretchedImage {
 }
 
 /**
- * Renders a map with pan and zoom. All positions are in image coordinates,
- * i.e. pixels of the full-resolution map image.
+ * Renders a map with pan and zoom, and the tools for editing it. All positions
+ * are in image coordinates, i.e. pixels of the full-resolution map image.
  *
  * Renders only when something changed. Safe to destroy at any time, including
  * while the renderer is initializing.
@@ -84,7 +91,7 @@ export class MapEngine {
   private readonly ticker = new Ticker();
   private readonly stage = new Container();
   private readonly mapLayer = new Container();
-  private readonly fogLayer = new Container();
+  private readonly preview = new Graphics();
   private destroyed = false;
   private needsRender = true;
 
@@ -95,9 +102,16 @@ export class MapEngine {
   private fallbackRequest: AbortController | null = null;
 
   private fogSource: FogSource = { url: null, opacity: 1 };
-  private fogImage: StretchedImage | null = null;
-  private fogImageUrl: string | null = null;
-  private fogRequest: AbortController | null = null;
+  private fog: FogLayer | null = null;
+  private fogChangeListener: ((image: Blob) => void) | null = null;
+  private isSavingFog = false;
+  private hasUnsavedFog = false;
+
+  private tool: EngineTool = { type: "pan" };
+  private toolController: ToolController | null = null;
+  private pointer: Vector2D | null = null;
+  private activePointerId: number | null = null;
+  private isAltPressed = false;
 
   constructor(host: HTMLElement, options: { authorization: string | null }) {
     this.host = host;
@@ -108,17 +122,40 @@ export class MapEngine {
   setMapImage(source: MapImageSource) {
     const previous = this.mapSource;
     this.mapSource = source;
-    if (this.viewport && !this.destroyed) {
+    if (this.viewport) {
       this.applyMapImage(previous);
     }
   }
 
   setFog(source: FogSource) {
-    const previous = this.fogSource;
     this.fogSource = source;
-    if (this.viewport && !this.destroyed) {
-      this.applyFog(previous);
+    if (this.viewport) {
+      this.applyFog();
     }
+  }
+
+  /** Called with the encoded fog after each edit made with a tool. */
+  setFogChangeListener(listener: ((image: Blob) => void) | null) {
+    this.fogChangeListener = listener;
+  }
+
+  setTool(tool: EngineTool) {
+    this.tool = tool;
+    if (this.viewport) {
+      this.applyTool();
+    }
+  }
+
+  /** Covers or reveals the whole map. */
+  fillFog(mode: FogMode) {
+    this.fog?.apply([{ type: "fill", mode }]);
+  }
+
+  exportFog(): Promise<Blob> {
+    if (!this.fog) {
+      return Promise.reject(new Error("The map is not ready."));
+    }
+    return this.fog.exportImage();
   }
 
   center() {
@@ -156,12 +193,18 @@ export class MapEngine {
     this.destroyed = true;
     this.viewport = null;
     this.resizeObserver?.disconnect();
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+    window.removeEventListener("blur", this.onBlur);
+    this.renderer?.canvas.removeEventListener(
+      "pointerleave",
+      this.onPointerLeave,
+    );
     this.fallbackRequest?.abort();
-    this.fogRequest?.abort();
     this.ticker.destroy();
     this.tileLayer?.destroy();
     this.fallbackImage?.destroy();
-    this.fogImage?.destroy();
+    this.fog?.destroy();
     this.stage.destroy({ children: true });
     this.renderer?.canvas.remove();
     this.renderer?.destroy();
@@ -192,9 +235,23 @@ export class MapEngine {
       passiveWheel: false,
     });
     viewport.drag().pinch().wheel().decelerate({ friction: 0.9 });
-    viewport.addChild(this.mapLayer, this.fogLayer);
+    this.fog = new FogLayer({
+      renderer,
+      authorization: this.authorization,
+      onChange: this.requestRender,
+    });
+    viewport.addChild(this.mapLayer, this.fog.sprite, this.preview);
     this.stage.addChild(viewport);
     this.viewport = viewport;
+
+    viewport.on("pointerdown", this.onPointerDown);
+    viewport.on("globalpointermove", this.onPointerMove);
+    viewport.on("pointerup", this.onPointerUp);
+    viewport.on("pointerupoutside", this.onPointerUp);
+    renderer.canvas.addEventListener("pointerleave", this.onPointerLeave);
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", this.onBlur);
 
     this.ticker.add(this.renderFrame);
     this.ticker.start();
@@ -203,7 +260,8 @@ export class MapEngine {
     this.resizeObserver.observe(this.host);
 
     this.applyMapImage(null);
-    this.applyFog(this.fogSource);
+    this.applyFog();
+    this.applyTool();
   }
 
   private renderFrame = () => {
@@ -218,11 +276,135 @@ export class MapEngine {
       viewport.getVisibleBounds(),
       viewport.scale.x * renderer.resolution,
     );
+    this.preview.clear();
+    if (!this.isAltPressed) {
+      this.toolController?.drawPreview(
+        this.preview,
+        this.pointer,
+        1 / viewport.scale.x,
+      );
+    }
     renderer.render(this.stage);
   };
 
   private requestRender = () => {
     this.needsRender = true;
+  };
+
+  private toImage(event: FederatedPointerEvent): Vector2D {
+    const point = this.viewport!.toWorld(event.global);
+    return [point.x, point.y];
+  }
+
+  private onPointerDown = (event: FederatedPointerEvent) => {
+    if (
+      event.button !== 0 ||
+      this.isAltPressed ||
+      this.activePointerId !== null
+    ) {
+      return;
+    }
+    this.activePointerId = event.pointerId;
+    this.toolController?.pointerDown(this.toImage(event));
+  };
+
+  private onPointerMove = (event: FederatedPointerEvent) => {
+    this.pointer = this.toImage(event);
+    if (event.pointerId === this.activePointerId) {
+      this.toolController?.pointerMove(this.pointer);
+    }
+    this.requestRender();
+  };
+
+  private onPointerUp = (event: FederatedPointerEvent) => {
+    if (event.pointerId !== this.activePointerId) {
+      return;
+    }
+    this.activePointerId = null;
+    this.toolController?.pointerUp(this.toImage(event));
+    this.requestRender();
+  };
+
+  private onPointerLeave = () => {
+    this.pointer = null;
+    this.requestRender();
+  };
+
+  private onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      this.activePointerId = null;
+      this.toolController?.cancel();
+      this.requestRender();
+    } else if (event.key === "Alt") {
+      this.setAltPressed(true);
+    }
+  };
+
+  private onKeyUp = (event: KeyboardEvent) => {
+    if (event.key === "Alt") {
+      this.setAltPressed(false);
+    }
+  };
+
+  private onBlur = () => {
+    this.setAltPressed(false);
+  };
+
+  /** Holding Alt pans the map with any tool. */
+  private setAltPressed(isAltPressed: boolean) {
+    this.isAltPressed = isAltPressed;
+    this.updateDragMode();
+    this.requestRender();
+  }
+
+  private updateDragMode() {
+    const viewport = this.viewport;
+    if (!viewport) {
+      return;
+    }
+    if (this.toolController?.capturesDrag && !this.isAltPressed) {
+      viewport.plugins.pause("drag");
+    } else {
+      viewport.plugins.resume("drag");
+    }
+  }
+
+  private applyTool() {
+    const fog = this.fog;
+    if (!fog) {
+      return;
+    }
+    this.toolController?.cancel();
+    this.activePointerId = null;
+    this.toolController = createToolController(this.tool, {
+      fog,
+      onFogEdited: this.saveFog,
+    });
+    this.updateDragMode();
+    this.requestRender();
+  }
+
+  /** Encodes and reports the fog; edits made while encoding are saved afterwards. */
+  private saveFog = () => {
+    if (this.isSavingFog) {
+      this.hasUnsavedFog = true;
+      return;
+    }
+    this.isSavingFog = true;
+    this.hasUnsavedFog = false;
+    this.exportFog()
+      .then((image) => {
+        if (!this.destroyed) {
+          this.fogChangeListener?.(image);
+        }
+      })
+      .catch((error) => console.error(error))
+      .finally(() => {
+        this.isSavingFog = false;
+        if (this.hasUnsavedFog && !this.destroyed) {
+          this.saveFog();
+        }
+      });
   };
 
   private fitScale(size: Size) {
@@ -266,7 +448,7 @@ export class MapEngine {
     this.updateZoomLimits(size);
     viewport.setZoom(this.fitScale(size));
     viewport.moveCenter(size.width / 2, size.height / 2);
-    this.syncFog();
+    this.applyFog();
   }
 
   private resize() {
@@ -378,65 +560,16 @@ export class MapEngine {
     this.fallbackImage = null;
   }
 
-  private applyFog(previous: FogSource) {
-    this.fogLayer.alpha = this.fogSource.opacity;
-    if (previous.url !== this.fogSource.url) {
-      this.fogRequest?.abort();
-      this.fogRequest = null;
+  /** Loads the fog once the map size is known. */
+  private applyFog() {
+    const fog = this.fog;
+    if (!fog) {
+      return;
     }
-    this.syncFog();
-  }
-
-  /**
-   * Fits the fog to the map, loading it once the map size is known. The
-   * previous fog stays visible until its replacement is loaded.
-   */
-  private syncFog() {
-    const url = this.fogSource.url;
-    const size = this.imageSize;
-    if (!url) {
-      this.removeFogImage();
-    } else if (size && url !== this.fogImageUrl && !this.fogRequest) {
-      void this.loadFog(url);
-    }
-    if (this.fogImage && size) {
-      this.fogImage.setSize(size);
+    fog.sprite.alpha = this.fogSource.opacity;
+    if (this.imageSize) {
+      void fog.load(this.fogSource.url, this.imageSize);
     }
     this.requestRender();
-  }
-
-  private removeFogImage() {
-    this.fogImage?.destroy();
-    this.fogImage = null;
-    this.fogImageUrl = null;
-  }
-
-  private async loadFog(url: string) {
-    const controller = new AbortController();
-    this.fogRequest = controller;
-    try {
-      const { bitmap } = await loadImageBitmap(url, {
-        authorization: this.authorization,
-        signal: controller.signal,
-        maximumSideLength: MAXIMUM_TEXTURE_SIDE_LENGTH,
-      });
-      if (controller.signal.aborted) {
-        bitmap.close();
-        return;
-      }
-      this.removeFogImage();
-      this.fogImage = new StretchedImage(bitmap);
-      this.fogImageUrl = url;
-      this.fogLayer.addChild(this.fogImage.sprite);
-      this.syncFog();
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        console.error(error);
-      }
-    } finally {
-      if (this.fogRequest === controller) {
-        this.fogRequest = null;
-      }
-    }
   }
 }

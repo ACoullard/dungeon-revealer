@@ -7,7 +7,7 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 - `server/`: Express + Socket.IO + GraphQL (gqtx, live queries) backend, TypeScript. Data in SQLite + files under `DATA_DIRECTORY` (default `./data`).
 - Map tiles: `server/map-tiles.ts` generates DeepZoom pyramids (sharp) in the background into `maps/<id>/tiles/<content-hash>/`, exposed as `Map.mapImage.tiles`. Delete a `tiles/` folder to force regeneration.
 - `src/`: React 17 frontend (Vite 8, Relay 21 via `relay-hooks`, Chakra 1 + Emotion). `graphql` tags are compiled by `babel-plugin-relay` (see `vite.config.mts`, `relay.config.js`). Map renderer: `src/map-view.tsx` (three.js, default), tools in `src/map-tools/`, DM UI in `src/dm-area/`.
-- New map renderer: `src/map-engine/` (imperative PixiJS 8 `MapEngine` + `pixi-map-view.tsx` wrapper). Enable with `?renderer=pixi` (remembered in localStorage `mapRenderer`; `?renderer=three` switches back). So far it renders tiles, fog (read-only), pan and zoom.
+- New map renderer: `src/map-engine/` (imperative PixiJS 8 `MapEngine` + `pixi-map-view.tsx` wrapper). Enable with `?renderer=pixi` (remembered in localStorage `mapRenderer`; `?renderer=three` switches back). So far: tiles, pan/zoom, fog editing (Brush, Area, Shroud/Clear All, Send). The fog is a GPU render texture mirrored by a worker (`fog.worker.ts`) that replays each edit on an OffscreenCanvas and encodes the PNG.
 - `type-definitions.graphql`: schema used by relay-compiler. Regenerate with `npm run write-schema` after server schema changes.
 - `src/**/__generated__`, `server/version.ts`, `.env`, `public/monaco-editor`, `build/`: generated, gitignored.
 
@@ -44,7 +44,7 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 ## E2E suite
 
 - `e2e/start-server.js` serves `build/` from a backend on a temp copy of `e2e/fixtures/data` (created with 1.17.1: two maps with fog, tokens, grid, a token image, a note). Servers: `:3100` open, `:3101` with `DM_PASSWORD=dm-secret` / `PC_PASSWORD=pc-secret`. `e2e/support/fixture.ts` documents ids and sample points.
-- `pixi-renderer.spec.ts` runs map checks with the Pixi renderer (sets localStorage `mapRenderer`). `test:perf` measures both renderers.
+- Specs that cover both renderers loop over `renderers` from `e2e/support/renderer.ts`; `pixi-renderer.spec.ts` holds Pixi-only checks. `test:perf` measures both renderers.
 - Map assertions sample screenshot pixels at image coordinates (`imageToScreen` assumes the initial fitted view: map centered in 95% of the canvas). Don't pan or zoom in tests.
 - Tests that change data create their own map via the Map Library; tests reading fixture maps reset the active map first.
 - On Windows the config forces GPU WebGL (D3D11); without it headless Chromium uses SwiftShader and each screenshot takes ~3.5s (as in CI).

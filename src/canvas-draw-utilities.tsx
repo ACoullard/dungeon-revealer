@@ -12,10 +12,10 @@ export enum BrushShape {
 
 type Vector2D = [number, number];
 
-const setCompositeMode = (
-  fogMode: FogMode,
-  context: CanvasRenderingContext2D,
-): void => {
+type DrawingContext =
+  CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+const setCompositeMode = (fogMode: FogMode, context: DrawingContext): void => {
   switch (fogMode) {
     case FogMode.clear: {
       context.globalCompositeOperation = "destination-out";
@@ -33,7 +33,7 @@ export const applyInitialFog = (
   brushShape: BrushShape,
   brushSize: number,
   coordinates: Vector2D,
-  context: CanvasRenderingContext2D,
+  context: DrawingContext,
 ) => {
   context.lineWidth = 2;
   setCompositeMode(fogMode, context);
@@ -68,7 +68,7 @@ export const applyFogRectangle = (
   fogMode: FogMode,
   p1: Vector2D,
   p2: Vector2D,
-  context: CanvasRenderingContext2D,
+  context: DrawingContext,
 ) => {
   setCompositeMode(fogMode, context);
   context.beginPath();
@@ -90,7 +90,7 @@ export const applyFog = (
   brushSize: number,
   from: Vector2D,
   to: Vector2D,
-  context: CanvasRenderingContext2D,
+  context: DrawingContext,
 ) => {
   setCompositeMode(fogMode, context);
   switch (brushShape) {
@@ -149,7 +149,7 @@ export const applyFog = (
   }
 };
 
-const calculateOptimalRhombus = (
+export const calculateOptimalRhombus = (
   from: Vector2D,
   to: Vector2D,
   width: number,

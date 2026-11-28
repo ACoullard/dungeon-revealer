@@ -11,7 +11,7 @@ import { buildApiUrl } from "./public-url";
 import { AuthenticatedAppShell } from "./authenticated-app-shell";
 import { useSocket } from "./socket";
 import { animated, useSpring, to } from "react-spring";
-import { MapControlInterface } from "./map-view";
+import type { MapControlInterface } from "./map-engine/map-control";
 import { useGesture } from "react-use-gesture";
 import { useWindowDimensions } from "./hooks/use-window-dimensions";
 import { usePersistedState } from "./hooks/use-persisted-state";

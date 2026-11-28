@@ -15,7 +15,9 @@ import { useGesture } from "react-use-gesture";
 import styled from "@emotion/styled";
 import { darken, lighten } from "polished";
 import debounce from "lodash/debounce";
-import { getOptimalDimensions, loadImage } from "./util";
+import { canvasToBlob, getOptimalDimensions, loadImage } from "./util";
+import type { MapControlInterface } from "./map-engine/map-control";
+import { applyFogRectangle } from "./canvas-draw-utilities";
 import { useStaticRef } from "./hooks/use-static-ref";
 import { buildUrl } from "./public-url";
 import { CanvasText, CanvasTextRef } from "./canvas-text";
@@ -1315,16 +1317,6 @@ const MapRenderer = (props: {
   );
 };
 
-export type MapControlInterface = {
-  controls: {
-    center: () => void;
-    zoomIn: () => void;
-    zoomOut: () => void;
-  };
-  /** `null` while the renderer does not support map tools. */
-  getContext: () => SharedMapToolState | null;
-};
-
 const MapViewRendererFragment = graphql`
   fragment mapView_MapViewRendererFragment on Map {
     ...mapView_MapRendererFragment
@@ -1562,6 +1554,18 @@ const MapViewRenderer = (props: {
               scale: [scale[0] / 1.1, scale[1] / 1.1, 1],
             });
           },
+        },
+        fog: {
+          fill: (mode) => {
+            applyFogRectangle(
+              mode,
+              [0, 0],
+              [fogCanvas.width, fogCanvas.height],
+              fogCanvas.getContext("2d")!,
+            );
+            fogTexture.needsUpdate = true;
+          },
+          exportImage: () => canvasToBlob(fogCanvas),
         },
         getContext: () => toolContext,
       };

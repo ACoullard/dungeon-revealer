@@ -52,3 +52,14 @@ the Pixi renderer.
 The first Pixi run after uploading the 12000² map happens while the server still generates tiles:
 it shows the full image downscaled in a worker (visible after 4.1 s, longest task 123 ms). Later
 runs load only the tiles in view.
+
+## Pixi fog editing (2026-11-28)
+
+Same machine. Fog edits are drawn on the GPU and replayed in a worker, which also encodes the PNG.
+
+| Map    | Renderer | Map visible | Load longest | Load blocked | Fog save longest |
+| ------ | -------- | ----------- | ------------ | ------------ | ---------------- |
+| 2048²  | three    | 1002 ms     | 84 ms        | 207 ms       | 0 ms             |
+| 12000² | three    | 2418 ms     | 1154 ms      | 1470 ms      | 105 ms           |
+| 2048²  | pixi     | 871 ms      | 85 ms        | 85 ms        | 0 ms             |
+| 12000² | pixi     | 1063 ms     | 79 ms        | 133 ms       | 0 ms             |

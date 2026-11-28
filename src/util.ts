@@ -1,5 +1,12 @@
 import * as React from "react";
 
+export const canvasToBlob = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((blob) =>
+      blob ? resolve(blob) : reject(new Error("Failed to encode the canvas.")),
+    ),
+  );
+
 export type LoadImageTask = {
   promise: Promise<HTMLImageElement>;
   cancel: () => void;

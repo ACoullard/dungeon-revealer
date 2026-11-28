@@ -41,8 +41,8 @@ import {
   ConfigureGridMapToolContext,
   ConfigureMapToolState,
 } from "../map-tools/configure-grid-map-tool";
-import { MapControlInterface } from "../map-view";
-import { ConditionalWrap } from "../util";
+import type { MapControlInterface } from "../map-engine/map-control";
+import { canvasToBlob, ConditionalWrap } from "../util";
 import { BrushShape, FogMode } from "../canvas-draw-utilities";
 import {
   AreaSelectContext,
@@ -53,7 +53,6 @@ import { useOnClickOutside } from "../hooks/use-on-click-outside";
 import { useAsyncClipboardApi } from "../hooks/use-async-clipboard-api";
 import { MapTokenEntity } from "../map-typings";
 import { useConfirmationDialog } from "../hooks/use-confirmation-dialog";
-import { applyFogRectangle } from "../canvas-draw-utilities";
 import { useResetState } from "../hooks/use-reset-state";
 import * as Button from "../button";
 import { useDebounceCallback } from "../hooks/use-debounce-callback";
@@ -615,8 +614,8 @@ export const DmMap = (props: {
   showMapModal: () => void;
   openNotes: () => void;
   openMediaLibrary: () => void;
-  sendLiveMap: (image: HTMLCanvasElement) => void;
-  saveFogProgress: (image: HTMLCanvasElement) => void;
+  sendLiveMap: (fogImage: Blob) => void;
+  saveFogProgress: (fogImage: Blob) => void;
   updateToken: (
     id: string,
     changes: Omit<Partial<MapTokenEntity>, "id">,
@@ -678,6 +677,26 @@ export const DmMap = (props: {
     });
   };
 
+  const sendLiveMap = () => {
+    controlRef.current?.fog
+      .exportImage()
+      .then(props.sendLiveMap)
+      .catch(console.error);
+  };
+  const sendLiveMapRef = React.useRef(sendLiveMap);
+  React.useEffect(() => {
+    sendLiveMapRef.current = sendLiveMap;
+  });
+
+  const fillFog = (mode: FogMode) => {
+    const control = controlRef.current;
+    if (!control) {
+      return;
+    }
+    control.fog.fill(mode);
+    control.fog.exportImage().then(props.saveFogProgress).catch(console.error);
+  };
+
   const isConfiguringGrid = userSelectedTool === ConfigureGridMapTool;
   const isConfiguringGridRef = React.useRef(isConfiguringGrid);
   React.useEffect(() => {
@@ -708,11 +727,7 @@ export const DmMap = (props: {
             window.navigator.platform.match("Mac") ? ev.metaKey : ev.ctrlKey
           ) {
             ev.preventDefault();
-            const context = controlRef.current?.getContext();
-            if (!context) {
-              return;
-            }
-            props.sendLiveMap(context.fogCanvas);
+            sendLiveMapRef.current();
           }
           break;
         }
@@ -769,8 +784,9 @@ export const DmMap = (props: {
           BrushToolContextProvider,
           {
             onDrawEnd: (canvas) => {
-              // TODO: toggle between instant send and incremental send
-              props.saveFogProgress(canvas);
+              canvasToBlob(canvas)
+                .then(props.saveFogProgress)
+                .catch(console.error);
             },
           },
         ] as ComponentWithPropsTuple<
@@ -827,6 +843,7 @@ export const DmMap = (props: {
             SharedTokenStateStoreContext,
           ]}
           fogOpacity={0.5}
+          onFogChange={props.saveFogProgress}
         />
       </React.Suspense>
 
@@ -857,23 +874,7 @@ export const DmMap = (props: {
                       showDialog({
                         header: "Shroud All",
                         body: "Do you really want to shroud the whole map?",
-                        onConfirm: () => {
-                          // TODO: this should be less verbose
-                          const context = controlRef.current?.getContext();
-                          if (!context) {
-                            return;
-                          }
-                          const canvasContext =
-                            context.fogCanvas.getContext("2d")!;
-                          applyFogRectangle(
-                            FogMode.shroud,
-                            [0, 0],
-                            [context.fogCanvas.width, context.fogCanvas.height],
-                            canvasContext,
-                          );
-                          context.fogTexture.needsUpdate = true;
-                          props.saveFogProgress(context.fogCanvas);
-                        },
+                        onConfirm: () => fillFog(FogMode.shroud),
                       })
                     }
                   >
@@ -887,23 +888,7 @@ export const DmMap = (props: {
                       showDialog({
                         header: "Clear All",
                         body: "Do you really want to clear the whole map?",
-                        onConfirm: () => {
-                          // TODO: this should be less verbose
-                          const context = controlRef.current?.getContext();
-                          if (!context) {
-                            return;
-                          }
-                          const canvasContext =
-                            context.fogCanvas.getContext("2d")!;
-                          applyFogRectangle(
-                            FogMode.clear,
-                            [0, 0],
-                            [context.fogCanvas.width, context.fogCanvas.height],
-                            canvasContext,
-                          );
-                          context.fogTexture.needsUpdate = true;
-                          props.saveFogProgress(context.fogCanvas);
-                        },
+                        onConfirm: () => fillFog(FogMode.clear),
                       })
                     }
                   >
@@ -1011,15 +996,7 @@ export const DmMap = (props: {
                   </Toolbar.Item>
                 ) : null}
                 <Toolbar.Item isActive>
-                  <Toolbar.Button
-                    onClick={() => {
-                      const context = controlRef.current?.getContext();
-                      if (!context) {
-                        return;
-                      }
-                      props.sendLiveMap(context.fogCanvas);
-                    }}
-                  >
+                  <Toolbar.Button onClick={sendLiveMap}>
                     <Icon.Send boxSize="20px" />
                     <Icon.Label>Send</Icon.Label>
                   </Toolbar.Button>

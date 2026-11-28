@@ -1,0 +1,19 @@
+import type { FogMode } from "../canvas-draw-utilities";
+import type { SharedMapToolState } from "../map-tools/map-tool";
+
+/** Lets the surrounding UI control the map renderer. */
+export type MapControlInterface = {
+  controls: {
+    center: () => void;
+    zoomIn: () => void;
+    zoomOut: () => void;
+  };
+  fog: {
+    /** Covers or reveals the whole map. */
+    fill: (mode: FogMode) => void;
+    /** Encodes the current fog as PNG. */
+    exportImage: () => Promise<Blob>;
+  };
+  /** The three.js tool state; `null` with the Pixi renderer. */
+  getContext: () => SharedMapToolState | null;
+};
