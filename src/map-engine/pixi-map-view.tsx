@@ -413,6 +413,8 @@ export const PixiMapView = (props: {
       },
       exportImage: () => engine.exportImage(),
       clientToImage: (point) => engine.clientToImage(point),
+      getPointerPosition: () => engine.getPointerPosition(),
+      getViewCenter: () => engine.getViewCenter(),
     };
     return () => {
       controlRef.current = null;

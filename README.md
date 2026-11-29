@@ -68,19 +68,30 @@ You can add tokens with the "Token" tool. Click anywhere on the map to place it.
 
 ##### Shortcuts
 
-| Key            | Functionality                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| `1`            | select move tool.                                                                             |
-| `2`            | select brush tool.                                                                            |
-| `3`            | select area tool.                                                                             |
-| `4`            | select mark tool.                                                                             |
-| `5`            | select token tool.                                                                            |
-| `CMD/Ctrl + S` | push map to players.                                                                          |
-| Hold `Alt`     | use move tool while `Alt` key is pressed and return to previous mode after `Alt` is released. |
+| Key                      | Functionality                                                |
+| ------------------------ | ------------------------------------------------------------ |
+| `V`                      | select move tool.                                            |
+| `B`                      | select brush tool.                                           |
+| `M`                      | select area tool.                                            |
+| `P`                      | select mark tool.                                            |
+| `T`                      | select token tool.                                           |
+| `X`                      | switch between reveal and shroud.                            |
+| `[` / `]`                | decrease / increase the brush size.                          |
+| `W` `A` `S` `D` / arrows | pan the map while held.                                      |
+| Hold `Space` or `Alt`    | drag to pan the map with any tool.                           |
+| `Ctrl/Cmd + +` / `-`     | zoom in / out.                                               |
+| `Ctrl/Cmd + 0`           | fit the map to the screen.                                   |
+| `Ctrl/Cmd + C`           | copy the selected tokens.                                    |
+| `Ctrl/Cmd + V`           | paste the copied tokens at the mouse pointer or view center. |
+| `Delete` / `Backspace`   | delete the selected tokens.                                  |
+| `Ctrl/Cmd + S`           | push map to players.                                         |
+| `Esc`                    | cancel the current brush stroke or area selection.           |
+
+Shortcuts are ignored while typing in a text field or while a dialog is open. Toolbar tooltips show them too.
 
 #### Players
 
-Navigate to the server using a web browser and wait at the home page. (The connection information is displayed in command prompt for convenience.) When the dungeon master is ready, they will push a map to your webpage. You will see either a black screen or a partially covered image. You can zoom in/out and pan the map. On a long click you will place a "point of interest" on the map that will show as a red circle.
+Navigate to the server using a web browser and wait at the home page. (The connection information is displayed in command prompt for convenience.) When the dungeon master is ready, they will push a map to your webpage. You will see either a black screen or a partially covered image. You can zoom in/out and pan the map, also with `W` `A` `S` `D` or the arrow keys, `Ctrl/Cmd + +` / `-` and `Ctrl/Cmd + 0`. On a long click you will place a "point of interest" on the map that will show as a red circle.
 
 ## Contributing
 

@@ -102,11 +102,15 @@ import { TokenChanges, UpdateTokenContext } from "../update-token-context";
 import { IsDungeonMasterContext } from "../is-dungeon-master-context";
 import { PixiMapView } from "../map-engine/pixi-map-view";
 import { ChatPositionContext } from "../authenticated-app-shell";
+import { shortcuts, Shortcut } from "../keyboard-shortcuts";
+import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from "../map-tools/brush-size";
+import { DmMapKeyboardShortcuts } from "./dm-map-keyboard-shortcuts";
 
 type ToolMapRecord = {
   name: string;
   icon: React.ReactElement;
   tool: MapTool;
+  shortcut: Shortcut;
   MenuComponent: null | (() => React.ReactElement);
 };
 
@@ -124,8 +128,8 @@ const BrushSettings = (): React.ReactElement => {
         </div>
         <Slider
           id="brush-size"
-          min={1}
-          max={300}
+          min={MIN_BRUSH_SIZE}
+          max={MAX_BRUSH_SIZE}
           step={1}
           value={[state.brushSize]}
           onValueChange={([brushSize]) =>
@@ -454,30 +458,35 @@ const dmTools: Array<ToolMapRecord> = [
     name: "Move",
     icon: <Move />,
     tool: DragPanZoomMapTool,
+    shortcut: shortcuts.moveTool,
     MenuComponent: null,
   },
   {
     name: "Brush",
     icon: <PenTool />,
     tool: BrushMapTool,
+    shortcut: shortcuts.brushTool,
     MenuComponent: BrushSettings,
   },
   {
     name: "Area",
     icon: <Crop />,
     tool: AreaSelectMapTool,
+    shortcut: shortcuts.areaTool,
     MenuComponent: AreaSelectSettings,
   },
   {
     name: "Mark",
     icon: <Crosshair />,
     tool: MarkAreaMapTool,
+    shortcut: shortcuts.markTool,
     MenuComponent: null,
   },
   {
     name: "Token",
     icon: <Target />,
     tool: TokenMarkerMapTool,
+    shortcut: shortcuts.tokenTool,
     MenuComponent: TokenMarkerSettings,
   },
 ];
@@ -498,13 +507,6 @@ const activeDmMapToolIdModel: PersistedStateModel<
     ActiveDmMapToolModel.catch(DragPanZoomMapTool.id).parse(value),
 };
 
-const isTypingTarget = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT");
-
 const MapPingMutation = graphql`
   mutation dmMap_MapPingMutation($input: MapPingInput!) {
     mapPing(input: $input)
@@ -522,7 +524,7 @@ const DMMapFragment = graphql`
     }
     ...pixiMapView_MapFragment
     ...sharedTokenMenu_MapFragment
-    ...mapContextMenuRenderer_MapFragment
+    ...mapTokenActions_MapFragment
     ...dmMap_GridSettingButton_MapFragment
     ...dmMap_GridConfigurator_MapFragment
   }
@@ -590,10 +592,6 @@ export const DmMap = (props: {
       .then(props.sendLiveMap)
       .catch(console.error);
   };
-  const sendLiveMapRef = React.useRef(sendLiveMap);
-  React.useEffect(() => {
-    sendLiveMapRef.current = sendLiveMap;
-  });
 
   const fillFog = (mode: FogMode) => {
     const control = controlRef.current;
@@ -603,50 +601,6 @@ export const DmMap = (props: {
     control.fog.fill(mode);
     control.fog.exportImage().then(props.saveFogProgress).catch(console.error);
   };
-
-  const isConfiguringGrid = userSelectedTool === ConfigureGridMapTool;
-  const isConfiguringGridRef = React.useRef(isConfiguringGrid);
-  React.useEffect(() => {
-    isConfiguringGridRef.current = isConfiguringGrid;
-  });
-
-  React.useEffect(() => {
-    const listener = (ev: KeyboardEvent) => {
-      if (isConfiguringGridRef.current) {
-        return;
-      }
-      switch (ev.key) {
-        case "1":
-        case "2":
-        case "3":
-        case "4":
-        case "5": {
-          if (isTypingTarget(ev.target) || ev.ctrlKey || ev.metaKey) {
-            break;
-          }
-          const toolIndex = parseInt(ev.key, 10) - 1;
-          setActiveToolId(dmTools[toolIndex].tool.id);
-          break;
-        }
-        case "s": {
-          /**
-           * overwrite CMD + S
-           * @source: https://michilehr.de/overwrite-cmds-and-ctrls-in-javascript/
-           */
-          if (
-            window.navigator.platform.match("Mac") ? ev.metaKey : ev.ctrlKey
-          ) {
-            ev.preventDefault();
-            sendLiveMapRef.current();
-          }
-          break;
-        }
-      }
-    };
-    window.document.addEventListener("keydown", listener);
-
-    return () => window.document.removeEventListener("keydown", listener);
-  }, []);
 
   const [confirmDialogNode, showDialog] = useConfirmationDialog();
 
@@ -724,6 +678,14 @@ export const DmMap = (props: {
         controlRef={controlRef}
         fogOpacity={0.5}
         onFogChange={props.saveFogProgress}
+      />
+      <DmMapKeyboardShortcuts
+        map={map}
+        tools={dmTools}
+        onSelectTool={(tool) => setActiveToolId(tool.id)}
+        onSendToPlayers={sendLiveMap}
+        controlRef={controlRef}
+        isEnabled={toolOverride !== ConfigureGridMapTool}
       />
 
       {toolOverride !== ConfigureGridMapTool ? (
@@ -839,6 +801,7 @@ export const DmMap = (props: {
               <ToolbarButton
                 icon={<Send />}
                 label="Send"
+                shortcut={shortcuts.sendToPlayers}
                 onClick={sendLiveMap}
               />
             </Toolbar>
@@ -869,6 +832,7 @@ const FogModeButtons = (): React.ReactElement => {
       <ToolbarButton
         icon={<Eye />}
         label="Reveal"
+        shortcut={shortcuts.toggleFogMode}
         aria-pressed={state.fogMode === FogMode.clear}
         onClick={() =>
           setState((state) => ({ ...state, fogMode: FogMode.clear }))
@@ -877,6 +841,7 @@ const FogModeButtons = (): React.ReactElement => {
       <ToolbarButton
         icon={<EyeOff />}
         label="Shroud"
+        shortcut={shortcuts.toggleFogMode}
         aria-pressed={state.fogMode === FogMode.shroud}
         onClick={() =>
           setState((state) => ({ ...state, fogMode: FogMode.shroud }))
@@ -898,6 +863,7 @@ const ToolButton = (props: {
     <ToolbarButton
       icon={props.record.icon}
       label={props.record.name}
+      shortcut={props.record.shortcut}
       aria-pressed={props.isActive}
       onClick={props.setActiveTool}
     />

@@ -1,5 +1,6 @@
 import * as React from "react";
 import create from "zustand";
+import shallow from "zustand/shallow";
 import { MapTokenEntity } from "./map-typings";
 
 export type ContextMenuState = {
@@ -74,4 +75,8 @@ export const useShowContextMenu = () => {
   return store ? store(showContextMenuSelector) : noop;
 };
 
-export const useContextMenu = () => useContextMenuStoreStrict()();
+const copiedTokensSelector = (store: ContextMenuStore) =>
+  [store.copyContent, store.setCopyContent] as const;
+
+export const useCopiedTokens = () =>
+  useContextMenuStoreStrict()(copiedTokensSelector, shallow);

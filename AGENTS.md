@@ -11,6 +11,7 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 - `src/`: React 19 frontend in StrictMode, so effects mount twice in development (Vite 8, Relay 21 with the official `react-relay` hooks, Tailwind + shadcn/ui). `graphql` tags are compiled by `babel-plugin-relay` (see `vite.config.mts`, `relay.config.js`). DM UI in `src/dm-area/`; DM tool settings live in React contexts in `src/map-tools/`.
 - UI: Tailwind v4 (`src/index.css` holds the theme tokens and base styles) and shadcn/ui components in `src/components/ui/` (new-york style, `components.json`), lucide icons, sonner toasts. `@/` aliases `src/`; merge classes with `cn` from `@/lib/utils`. Icon-only buttons use `IconButton` (`src/components/icon-button.tsx`, label + tooltip). CSS from `<style>` blocks in notes is scoped and injected unlayered (`src/hooks/use-user-style-sheet.ts`), so it overrides the `.note-content` styles.
 - Map renderer: `src/map-engine/`, an imperative PixiJS 8 `MapEngine` (tiles, fog, tokens, grid, pings, tools) driven by the `pixi-map-view.tsx` wrapper, which feeds it Relay data and turns its events into mutations. The fog is a GPU render texture mirrored by a worker (`fog.worker.ts`) that replays each edit on an OffscreenCanvas and encodes the PNG.
+- Keyboard shortcuts: keys are defined in `src/keyboard-shortcuts.ts` (also the editable-target/modal guard). The map engine handles navigation (WASD/arrows, Space/Alt drag, Ctrl +/-/0) for DM and players; DM commands are bound with `useKeyboardShortcuts` in `src/dm-area/dm-map-keyboard-shortcuts.tsx`. Token copy/paste/delete live in `src/map-token-actions.ts`, shared with the context menu. Update the README shortcut table with them.
 - `type-definitions.graphql`: schema used by relay-compiler. Regenerate with `npm run write-schema` after server schema changes.
 - `src/**/__generated__`, `server/version.ts`, `.env`, `public/monaco-editor`, `build/`: generated, gitignored.
 
@@ -61,7 +62,7 @@ Each worktree needs `npm ci` and `npm run setup` (plus `npm run build:frontend` 
 ## Browser testing (Playwright MCP)
 
 - MCP scripts can only touch files under the repo (use `.playwright-mcp/`). Its file-chooser interception breaks `waitForEvent('filechooser')` in `browser_run_code`; set files on the input or use `browser_file_upload`.
-- DM flow: Map Library → Create New Map (file chooser) → Create Map → Load Map. Toolbar: Move, Brush, Area, Mark, Token, Reveal/Shroud, Shroud All (confirm dialog), Clear All.
+- DM flow: Map Library → Create New Map (file chooser) → Create Map → Load Map. Toolbar: Move (V), Brush (B), Area (M), Mark (P), Token (T), Reveal/Shroud (X toggles), Shroud All (confirm dialog), Clear All.
 - Send fog to players: Ctrl+S in the DM view (`POST /api/map/:id/send`). Verify by opening `/` in a separate browser context; only revealed areas are visible.
 - The DM's map comes from localStorage `loadedMapId`, JSON-encoded: `localStorage.setItem('loadedMapId', JSON.stringify(id))` via `addInitScript`. Otherwise it defaults to the live map.
 - Map content is a WebGL canvas, invisible to accessibility snapshots. Use screenshots, and drive tools with `page.mouse` drags.

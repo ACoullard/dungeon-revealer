@@ -17,4 +17,8 @@ export type MapControlInterface = {
   exportImage: () => Promise<Blob>;
   /** Converts a position relative to the page viewport to image coordinates. */
   clientToImage: (point: [number, number]) => [number, number];
+  /** The pointer position in image coordinates, `null` if the pointer is not on the map. */
+  getPointerPosition: () => [number, number] | null;
+  /** The image coordinates shown in the center of the view. */
+  getViewCenter: () => [number, number];
 };

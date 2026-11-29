@@ -89,7 +89,7 @@
   },
   "src/dm-area/dm-map.tsx": {
     "react-hooks/exhaustive-deps": {
-      "count": 4
+      "count": 3
     }
   },
   "src/dm-area/media-library/media-library.tsx": {

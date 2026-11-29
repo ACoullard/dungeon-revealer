@@ -1,5 +1,15 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  ariaKeyShortcuts,
+  formatShortcut,
+  Shortcut,
+} from "./keyboard-shortcuts";
 
 type Orientation = "horizontal" | "vertical";
 
@@ -60,6 +70,8 @@ const useItemSize = () =>
 export type ToolbarButtonProps = React.ComponentProps<"button"> & {
   icon: React.ReactNode;
   label: string;
+  /** Shown in a tooltip. */
+  shortcut?: Shortcut;
 };
 
 /**
@@ -67,11 +79,37 @@ export type ToolbarButtonProps = React.ComponentProps<"button"> & {
  * Without it the button triggers an action.
  */
 export const ToolbarButton = ({
+  shortcut,
+  ...props
+}: ToolbarButtonProps): React.ReactElement => {
+  const orientation = React.useContext(OrientationContext);
+  if (!shortcut) {
+    return <ToolbarButtonBase {...props} />;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <ToolbarButtonBase
+          aria-keyshortcuts={ariaKeyShortcuts(shortcut)}
+          {...props}
+        />
+      </TooltipTrigger>
+      <TooltipContent side={orientation === "vertical" ? "right" : "top"}>
+        {props.label}{" "}
+        <kbd className="ml-1 rounded bg-background/20 px-1.5 py-0.5 font-sans font-semibold">
+          {formatShortcut(shortcut)}
+        </kbd>
+      </TooltipContent>
+    </Tooltip>
+  );
+};
+
+const ToolbarButtonBase = ({
   icon,
   label,
   className,
   ...props
-}: ToolbarButtonProps): React.ReactElement => (
+}: Omit<ToolbarButtonProps, "shortcut">): React.ReactElement => (
   <button
     type="button"
     className={cn(

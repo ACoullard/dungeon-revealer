@@ -29,6 +29,7 @@ import { playerArea_PlayerMap_ActiveMapQuery } from "./__generated__/playerArea_
 import { playerArea_MapPingMutation } from "./__generated__/playerArea_MapPingMutation.graphql";
 import { TokenChanges, UpdateTokenContext } from "./update-token-context";
 import { PixiMapView } from "./map-engine/pixi-map-view";
+import { shortcuts } from "./keyboard-shortcuts";
 
 const TOOLBAR_MARGIN = 12;
 
@@ -248,6 +249,7 @@ const PlayerMap = ({
                     <ToolbarButton
                       icon={<Compass />}
                       label="Center Map"
+                      shortcut={shortcuts.fitMap}
                       onClick={() => {
                         controlRef.current?.controls.center();
                       }}
@@ -259,6 +261,7 @@ const PlayerMap = ({
                     <ToolbarLongPressButton
                       icon={<ZoomIn />}
                       label="Zoom In"
+                      shortcut={shortcuts.zoomIn}
                       onClick={() => {
                         controlRef.current?.controls.zoomIn();
                       }}
@@ -272,6 +275,7 @@ const PlayerMap = ({
                     <ToolbarLongPressButton
                       icon={<ZoomOut />}
                       label="Zoom Out"
+                      shortcut={shortcuts.zoomOut}
                       onClick={() => {
                         controlRef.current?.controls.zoomOut();
                       }}

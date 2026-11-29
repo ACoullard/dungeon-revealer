@@ -30,6 +30,14 @@ import {
   rectangleBetween,
   ToolController,
 } from "./tools";
+import {
+  hasModifier,
+  isPanKey,
+  keyboardPanDirection,
+  matchesShortcut,
+  shortcuts,
+  shouldIgnoreShortcut,
+} from "../keyboard-shortcuts";
 
 export type { GridSource, Vector2D };
 
@@ -80,6 +88,10 @@ const ANIMATION_TIME = 200;
 const MAXIMUM_TAP_DURATION = 300;
 /** Screen pixels the pointer may move during a tap. */
 const TAP_DISTANCE = 4;
+/** Screen pixels per second panned with the keyboard. */
+const KEYBOARD_PAN_SPEED = 900;
+/** Longest frame accounted for in keyboard panning, so stalls do not jump. */
+const MAXIMUM_PAN_FRAME_TIME = 100;
 
 type Press = {
   pointerId: number;
@@ -183,6 +195,9 @@ export class MapEngine {
   private boxSelection: BoxSelection | null = null;
   private cancelHold: (() => void) | null = null;
   private isAltPressed = false;
+  private isSpacePressed = false;
+  private isPointerOverMap = false;
+  private readonly heldPanKeys = new Set<string>();
 
   constructor(host: HTMLElement, options: { authorization: string | null }) {
     this.host = host;
@@ -291,6 +306,16 @@ export class MapEngine {
     this.zoomBy(1 / ZOOM_STEP);
   }
 
+  /** The pointer position on the map, `null` if the pointer is elsewhere. */
+  getPointerPosition(): Vector2D | null {
+    return this.isPointerOverMap ? this.pointer : null;
+  }
+
+  getViewCenter(): Vector2D {
+    const center = this.viewport?.center;
+    return center ? [center.x, center.y] : [0, 0];
+  }
+
   /** Converts a position relative to the page viewport to image coordinates. */
   clientToImage([x, y]: Vector2D): Vector2D {
     const viewport = this.viewport;
@@ -314,6 +339,10 @@ export class MapEngine {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
+    this.renderer?.canvas.removeEventListener(
+      "pointerenter",
+      this.onPointerEnter,
+    );
     this.renderer?.canvas.removeEventListener(
       "pointerleave",
       this.onPointerLeave,
@@ -393,11 +422,13 @@ export class MapEngine {
     viewport.on("globalpointermove", this.onPointerMove);
     viewport.on("pointerup", this.onPointerUp);
     viewport.on("pointerupoutside", this.onPointerUp);
+    renderer.canvas.addEventListener("pointerenter", this.onPointerEnter);
     renderer.canvas.addEventListener("pointerleave", this.onPointerLeave);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
 
+    this.ticker.add(this.panWithKeyboard);
     this.ticker.add(this.renderFrame);
     this.ticker.start();
 
@@ -428,7 +459,10 @@ export class MapEngine {
     this.tokenLayer?.setResolution(viewport.scale.x * renderer.resolution);
     this.pingLayer.animate(1 / viewport.scale.x);
     this.preview.clear();
-    if (this.toolController?.dragMode !== "tool" || !this.isAltPressed) {
+    if (
+      this.toolController?.dragMode !== "tool" ||
+      this.isToolHandlingPointer()
+    ) {
       this.toolController?.drawPreview(
         this.preview,
         this.pointer,
@@ -443,6 +477,24 @@ export class MapEngine {
 
   private requestRender = () => {
     this.needsRender = true;
+  };
+
+  private panWithKeyboard = () => {
+    const viewport = this.viewport;
+    if (!viewport || this.heldPanKeys.size === 0) {
+      return;
+    }
+    const [x, y] = keyboardPanDirection(this.heldPanKeys);
+    if (x === 0 && y === 0) {
+      return;
+    }
+    const distance =
+      (KEYBOARD_PAN_SPEED *
+        Math.min(this.ticker.deltaMS, MAXIMUM_PAN_FRAME_TIME)) /
+      1000 /
+      viewport.scale.x;
+    const center = viewport.center;
+    viewport.moveCenter(center.x + x * distance, center.y + y * distance);
   };
 
   private toImage(event: FederatedPointerEvent): Vector2D {
@@ -489,12 +541,16 @@ export class MapEngine {
     return (
       this.tool.type === "pan" &&
       !this.isAltPressed &&
+      !this.isSpacePressed &&
       this.events.onTokenBoxSelect !== undefined
     );
   }
 
   /** Whether pointer input goes to the tool rather than only panning the map. */
   private isToolHandlingPointer() {
+    if (this.isSpacePressed) {
+      return false;
+    }
     return this.toolController?.dragMode === "alt"
       ? this.isAltPressed
       : !this.isAltPressed;
@@ -552,7 +608,12 @@ export class MapEngine {
     this.requestRender();
   };
 
+  private onPointerEnter = () => {
+    this.isPointerOverMap = true;
+  };
+
   private onPointerLeave = () => {
+    this.isPointerOverMap = false;
     this.pointer = null;
     this.requestRender();
   };
@@ -564,24 +625,57 @@ export class MapEngine {
       this.toolController?.cancel();
       this.updateDragMode();
       this.requestRender();
-    } else if (event.key === "Alt") {
-      this.setAltPressed(true);
+      return;
     }
+    if (event.key === "Alt") {
+      this.setPanModifiers({ isAltPressed: true });
+      return;
+    }
+    if (shouldIgnoreShortcut(event)) {
+      return;
+    }
+    // Space only pans over the map, so it still activates focused buttons elsewhere.
+    if (
+      event.code === "Space" &&
+      (this.isSpacePressed || this.isPointerOverMap)
+    ) {
+      this.setPanModifiers({ isSpacePressed: true });
+    } else if (matchesShortcut(event, shortcuts.zoomIn)) {
+      this.zoomIn();
+    } else if (matchesShortcut(event, shortcuts.zoomOut)) {
+      this.zoomOut();
+    } else if (matchesShortcut(event, shortcuts.fitMap)) {
+      this.center();
+    } else if (isPanKey(event.code) && !hasModifier(event)) {
+      this.heldPanKeys.add(event.code);
+    } else {
+      return;
+    }
+    event.preventDefault();
   };
 
   private onKeyUp = (event: KeyboardEvent) => {
     if (event.key === "Alt") {
-      this.setAltPressed(false);
+      this.setPanModifiers({ isAltPressed: false });
+    } else if (event.code === "Space" && this.isSpacePressed) {
+      event.preventDefault();
+      this.setPanModifiers({ isSpacePressed: false });
     }
+    this.heldPanKeys.delete(event.code);
   };
 
   private onBlur = () => {
-    this.setAltPressed(false);
+    this.heldPanKeys.clear();
+    this.setPanModifiers({ isAltPressed: false, isSpacePressed: false });
   };
 
-  /** Holding Alt pans the map with any tool. */
-  private setAltPressed(isAltPressed: boolean) {
-    this.isAltPressed = isAltPressed;
+  /** Holding Alt or Space pans the map with any tool. */
+  private setPanModifiers(modifiers: {
+    isAltPressed?: boolean;
+    isSpacePressed?: boolean;
+  }) {
+    this.isAltPressed = modifiers.isAltPressed ?? this.isAltPressed;
+    this.isSpacePressed = modifiers.isSpacePressed ?? this.isSpacePressed;
     this.updateDragMode();
     this.requestRender();
   }
