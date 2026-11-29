@@ -1,7 +1,6 @@
 import * as React from "react";
 import { animated, to } from "@react-spring/web";
-import { Box } from "@chakra-ui/react";
-import { buttonGroup, useControls, useCreateStore, LevaInputs } from "leva";
+import { ChevronDown } from "lucide-react";
 import {
   graphql,
   useFragment,
@@ -15,14 +14,22 @@ import * as Json from "fp-ts/Json";
 import { flow, identity } from "fp-ts/function";
 import * as E from "fp-ts/Either";
 import * as io from "io-ts";
-import { ThemedLevaPanel } from "./themed-leva-panel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { NumberInput } from "@/components/number-input";
+import { cn } from "@/lib/utils";
+import { ColorPickerInput } from "./color-picker-input";
+import { TokenImagePicker } from "./token-image-picker";
+import { HtmlContainer } from "./dm-area/components/html-container";
+import { useNoteWindowActions } from "./dm-area/token-info-aside";
+import { useShowSelectNoteModal } from "./dm-area/select-note-modal";
 import { ChatPositionContext } from "./authenticated-app-shell";
 import { useSelectedItems } from "./shared-token-state";
-import { levaPluginTokenImage } from "./leva-plugin/leva-plugin-token-image";
 import type { sharedTokenMenuUpdateManyMapTokenMutation } from "./__generated__/sharedTokenMenuUpdateManyMapTokenMutation.graphql";
 import type { sharedTokenMenuReferenceNoteQuery } from "./__generated__/sharedTokenMenuReferenceNoteQuery.graphql";
-import { levaPluginNotePreview } from "./leva-plugin/leva-plugin-note-preview";
-import { levaPluginNoteReference } from "./leva-plugin/leva-plugin-note-reference";
 import {
   TokenChanges,
   UpdateTokenContext,
@@ -153,16 +160,12 @@ export const SharedTokenMenu = (props: {
 
   return (
     <animated.div
+      className="absolute bottom-[100px] z-[1] flex w-[300px] flex-col gap-3"
       style={{
-        position: "absolute",
-        bottom: 100,
         right:
           chatPosition !== null
             ? to(chatPosition.x, (value) => -value + 10 + chatPosition.width)
             : 10,
-        // @ts-ignore
-        zIndex: 1,
-        width: 300,
       }}
       onKeyDown={(ev) => ev.stopPropagation()}
     >
@@ -179,6 +182,60 @@ export const SharedTokenMenu = (props: {
   );
 };
 
+/** A collapsible card; its expanded state is stored by the caller. */
+const Panel = (props: {
+  title: string;
+  isExpanded: boolean;
+  setIsExpanded: (isExpanded: boolean) => void;
+  children: React.ReactNode;
+}) => {
+  const contentId = React.useId();
+  const titleId = React.useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="rounded-lg border bg-background text-sm shadow-lg"
+    >
+      <h2>
+        <button
+          id={titleId}
+          type="button"
+          aria-expanded={props.isExpanded}
+          aria-controls={contentId}
+          className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium"
+          onClick={() => props.setIsExpanded(!props.isExpanded)}
+        >
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 transition-transform",
+              !props.isExpanded && "-rotate-90",
+            )}
+          />
+          <span className="truncate">{props.title}</span>
+        </button>
+      </h2>
+      {props.isExpanded ? (
+        <div id={contentId} className="border-t px-3 py-3">
+          {props.children}
+        </div>
+      ) : null}
+    </section>
+  );
+};
+
+const Field = (props: {
+  label: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) => (
+  <div className="grid grid-cols-[7rem_1fr] items-center gap-2">
+    <Label htmlFor={props.htmlFor} className="text-xs font-normal">
+      {props.label}
+    </Label>
+    <div className="min-w-0">{props.children}</div>
+  </div>
+);
+
 const SharedTokenMenuReferenceNoteQuery = graphql`
   query sharedTokenMenuReferenceNoteQuery($noteId: ID!) {
     note(documentId: $noteId) {
@@ -190,68 +247,90 @@ const SharedTokenMenuReferenceNoteQuery = graphql`
   }
 `;
 
-const TokenNotePreview = (props: {
-  id: string;
-  markdown: string;
-  title: string;
-}) => {
-  const store = useCreateStore();
-
-  useControls(
-    {
-      " ": levaPluginNotePreview({
-        value: {
-          id: props.id,
-          markdown: props.markdown,
-        },
-      }),
-    },
-    { store },
-  );
-
-  const [show, setShow] = useTokenNoteDescriptionState();
-
-  return (
-    <Box marginBottom="3">
-      <ThemedLevaPanel
-        store={store}
-        fill={true}
-        hideCopyButton
-        titleBar={{
-          filter: false,
-          drag: false,
-          title: props.title,
-        }}
-        collapsed={{
-          collapsed: !show,
-          onChange: (collapsed) => setShow(!collapsed),
-        }}
-      />
-    </Box>
-  );
-};
-
 const NoteAsidePreview = (props: { noteId: string }) => {
   const { note } = useLazyLoadQuery<sharedTokenMenuReferenceNoteQuery>(
     SharedTokenMenuReferenceNoteQuery,
     { noteId: props.noteId },
     { fetchPolicy: "store-and-network" },
   );
+  const [show, setShow] = useTokenNoteDescriptionState();
+  const actions = useNoteWindowActions();
 
   if (note == null) {
     return null;
   }
 
   return (
-    <TokenNotePreview
-      id={note.documentId}
-      markdown={note.content}
-      title={note.title}
-    />
+    <Panel title={note.title} isExpanded={show} setIsExpanded={setShow}>
+      <div className="max-h-[300px] overflow-y-auto">
+        <HtmlContainer markdown={note.content} />
+      </div>
+      <div className="flex justify-end pt-2">
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => actions.focusOrShowNoteInNewWindow(note.documentId)}
+        >
+          Open
+        </Button>
+      </div>
+    </Panel>
+  );
+};
+
+const NoteReferenceField = (props: {
+  value: string | null;
+  onChange: (noteId: string | null) => void;
+}) => {
+  const noteWindowActions = useNoteWindowActions();
+  const [selectNoteModal, showSelectNoteModal] = useShowSelectNoteModal();
+  return (
+    <div className="flex gap-2">
+      {props.value ? (
+        <>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              props.value &&
+              noteWindowActions.focusOrShowNoteInNewWindow(props.value)
+            }
+          >
+            Open note
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => props.onChange(null)}
+          >
+            Remove
+          </Button>
+        </>
+      ) : (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => showSelectNoteModal(props.onChange)}
+        >
+          Link note
+        </Button>
+      )}
+      {selectNoteModal}
+    </div>
   );
 };
 
 type EditedField = "position" | "radius" | "rotation" | "color";
+
+type TokenValues = {
+  x: number;
+  y: number;
+  radius: number;
+  rotation: number;
+  color: string;
+};
+
+const radiusFactors = [0.25, 0.5, 1, 2, 3];
 
 const SingleTokenPanels = (props: {
   token: sharedTokenMenu_TokenFragment$key;
@@ -261,9 +340,42 @@ const SingleTokenPanels = (props: {
   const updateToken = React.useContext(UpdateTokenContext);
   const applyLocally = useApplyTokenChangesLocally();
   const tokenId = token.id;
+  const idPrefix = React.useId();
 
   /** Fields being edited in the panel are not overwritten by server updates. */
   const editedFields = React.useRef(new Set<EditedField>()).current;
+  const editHandlers = (field: EditedField) => ({
+    onFocus: () => editedFields.add(field),
+    onBlur: () => editedFields.delete(field),
+  });
+
+  const [values, setValues] = React.useState<TokenValues>(() => ({
+    x: token.x,
+    y: token.y,
+    radius: token.radius,
+    rotation: token.rotation,
+    color: token.color ?? "rgb(255, 255, 255)",
+  }));
+
+  React.useEffect(() => {
+    setValues((values) => ({
+      x: editedFields.has("position") ? values.x : token.x,
+      y: editedFields.has("position") ? values.y : token.y,
+      radius: editedFields.has("radius") ? values.radius : token.radius,
+      rotation: editedFields.has("rotation") ? values.rotation : token.rotation,
+      color: editedFields.has("color")
+        ? values.color
+        : (token.color ?? values.color),
+    }));
+  }, [
+    editedFields,
+    token.x,
+    token.y,
+    token.radius,
+    token.rotation,
+    token.color,
+  ]);
+
   const pendingChanges = React.useRef<TokenChanges>({});
   const save = useDebounceCallback(() => {
     updateToken(tokenId, pendingChanges.current);
@@ -274,191 +386,13 @@ const SingleTokenPanels = (props: {
     Object.assign(pendingChanges.current, changes);
     save();
   };
-  const changeRef = React.useRef(change);
-  const columnWidthRef = React.useRef(props.columnWidth ?? 150);
-  React.useEffect(() => {
-    changeRef.current = change;
-    columnWidthRef.current = props.columnWidth ?? 150;
-  });
-
-  const editHandlers = (field: EditedField) => ({
-    onEditStart: () => editedFields.add(field),
-    onEditEnd: () => editedFields.delete(field),
-  });
-
-  const store = useCreateStore();
-  const [, setValues] = useControls(
-    () => ({
-      position: {
-        type: LevaInputs.VECTOR2D,
-        label: "Position",
-        value: [token.x, token.y],
-        step: 1,
-        onChange: ([x, y]: [number, number], _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ x, y });
-          }
-        },
-        ...editHandlers("position"),
-      },
-      radius: {
-        type: LevaInputs.NUMBER,
-        label: "Size",
-        value: token.radius,
-        step: 1,
-        min: 1,
-        onChange: (radius: number, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ radius });
-          }
-        },
-        ...editHandlers("radius"),
-      },
-      radiusOptions: buttonGroup({
-        label: null,
-        opts: Object.fromEntries(
-          [0.25, 0.5, 1, 2, 3].map((factor) => [
-            `${factor}x`,
-            () =>
-              changeRef.current({
-                radius: (columnWidthRef.current / 2) * factor * 0.9,
-              }),
-          ]),
-        ),
-      }),
-      rotation: {
-        type: LevaInputs.NUMBER,
-        label: "Rotation",
-        min: 0,
-        max: 360,
-        step: 1,
-        value: token.rotation,
-        onChange: (rotation: number, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ rotation });
-          }
-        },
-        ...editHandlers("rotation"),
-      },
-      isLocked: {
-        type: LevaInputs.BOOLEAN,
-        label: "Position locked",
-        value: token.isLocked,
-        onChange: (isLocked: boolean, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ isLocked });
-          }
-        },
-        transient: false,
-      },
-      text: {
-        type: LevaInputs.STRING,
-        label: "Title",
-        value: token.label,
-        onChange: (label: string, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ label });
-          }
-        },
-        transient: false,
-      },
-      color: {
-        type: LevaInputs.COLOR,
-        label: "Color",
-        value: token.color ?? "rgb(255, 255, 255)",
-        onChange: (color: string, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ color });
-          }
-        },
-        transient: false,
-        ...editHandlers("color"),
-      },
-      isVisibleForPlayers: {
-        type: LevaInputs.BOOLEAN,
-        label: "Visible to players",
-        value: token.isVisibleForPlayers,
-        onChange: (isVisibleForPlayers: boolean, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ isVisibleForPlayers });
-          }
-        },
-        transient: false,
-      },
-      isMovableByPlayers: {
-        type: LevaInputs.BOOLEAN,
-        label: "Movable by players",
-        value: token.isMovableByPlayers,
-        onChange: (isMovableByPlayers: boolean, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ isMovableByPlayers });
-          }
-        },
-        transient: false,
-      },
-      referenceId: levaPluginNoteReference({
-        value: token.referenceId ?? null,
-        onChange: (referenceId: string | null, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({
-              reference: referenceId ? { type: "note", id: referenceId } : null,
-            });
-          }
-        },
-        transient: false,
-      }),
-      tokenImageId: levaPluginTokenImage({
-        value: token.tokenImage?.id ?? null,
-        onChange: (tokenImageId: null | string, _, { initial, fromPanel }) => {
-          if (!initial && fromPanel) {
-            changeRef.current({ tokenImageId });
-          }
-        },
-        transient: false,
-      }),
-    }),
-    { store },
-  );
-
-  React.useEffect(() => {
-    const values: Record<string, unknown> = {
-      text: token.label,
-      isLocked: token.isLocked,
-      isMovableByPlayers: token.isMovableByPlayers,
-      isVisibleForPlayers: token.isVisibleForPlayers,
-      referenceId: token.referenceId ?? null,
-      tokenImageId: token.tokenImage?.id ?? null,
-    };
-    if (!editedFields.has("position")) {
-      values.position = [token.x, token.y];
-    }
-    if (!editedFields.has("radius")) {
-      values.radius = token.radius;
-    }
-    if (!editedFields.has("rotation")) {
-      values.rotation = token.rotation;
-    }
-    if (!editedFields.has("color")) {
-      values.color = token.color;
-    }
-    setValues(values);
-  }, [
-    setValues,
-    editedFields,
-    token.x,
-    token.y,
-    token.radius,
-    token.rotation,
-    token.label,
-    token.color,
-    token.isLocked,
-    token.isMovableByPlayers,
-    token.isVisibleForPlayers,
-    token.referenceId,
-    token.tokenImage?.id,
-  ]);
+  const changeValues = (changes: Partial<TokenValues>) => {
+    setValues((values) => ({ ...values, ...changes }));
+    change(changes);
+  };
 
   const [show, setShow] = useTokenMenuState();
+  const columnWidth = props.columnWidth ?? 150;
 
   return (
     <>
@@ -469,21 +403,169 @@ const SingleTokenPanels = (props: {
           </React.Suspense>
         </ErrorBoundary>
       )}
-      <ThemedLevaPanel
-        store={store}
-        fill={true}
-        hideCopyButton
-        titleBar={{
-          filter: false,
-          drag: false,
-          title: "Token Properties",
-        }}
-        collapsed={{
-          collapsed: !show,
-          onChange: (collapsed) => setShow(!collapsed),
-        }}
-      />
+      <Panel title="Token Properties" isExpanded={show} setIsExpanded={setShow}>
+        <div className="flex flex-col gap-3">
+          <Field label="Position" htmlFor={`${idPrefix}-x`}>
+            <div className="flex gap-1" {...editHandlers("position")}>
+              <NumberInput
+                id={`${idPrefix}-x`}
+                aria-label="X"
+                className="h-8"
+                step={1}
+                value={Math.round(values.x)}
+                onValueChange={(x) => changeValues({ x })}
+              />
+              <NumberInput
+                aria-label="Y"
+                className="h-8"
+                step={1}
+                value={Math.round(values.y)}
+                onValueChange={(y) => changeValues({ y })}
+              />
+            </div>
+          </Field>
+          <Field label="Size" htmlFor={`${idPrefix}-radius`}>
+            <div className="flex flex-col gap-1">
+              <NumberInput
+                id={`${idPrefix}-radius`}
+                className="h-8"
+                min={1}
+                step={1}
+                value={values.radius}
+                onValueChange={(radius) => changeValues({ radius })}
+                {...editHandlers("radius")}
+              />
+              <div
+                className="flex gap-1"
+                role="group"
+                aria-label="Size relative to the grid"
+              >
+                {radiusFactors.map((factor) => (
+                  <Button
+                    key={factor}
+                    size="xs"
+                    variant="outline"
+                    className="flex-1 px-0"
+                    onClick={() =>
+                      changeValues({
+                        radius: (columnWidth / 2) * factor * 0.9,
+                      })
+                    }
+                  >
+                    {factor}x
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </Field>
+          <Field label="Rotation" htmlFor={`${idPrefix}-rotation`}>
+            <div className="flex items-center gap-2">
+              <Slider
+                id={`${idPrefix}-rotation`}
+                min={0}
+                max={360}
+                step={1}
+                value={[values.rotation]}
+                onValueChange={([rotation]) => changeValues({ rotation })}
+                {...editHandlers("rotation")}
+              />
+              <span className="w-8 text-right text-xs text-muted-foreground tabular-nums">
+                {Math.round(values.rotation)}°
+              </span>
+            </div>
+          </Field>
+          <Field label="Position locked" htmlFor={`${idPrefix}-locked`}>
+            <Switch
+              id={`${idPrefix}-locked`}
+              checked={token.isLocked}
+              onCheckedChange={(isLocked) => change({ isLocked })}
+            />
+          </Field>
+          <Field label="Title" htmlFor={`${idPrefix}-label`}>
+            <TokenLabelInput
+              id={`${idPrefix}-label`}
+              value={token.label}
+              onChange={(label) => change({ label })}
+            />
+          </Field>
+          <Field label="Color" htmlFor={`${idPrefix}-color`}>
+            <div {...editHandlers("color")}>
+              <ColorPickerInput
+                id={`${idPrefix}-color`}
+                color={values.color}
+                onChange={(color) => changeValues({ color })}
+              />
+            </div>
+          </Field>
+          <Field label="Visible to players" htmlFor={`${idPrefix}-visible`}>
+            <Switch
+              id={`${idPrefix}-visible`}
+              checked={token.isVisibleForPlayers}
+              onCheckedChange={(isVisibleForPlayers) =>
+                change({ isVisibleForPlayers })
+              }
+            />
+          </Field>
+          <Field label="Movable by players" htmlFor={`${idPrefix}-movable`}>
+            <Switch
+              id={`${idPrefix}-movable`}
+              checked={token.isMovableByPlayers}
+              onCheckedChange={(isMovableByPlayers) =>
+                change({ isMovableByPlayers })
+              }
+            />
+          </Field>
+          <Field label="Note">
+            <NoteReferenceField
+              value={token.referenceId ?? null}
+              onChange={(referenceId) =>
+                change({
+                  reference: referenceId
+                    ? { type: "note", id: referenceId }
+                    : null,
+                })
+              }
+            />
+          </Field>
+          <Field label="Image">
+            <TokenImagePicker
+              value={token.tokenImage?.id ?? null}
+              onChange={(tokenImageId) => change({ tokenImageId })}
+            />
+          </Field>
+        </div>
+      </Panel>
     </>
+  );
+};
+
+/** Keeps the typed text while the server echoes earlier keystrokes back. */
+const TokenLabelInput = (props: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) => {
+  const [value, setValue] = React.useState(props.value);
+  const [isFocused, setIsFocused] = React.useState(false);
+  const [previousValue, setPreviousValue] = React.useState(props.value);
+  if (props.value !== previousValue) {
+    setPreviousValue(props.value);
+    if (!isFocused) {
+      setValue(props.value);
+    }
+  }
+  return (
+    <Input
+      id={props.id}
+      className="h-8"
+      value={value}
+      onFocus={() => setIsFocused(true)}
+      onBlur={() => setIsFocused(false)}
+      onChange={(ev) => {
+        setValue(ev.target.value);
+        props.onChange(ev.target.value);
+      }}
+    />
   );
 };
 
@@ -495,28 +577,17 @@ const SharedTokenMenuUpdateManyMapTokenMutation = graphql`
   }
 `;
 
-/** Lets the image picker offer any image while some selected tokens have one. */
-const SOME_TOKEN_IMAGE =
-  "__ID_THAT_WILL_NOT_COLLIDE_SO_WE_CAN_CHOOSE_ANY_IMAGE__";
-
 const MultiTokenPanel = (props: {
   currentMapId: string;
   tokens: sharedTokenMenu_MapFragment$data["tokens"];
 }) => {
-  const store = useCreateStore();
   const applyLocally = useApplyTokenChangesLocally();
   const [mutate] = useMutation<sharedTokenMenuUpdateManyMapTokenMutation>(
     SharedTokenMenuUpdateManyMapTokenMutation,
   );
-
-  const tokenIdsRef = React.useRef(props.tokens.map((token) => token.id));
-  React.useEffect(() => {
-    tokenIdsRef.current = props.tokens.map((token) => token.id);
-  });
-
-  const tokenImageId = props.tokens.some((token) => token.tokenImage)
-    ? SOME_TOKEN_IMAGE
-    : null;
+  const idPrefix = React.useId();
+  const [firstToken] = props.tokens;
+  const tokenIds = props.tokens.map((token) => token.id);
 
   const update = (
     properties: sharedTokenMenuUpdateManyMapTokenMutation["variables"]["input"]["properties"],
@@ -525,106 +596,73 @@ const MultiTokenPanel = (props: {
       variables: {
         input: {
           mapId: props.currentMapId,
-          tokenIds: tokenIdsRef.current,
+          tokenIds,
           properties,
         },
       },
     });
   const applyToAll = (changes: TokenChanges) => {
-    for (const id of tokenIdsRef.current) {
+    for (const id of tokenIds) {
       applyLocally(id, changes);
     }
   };
-  const actionsRef = React.useRef({ update, applyToAll });
-  React.useEffect(() => {
-    actionsRef.current = { update, applyToAll };
-  });
 
-  const [, set] = useControls(
-    () => {
-      const [firstToken] = props.tokens;
-      return {
-        color: {
-          type: LevaInputs.COLOR,
-          label: "Color",
-          value: firstToken.color,
-          onChange: (color: string, _, { initial, fromPanel }) => {
-            if (!initial && fromPanel) {
-              actionsRef.current.applyToAll({ color });
-            }
-          },
-          onEditEnd: (color: string) => actionsRef.current.update({ color }),
-        },
-        isVisibleForPlayers: {
-          type: LevaInputs.BOOLEAN,
-          label: "Visible to players",
-          value: firstToken.isVisibleForPlayers,
-          onChange: (
-            isVisibleForPlayers: boolean,
-            _,
-            { initial, fromPanel },
-          ) => {
-            if (!initial && fromPanel) {
-              actionsRef.current.applyToAll({ isVisibleForPlayers });
-              actionsRef.current.update({ isVisibleForPlayers });
-            }
-          },
-        },
-        isMovableByPlayers: {
-          type: LevaInputs.BOOLEAN,
-          label: "Movable by players",
-          value: firstToken.isMovableByPlayers,
-          onChange: (
-            isMovableByPlayers: boolean,
-            _,
-            { initial, fromPanel },
-          ) => {
-            if (!initial && fromPanel) {
-              actionsRef.current.applyToAll({ isMovableByPlayers });
-              actionsRef.current.update({ isMovableByPlayers });
-            }
-          },
-        },
-        tokenImageId: levaPluginTokenImage({
-          value: tokenImageId,
-          onChange: (
-            tokenImageId: null | string,
-            _,
-            { initial, fromPanel },
-          ) => {
-            if (!initial && fromPanel) {
-              actionsRef.current.update({ tokenImageId });
-            }
-          },
-          transient: false,
-        }),
-      };
-    },
-    { store },
-  );
-
-  React.useEffect(() => {
-    set({ tokenImageId });
-  }, [set, tokenImageId]);
-
-  const selectedCount = props.tokens.length;
+  const [color, setColor] = React.useState(firstToken.color);
+  const pendingColor = React.useRef(color);
+  const saveColor = useDebounceCallback(() => {
+    update({ color: pendingColor.current });
+  }, 300);
 
   const [show, setShow] = useTokenMenuState();
 
   return (
-    <ThemedLevaPanel
-      store={store}
-      fill={true}
-      hideCopyButton
-      titleBar={{
-        filter: false,
-        drag: false,
-        title: `${selectedCount} Token selected`,
-      }}
-      collapsed={{
-        collapsed: !show,
-        onChange: (collapsed) => setShow(!collapsed),
-      }}
-    />
+    <Panel
+      title={`${props.tokens.length} Tokens selected`}
+      isExpanded={show}
+      setIsExpanded={setShow}
+    >
+      <div className="flex flex-col gap-3">
+        <Field label="Color" htmlFor={`${idPrefix}-color`}>
+          <ColorPickerInput
+            id={`${idPrefix}-color`}
+            color={color}
+            onChange={(color) => {
+              setColor(color);
+              applyToAll({ color });
+              pendingColor.current = color;
+              saveColor();
+            }}
+          />
+        </Field>
+        <Field label="Visible to players" htmlFor={`${idPrefix}-visible`}>
+          <Switch
+            id={`${idPrefix}-visible`}
+            checked={props.tokens.every((token) => token.isVisibleForPlayers)}
+            onCheckedChange={(isVisibleForPlayers) => {
+              applyToAll({ isVisibleForPlayers });
+              update({ isVisibleForPlayers });
+            }}
+          />
+        </Field>
+        <Field label="Movable by players" htmlFor={`${idPrefix}-movable`}>
+          <Switch
+            id={`${idPrefix}-movable`}
+            checked={props.tokens.every((token) => token.isMovableByPlayers)}
+            onCheckedChange={(isMovableByPlayers) => {
+              applyToAll({ isMovableByPlayers });
+              update({ isMovableByPlayers });
+            }}
+          />
+        </Field>
+        <Field label="Image">
+          <TokenImagePicker
+            value={
+              props.tokens.some((token) => token.tokenImage) ? "some" : null
+            }
+            onChange={(tokenImageId) => update({ tokenImageId })}
+          />
+        </Field>
+      </div>
+    </Panel>
   );
 };

@@ -130,7 +130,6 @@
     "globals": "17.14.0",
     "htmlparser2": "6.1.0",
     "husky": "9.1.7",
-    "leva": "0.9.36",
     "lint-staged": "17.6.2",
     "lucide-react": "1.83.0",
     "monaco-editor": "0.31.1",

@@ -48,3 +48,28 @@ test("the DM adds, selects, moves and deletes a token", async ({
   await page.getByText("Delete", { exact: true }).click();
   await expect.poll(async () => (await tokens()).length).toBe(0);
 });
+
+test("the DM edits a token in the token panel", async ({ page, request }) => {
+  const title = uniqueTitle("token-panel");
+  await openDm(page);
+  await uploadMapViaLibrary(page, image.filePath, title);
+  const { id: mapId } = await findMapByTitle(request, title);
+  const token = async () => (await getMap(request, mapId)).tokens[0];
+
+  await selectDmTool(page, "Token");
+  await clickOnMap(page, image, [400, 300]);
+  await expect.poll(async () => (await token())?.id).toBeTruthy();
+  await selectDmTool(page, "Move");
+  await clickOnMap(page, image, [400, 340]);
+
+  const panel = page.getByRole("region", { name: "Token Properties" });
+  await panel.getByLabel("Title").fill("Ogre");
+  await expect.poll(async () => (await token()).label).toBe("Ogre");
+
+  await panel.getByLabel("Visible to players").click();
+  await expect.poll(async () => (await token()).isVisibleForPlayers).toBe(true);
+
+  await panel.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "orc", exact: true }).click();
+  await expect.poll(async () => (await token()).tokenImageId).not.toBeNull();
+});

@@ -180,19 +180,6 @@
       "count": 1
     }
   },
-  "src/leva-plugin/leva-plugin-note-reference.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/leva-plugin/leva-plugin-token-image.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-asserted-optional-chain": {
-      "count": 1
-    }
-  },
   "src/modal.tsx": {
     "@typescript-eslint/ban-ts-comment": {
       "count": 1
@@ -216,9 +203,6 @@
     }
   },
   "src/shared-token-menu.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 2
     }

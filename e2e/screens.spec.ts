@@ -160,6 +160,20 @@ test.describe("dm", () => {
     await capture(page, "dm-token-selected");
   });
 
+  test("token image picker", async ({ page }) => {
+    await clickOnMap(page, mapA, tokens.goblin.center);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await capture(page, "dm-token-image-picker");
+  });
+
+  test("tokens selected", async ({ page }) => {
+    await clickOnMap(page, mapA, tokens.goblin.center);
+    await page.keyboard.down("Control");
+    await clickOnMap(page, mapA, tokens.hidden.center);
+    await page.keyboard.up("Control");
+    await capture(page, "dm-tokens-selected");
+  });
+
   test("token context menu", async ({ page }) => {
     await clickOnMap(page, mapA, tokens.goblin.center, { button: "right" });
     await capture(page, "dm-token-context-menu");
