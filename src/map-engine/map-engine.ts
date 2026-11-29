@@ -18,12 +18,18 @@ import type { Vector2D } from "./fog-operations";
 import { loadImageBitmap } from "./load-image-bitmap";
 import { TileLayer, TileSource } from "./tile-layer";
 import {
+  SELECTION_COLOR,
   TokenData,
   TokenDisplayOptions,
   TokenEvents,
   TokenLayer,
 } from "./token-layer";
-import { createToolController, EngineTool, ToolController } from "./tools";
+import {
+  createToolController,
+  EngineTool,
+  rectangleBetween,
+  ToolController,
+} from "./tools";
 
 export type { GridSource, Vector2D };
 
@@ -51,6 +57,11 @@ export type MapEngineEvents = TokenEvents & {
   ) => void;
   /** Called when the map is pressed and held without moving. */
   onMapHold?: (position: Vector2D) => void;
+  /**
+   * Enables selecting the tokens inside a box dragged with Shift held, which
+   * replaces the selection, or with Ctrl/Cmd + Shift, which adds to it.
+   */
+  onTokenBoxSelect?: (ids: ReadonlyArray<string>, isAdditive: boolean) => void;
 };
 
 export type FogSource = {
@@ -76,6 +87,23 @@ type Press = {
   startedAt: number;
   startX: number;
   startY: number;
+};
+
+type BoxSelection = { from: Vector2D; to: Vector2D; isAdditive: boolean };
+
+const drawBoxSelection = (
+  graphics: Graphics,
+  { from, to }: BoxSelection,
+  pixelSize: number,
+) => {
+  // A dark border under a light one stands out on light and dark maps alike.
+  rectangleBetween(graphics, from, to)
+    .fill({ color: SELECTION_COLOR, alpha: 0.15 })
+    .stroke({ width: pixelSize * 3, color: 0x000000, alpha: 0.6 });
+  rectangleBetween(graphics, from, to).stroke({
+    width: pixelSize,
+    color: SELECTION_COLOR,
+  });
 };
 
 /** A sprite showing a downscaled image across the whole map. */
@@ -152,6 +180,7 @@ export class MapEngine {
   private toolType: EngineTool["type"] | null = null;
   private pointer: Vector2D | null = null;
   private press: Press | null = null;
+  private boxSelection: BoxSelection | null = null;
   private cancelHold: (() => void) | null = null;
   private isAltPressed = false;
 
@@ -406,6 +435,9 @@ export class MapEngine {
         1 / viewport.scale.x,
       );
     }
+    if (this.boxSelection) {
+      drawBoxSelection(this.preview, this.boxSelection, 1 / viewport.scale.x);
+    }
     renderer.render(this.stage);
   };
 
@@ -433,6 +465,15 @@ export class MapEngine {
       return;
     }
     const point = this.toImage(event);
+    if (event.shiftKey && this.canBoxSelect()) {
+      this.boxSelection = {
+        from: point,
+        to: point,
+        isAdditive: event.ctrlKey || event.metaKey,
+      };
+      this.updateDragMode();
+      return;
+    }
     this.events.onMapPointerDown?.();
     const holdTimeout = setTimeout(
       () => this.events.onMapHold?.(point),
@@ -443,6 +484,14 @@ export class MapEngine {
       this.toolController?.pointerDown(point);
     }
   };
+
+  private canBoxSelect() {
+    return (
+      this.tool.type === "pan" &&
+      !this.isAltPressed &&
+      this.events.onTokenBoxSelect !== undefined
+    );
+  }
 
   /** Whether pointer input goes to the tool rather than only panning the map. */
   private isToolHandlingPointer() {
@@ -463,7 +512,9 @@ export class MapEngine {
       ) {
         this.cancelHold?.();
       }
-      if (press.button === 0 && this.isToolHandlingPointer()) {
+      if (this.boxSelection) {
+        this.boxSelection.to = this.pointer;
+      } else if (press.button === 0 && this.isToolHandlingPointer()) {
         this.toolController?.pointerMove(this.pointer);
       }
     } else if (this.press) {
@@ -485,7 +536,15 @@ export class MapEngine {
       Math.hypot(event.global.x - press.startX, event.global.y - press.startY) <
         TAP_DISTANCE;
     const point = this.toImage(event);
-    if (press.button === 0 && this.isToolHandlingPointer()) {
+    const boxSelection = this.boxSelection;
+    if (boxSelection) {
+      this.boxSelection = null;
+      this.updateDragMode();
+      this.events.onTokenBoxSelect?.(
+        this.tokenLayer?.idsInRectangle(boxSelection.from, point) ?? [],
+        boxSelection.isAdditive,
+      );
+    } else if (press.button === 0 && this.isToolHandlingPointer()) {
       this.toolController?.pointerUp(point, isTap);
     } else if (press.button === 2 && isTap) {
       this.events.onMapContextMenu?.([event.clientX, event.clientY], point);
@@ -501,7 +560,9 @@ export class MapEngine {
   private onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       this.press = null;
+      this.boxSelection = null;
       this.toolController?.cancel();
+      this.updateDragMode();
       this.requestRender();
     } else if (event.key === "Alt") {
       this.setAltPressed(true);
@@ -531,8 +592,8 @@ export class MapEngine {
       return;
     }
     if (
-      this.toolController?.dragMode !== "pan" &&
-      this.isToolHandlingPointer()
+      this.boxSelection ||
+      (this.toolController?.dragMode !== "pan" && this.isToolHandlingPointer())
     ) {
       viewport.plugins.pause("drag");
     } else {
@@ -550,6 +611,7 @@ export class MapEngine {
     } else {
       this.toolController?.cancel();
       this.press = null;
+      this.boxSelection = null;
       this.toolType = this.tool.type;
       this.toolController = createToolController(this.tool, {
         fog,

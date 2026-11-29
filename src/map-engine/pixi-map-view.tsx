@@ -337,6 +337,10 @@ export const PixiMapView = (props: {
         }),
       onTokenSelect: (id, toggle) =>
         toggle ? selection?.toggle(id) : selection?.select(id),
+      onTokenBoxSelect: selection
+        ? (ids, isAdditive) =>
+            isAdditive ? selection.addMany(ids) : selection.selectMany(ids)
+        : undefined,
       onTokenContextMenu: (id, client, image) =>
         showContextMenu({
           clientPosition: toPosition(client),

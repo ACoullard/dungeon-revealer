@@ -7,6 +7,8 @@ export type SharedTokenStateStore = {
   selectedItems: ReadonlySet<string>;
   toggleSelectItem: (tokenId: string) => void;
   setSelectedItem: (tokenId: string) => void;
+  setSelectedItems: (tokenIds: ReadonlyArray<string>) => void;
+  addSelectedItems: (tokenIds: ReadonlyArray<string>) => void;
   clearSelectedItems: () => void;
   removeSelectItem: (tokenId: string) => void;
 };
@@ -25,6 +27,12 @@ const createStore = () =>
     },
     setSelectedItem: (tokenId) => {
       set({ selectedItems: new Set([tokenId]) });
+    },
+    setSelectedItems: (tokenIds) => {
+      set({ selectedItems: new Set(tokenIds) });
+    },
+    addSelectedItems: (tokenIds) => {
+      set({ selectedItems: new Set([...get().selectedItems, ...tokenIds]) });
     },
     clearSelectedItems: () => {
       const state = get();
@@ -135,6 +143,8 @@ export const useTokenSelectionIds = () =>
 
 const selectionActionsSelector = (store: SharedTokenStateStore) => ({
   select: store.setSelectedItem,
+  selectMany: store.setSelectedItems,
+  addMany: store.addSelectedItems,
   toggle: store.toggleSelectItem,
   clear: store.clearSelectedItems,
 });

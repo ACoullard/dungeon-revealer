@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { MapToken, findMapByTitle, getMap, uniqueTitle } from "./support/api";
-import { uploadMapImage as image } from "./support/fixture";
+import { ImagePoint, uploadMapImage as image } from "./support/fixture";
 import {
   clickOnMap,
   dragOnMap,
+  imageToScreen,
   openDm,
+  readPixels,
   selectDmTool,
   uploadMapViaLibrary,
 } from "./support/map";
@@ -121,4 +123,68 @@ test("the DM's token title and notes are saved while typing", async ({
   await clickOnMap(page, image, [400, 340]);
   await expect(label).toHaveValue("Ogre Chief");
   await expect(notes).toHaveValue("HP 7/12\nPoisoned");
+});
+
+test("the DM selects tokens by dragging a box around them", async ({
+  page,
+  request,
+}) => {
+  const title = uniqueTitle("token-box-select");
+  await openDm(page);
+  await uploadMapViaLibrary(page, image.filePath, title);
+  const { id: mapId } = await findMapByTitle(request, title);
+
+  await selectDmTool(page, "Token");
+  const centers: Array<ImagePoint> = [
+    [300, 300],
+    [600, 300],
+    [400, 900],
+  ];
+  for (const [index, center] of centers.entries()) {
+    await clickOnMap(page, image, center);
+    await expect
+      .poll(async () => (await getMap(request, mapId)).tokens.length)
+      .toBe(index + 1);
+  }
+  await selectDmTool(page, "Move");
+
+  const boxSelect = async (
+    from: ImagePoint,
+    to: ImagePoint,
+    modifiers = ["Shift"],
+  ) => {
+    for (const key of modifiers) await page.keyboard.down(key);
+    await dragOnMap(page, image, from, to);
+    for (const key of modifiers) await page.keyboard.up(key);
+  };
+  const singleTokenPanel = page.getByText("Token Properties");
+
+  // Selects by center: the box overlaps the second token, but not its center.
+  await boxSelect([150, 150], [550, 450]);
+  await expect(singleTokenPanel).toBeVisible();
+
+  const insideBox = await imageToScreen(page, image, [400, 180]);
+  const [before] = await readPixels(page, [insideBox]);
+  await page.keyboard.down("Shift");
+  await page.mouse.move(...(await imageToScreen(page, image, [150, 150])));
+  await page.mouse.down();
+  await page.mouse.move(...(await imageToScreen(page, image, [800, 450])), {
+    steps: 8,
+  });
+  const [during] = await readPixels(page, [insideBox]);
+  expect(during, "the selection box is drawn").not.toEqual(before);
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect(page.getByText("2 Tokens selected")).toBeVisible();
+
+  await boxSelect([250, 750], [600, 1100], ["Shift", "ControlOrMeta"]);
+  await expect(page.getByText("3 Tokens selected")).toBeVisible();
+
+  await boxSelect([700, 600], [950, 800]);
+  await expect(page.getByText("3 Tokens selected")).toBeHidden();
+  await expect(singleTokenPanel).toBeHidden();
+
+  // The map did not pan, so the token is still where it was placed.
+  await clickOnMap(page, image, [400, 940]);
+  await expect(singleTokenPanel).toBeVisible();
 });

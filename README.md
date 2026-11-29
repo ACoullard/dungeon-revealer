@@ -64,7 +64,7 @@ To clear areas of the map, click and draw on the map. You can switch the brush m
 
 To switch to a different map, click "Map Library", and then select one of the maps you have already uploaded and click "Load". The "Live" indicator in the bottom toolbar indicates if the map currently on the dungeon master page is being presented on the player page. the "Stop Sharing" button will blank the player page in preparation for a new map to be loaded.
 
-You can add tokens with the "Token" tool. Click anywhere on the map to place it. Selecting tokens (click, or Ctrl+click for several) opens a panel for changing their label, color, size, image, visibility and linked note; right-click a token for copy, paste and delete.
+You can add tokens with the "Token" tool. Click anywhere on the map to place it. Selecting tokens (click, Ctrl+click for several, or with the "Move" tool Shift+drag a box around them; Ctrl+Shift+drag adds to the selection) opens a panel for changing their label, color, size, image, visibility and linked note; right-click a token for copy, paste and delete.
 
 ##### Shortcuts
 

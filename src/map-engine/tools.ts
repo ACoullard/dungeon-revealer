@@ -182,7 +182,7 @@ const snapToGrid = (point: Vector2D, grid: GridGeometry): Vector2D => [
       grid.columnHeight,
 ];
 
-const rectangleBetween = (
+export const rectangleBetween = (
   graphics: Graphics,
   [x1, y1]: Vector2D,
   [x2, y2]: Vector2D,

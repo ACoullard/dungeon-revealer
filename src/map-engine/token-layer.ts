@@ -12,6 +12,7 @@ import {
 } from "pixi.js";
 import { adjustLightness, Rgb } from "./color";
 import type { Vector2D } from "./fog-operations";
+import { isInRectangle } from "./geometry";
 import { loadImageBitmap } from "./load-image-bitmap";
 
 export type TokenData = {
@@ -53,7 +54,7 @@ export type TokenEvents = {
 const MAXIMUM_CLICK_DURATION = 300;
 /** Screen pixels the pointer moves before a press becomes a drag. */
 const DRAG_THRESHOLD = 4;
-const SELECTION_COLOR = 0xffff00;
+export const SELECTION_COLOR = 0xffff00;
 const LABEL_BACKGROUND_COLOR = 0xffffff;
 
 type Press = {
@@ -349,6 +350,13 @@ export class TokenLayer extends Container {
     for (const view of this.views.values()) {
       view.setLabelResolution(this.resolution);
     }
+  }
+
+  /** Ids of the tokens whose centers lie in the rectangle spanned by two opposite corners. */
+  idsInRectangle(from: Vector2D, to: Vector2D): Array<string> {
+    return Array.from(this.views.values())
+      .filter(({ data }) => isInRectangle([data.x, data.y], from, to))
+      .map(({ data }) => data.id);
   }
 
   override destroy() {
