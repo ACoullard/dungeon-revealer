@@ -1,0 +1,130 @@
+/**
+ * Captures each screen for visual review (`npm run test:screens`). Nothing is asserted
+ * beyond reaching the screen. Output: `.screens/<SCREENS_LABEL or "current">/<name>.png`.
+ */
+import * as path from "path";
+import { expect, Page, test } from "@playwright/test";
+import { PROTECTED_SERVER_URL } from "./support/servers";
+import { goblinLairNote, mapA, tokens } from "./support/fixture";
+import {
+  clickOnMap,
+  openDmMap,
+  openPlayerMap,
+  selectDmTool,
+} from "./support/map";
+
+const outputDirectory = path.join(
+  __dirname,
+  "..",
+  ".screens",
+  process.env.SCREENS_LABEL ?? "current",
+);
+
+const capture = async (page: Page, name: string) => {
+  // Let transitions and lazy panels settle.
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(outputDirectory, `${name}.png`) });
+};
+
+const emptyMapPoint = [100, 1100] as const;
+
+test.describe("dm", () => {
+  test.beforeEach(async ({ page }) => {
+    await openDmMap(page, mapA.id);
+  });
+
+  test("main", async ({ page }) => {
+    await capture(page, "dm-main");
+  });
+
+  for (const tool of ["Brush", "Area", "Mark", "Token"]) {
+    test(`tool ${tool}`, async ({ page }) => {
+      await selectDmTool(page, tool);
+      await capture(page, `dm-tool-${tool.toLowerCase()}`);
+    });
+  }
+
+  test("grid settings", async ({ page }) => {
+    await page.getByRole("button", { name: "Grid", exact: true }).click();
+    await capture(page, "dm-grid-settings");
+  });
+
+  test("shroud all confirmation", async ({ page }) => {
+    await page.getByText("Shroud All", { exact: true }).click();
+    await expect(page.getByRole("button", { name: "Confirm" })).toBeVisible();
+    await capture(page, "dm-shroud-all-confirm");
+  });
+
+  test("map library", async ({ page }) => {
+    await page.getByText("Map Library", { exact: true }).click();
+    await expect(page.getByText(mapA.title).first()).toBeVisible();
+    await capture(page, "dm-map-library");
+  });
+
+  test("media library", async ({ page }) => {
+    await page.getByText("Media Library", { exact: true }).click();
+    await capture(page, "dm-media-library");
+  });
+
+  test("notes", async ({ page }) => {
+    await page.getByText("Notes", { exact: true }).first().click();
+    await page.getByRole("button", { name: goblinLairNote.title }).click();
+    await capture(page, "dm-notes");
+  });
+
+  test("note search", async ({ page }) => {
+    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.type("goblin");
+    await expect(page.getByText(goblinLairNote.title).first()).toBeVisible();
+    await capture(page, "dm-note-search");
+  });
+
+  test("token selected", async ({ page }) => {
+    await clickOnMap(page, mapA, tokens.goblin.center);
+    await capture(page, "dm-token-selected");
+  });
+
+  test("token context menu", async ({ page }) => {
+    await clickOnMap(page, mapA, tokens.goblin.center, { button: "right" });
+    await capture(page, "dm-token-context-menu");
+  });
+
+  test("map context menu", async ({ page }) => {
+    await clickOnMap(page, mapA, emptyMapPoint, { button: "right" });
+    await capture(page, "dm-map-context-menu");
+  });
+
+  test("chat with dice roll", async ({ page }) => {
+    const input = page.getByPlaceholder("Write something!");
+    await input.fill("Attack [1d20+3]");
+    await input.press("Enter");
+    await expect(page.getByText(/\(d20\)/).first()).toBeVisible();
+    await capture(page, "dm-chat");
+  });
+
+  test("chat users", async ({ page }) => {
+    await page.getByRole("button", { name: /^Users/ }).click();
+    await capture(page, "dm-chat-users");
+  });
+
+  test("chat settings", async ({ page }) => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await capture(page, "dm-chat-settings");
+  });
+
+  test("dice roll notes", async ({ page }) => {
+    await page.getByRole("button", { name: "Dice Roll Notes" }).click();
+    await capture(page, "dm-dice-roll-notes");
+  });
+});
+
+test("player main", async ({ page }) => {
+  await openPlayerMap(page);
+  await capture(page, "player-main");
+});
+
+test("authentication", async ({ page }) => {
+  await page.goto(`${PROTECTED_SERVER_URL}/dm`);
+  await expect(page.locator("input").first()).toBeVisible();
+  await capture(page, "auth-dm");
+});

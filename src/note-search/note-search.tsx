@@ -58,6 +58,7 @@ const NoteSearchInput = styled.input`
   border: none;
   width: 100%;
   height: 50px;
+  background-color: white;
 `;
 
 const NoteSearch_SearchQuery = graphql`

@@ -5,7 +5,7 @@ import type { splashShareImageSharedSplashImageQuery } from "./__generated__/spl
 import { StyledModalBackdrop } from "./modal";
 import styled from "@emotion/styled";
 import { buildApiUrl } from "./public-url";
-import { useToast } from "@chakra-ui/react";
+import { toast } from "sonner";
 import { useViewerRole } from "./authenticated-app-shell";
 
 const SplashShareImage_SplashShareImageQuery = graphql`
@@ -31,20 +31,13 @@ export const SplashShareImage = (): React.ReactElement | null => {
     );
   const splashShareImage = useSplashShareImageAction();
   const role = useViewerRole();
-  const showToast = useToast();
 
   if (sharedSplashImage) {
     return (
       <StyledModalBackdrop
         onClick={() => {
           if (role === "Player") {
-            showToast({
-              status: "info",
-              title: "Only a DM can dismiss this view.",
-              isClosable: true,
-              duration: 3000,
-              position: "top",
-            });
+            toast.info("Only a DM can dismiss this view.");
           } else if (role === "DM") {
             splashShareImage(null);
           }

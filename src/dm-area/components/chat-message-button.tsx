@@ -223,6 +223,7 @@ const ComplexChatMessageButton = (props: {
   });
 
   return (
+    // @ts-expect-error: Chakra 1 prop types exceed TS 5's union complexity limit (TS2590)
     <ButtonGroup size="xs" isAttached variant="outline">
       <Button
         onClick={() => {

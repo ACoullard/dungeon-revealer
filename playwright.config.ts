@@ -32,8 +32,9 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: "e2e", testIgnore: /perf\.spec\.ts/ },
+    { name: "e2e", testIgnore: /(perf|screens)\.spec\.ts/ },
     { name: "perf", testMatch: /perf\.spec\.ts/, timeout: 180_000 },
+    { name: "screens", testMatch: /screens\.spec\.ts/ },
   ],
   webServer: [
     startServer(OPEN_SERVER_URL),

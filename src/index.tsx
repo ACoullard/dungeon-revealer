@@ -1,14 +1,16 @@
 import * as React from "react";
 import { loader } from "@monaco-editor/react";
 import { createRoot } from "react-dom/client";
-import { Global, CacheProvider } from "@emotion/react";
+import { CacheProvider } from "@emotion/react";
 import createCache from "@emotion/cache";
 import { ChakraProvider } from "@chakra-ui/react";
 import { getUrlPrefix, buildUrl } from "./public-url";
-import { globalStyles } from "./global-styles";
+import { Toaster } from "@/components/ui/sonner";
+import { chakraTheme } from "./chakra-compat";
 import { Modal } from "./modal";
 import * as UserStyleSheetOrchestrator from "./user-style-sheet-orchestrator";
 import { registerSoundPlayback } from "./register-sound-playback";
+import "./index.css";
 
 loader.config({
   paths: {
@@ -55,11 +57,11 @@ const main = async () => {
     createRoot(element).render(
       <React.StrictMode>
         <CacheProvider value={emotionCache}>
-          <ChakraProvider>
+          <ChakraProvider theme={chakraTheme} resetCSS={false}>
             <UserStyleSheetOrchestrator.Provider>
               <Modal.Provider>
-                <Global styles={globalStyles} />
                 {component}
+                <Toaster position="top-center" closeButton richColors />
               </Modal.Provider>
             </UserStyleSheetOrchestrator.Provider>
           </ChakraProvider>

@@ -19,9 +19,9 @@ import {
   NumberInputStepper,
   NumberIncrementStepper,
   NumberDecrementStepper,
-  useToast,
 } from "@chakra-ui/react";
 import { graphql, useFragment, useMutation } from "react-relay";
+import { toast } from "sonner";
 import * as Icon from "../feather-icons";
 import { Toolbar } from "../toolbar";
 import { DragPanZoomMapTool, MapTool } from "../map-tools/map-tool";
@@ -641,7 +641,6 @@ export const DmMap = (props: {
   const isCurrentMapLive = map.id !== null && map.id === props.liveMapId;
   const isOtherMapLive = props.liveMapId !== null;
 
-  const showToast = useToast();
   const asyncClipBoardApi = useAsyncClipboardApi();
 
   const copyMapToClipboard = () => {
@@ -658,13 +657,7 @@ export const DmMap = (props: {
           }),
         ])
         .then(() => {
-          showToast({
-            title: `Copied map image to clipboard.`,
-            status: "success",
-            duration: 3000,
-            isClosable: true,
-            position: "top",
-          });
+          toast.success("Copied map image to clipboard.");
         })
         .catch(console.error);
     });

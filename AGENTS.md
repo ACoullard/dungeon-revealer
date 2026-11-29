@@ -9,6 +9,7 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 - Map tiles: `server/map-tiles.ts` generates DeepZoom pyramids (sharp) in the background into `maps/<id>/tiles/<content-hash>/`, exposed as `Map.mapImage.tiles`. Delete a `tiles/` folder to force regeneration.
 - Token selection (`src/shared-token-state.tsx`) holds token ids; `src/shared-token-menu.tsx` builds the property panel from Relay data and applies edits to the Relay store immediately (`useApplyTokenChangesLocally`).
 - `src/`: React 18 frontend in StrictMode, so effects mount twice in development (Vite 8, Relay 21 with the official `react-relay` hooks, Chakra 1 + Emotion). `graphql` tags are compiled by `babel-plugin-relay` (see `vite.config.mts`, `relay.config.js`). DM UI in `src/dm-area/`; DM tool settings live in React contexts in `src/map-tools/`.
+- UI: Tailwind v4 (`src/index.css` holds the theme tokens and base styles) and shadcn/ui components in `src/components/ui/` (new-york style, `components.json`), lucide icons, sonner toasts. `@/` aliases `src/`; merge classes with `cn` from `@/lib/utils`. Screens not yet converted still use Chakra 1 + Emotion; Chakra's reset and global styles are disabled (`src/chakra-compat.ts`) because unlayered CSS would override Tailwind utilities.
 - Map renderer: `src/map-engine/`, an imperative PixiJS 8 `MapEngine` (tiles, fog, tokens, grid, pings, tools) driven by the `pixi-map-view.tsx` wrapper, which feeds it Relay data and turns its events into mutations. The fog is a GPU render texture mirrored by a worker (`fog.worker.ts`) that replays each edit on an OffscreenCanvas and encodes the PNG.
 - `type-definitions.graphql`: schema used by relay-compiler. Regenerate with `npm run write-schema` after server schema changes.
 - `src/**/__generated__`, `server/version.ts`, `.env`, `public/monaco-editor`, `build/`: generated, gitignored.
@@ -42,6 +43,7 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 - `npm run lint`: ESLint (typescript-eslint + react-hooks). Pre-existing violations are baselined in `eslint-suppressions.json`; new code must be clean. After removing or fixing legacy code, run `npx eslint . --prune-suppressions` to shrink the baseline.
 - `npm run test:e2e`: builds the frontend, then runs Playwright (`e2e/`). Rerun without rebuilding via `npx playwright test --project=e2e` when only tests changed. ~3 min.
 - `npm run test:perf`: map load / fog save timings for 2048² and 12000² maps. Log notable changes in `e2e/PERF.md`.
+- `npm run test:screens`: screenshots of each screen into `.screens/<SCREENS_LABEL or "current">/` for visual review; compare runs with different labels.
 
 ## E2E suite
 

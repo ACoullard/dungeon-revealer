@@ -15,7 +15,10 @@
     "jsx": "react",
     "forceConsistentCasingInFileNames": true,
     "downlevelIteration": true,
-    "noFallthroughCasesInSwitch": false
+    "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
   "include": ["./src"]
 }
