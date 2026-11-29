@@ -66,12 +66,13 @@ export type ToolbarButtonProps = React.ComponentProps<"button"> & {
  * With `aria-pressed` the button is a tool toggle, highlighted while pressed.
  * Without it the button triggers an action.
  */
-export const ToolbarButton = React.forwardRef<
-  HTMLButtonElement,
-  ToolbarButtonProps
->(({ icon, label, className, ...props }, ref) => (
+export const ToolbarButton = ({
+  icon,
+  label,
+  className,
+  ...props
+}: ToolbarButtonProps): React.ReactElement => (
   <button
-    ref={ref}
     type="button"
     className={cn(
       itemClassName,
@@ -87,8 +88,7 @@ export const ToolbarButton = React.forwardRef<
     {icon}
     <span className="max-w-full truncate">{label}</span>
   </button>
-));
-ToolbarButton.displayName = "ToolbarButton";
+);
 
 export const ToolbarStatus = ({
   icon,
@@ -132,7 +132,7 @@ export const ToolbarLongPressButton = ({
 }: ToolbarButtonProps & {
   onLongPress: () => () => void;
 }): React.ReactElement => {
-  const cancelRef = React.useRef<() => void>();
+  const cancelRef = React.useRef<(() => void) | null>(null);
 
   React.useEffect(() => () => cancelRef.current?.(), []);
 
@@ -148,7 +148,7 @@ export const ToolbarLongPressButton = ({
       window.removeEventListener("mouseup", cancel);
       window.removeEventListener("touchend", cancel);
       window.removeEventListener("touchcancel", cancel);
-      cancelRef.current = undefined;
+      cancelRef.current = null;
     };
     cancelRef.current = cancel;
     window.addEventListener("mouseup", cancel);

@@ -94,7 +94,7 @@ export const TokenImageCropper = (props: {
     height: number;
   } | null>(null);
   const [ref, bounds] = useMeasure();
-  const cropperRef = React.useRef<CropperType | null>();
+  const cropperRef = React.useRef<CropperType | null>(null);
 
   const cropSize = React.useMemo(() => {
     const image = cropperRef.current?.imageRef;
@@ -130,7 +130,6 @@ export const TokenImageCropper = (props: {
         <div ref={ref} className="relative min-h-64 flex-1 bg-neutral-900">
           <React.Suspense fallback={null}>
             <Cropper
-              // @ts-expect-error: react-easy-crop's class type has no ref in its props.
               ref={cropperRef}
               image={props.imageUrl}
               crop={crop}

@@ -1,20 +1,18 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export const SelectableList = React.forwardRef<
-  HTMLUListElement,
-  React.ComponentProps<"ul">
->(({ className, ...props }, ref) => (
+export const SelectableList = ({
+  className,
+  ...props
+}: React.ComponentProps<"ul">): React.ReactElement => (
   <ul
-    ref={ref}
     className={cn(
       "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2",
       className,
     )}
     {...props}
   />
-));
-SelectableList.displayName = "SelectableList";
+);
 
 export const SelectableListItem = ({
   isActive,

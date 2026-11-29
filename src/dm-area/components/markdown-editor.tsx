@@ -214,7 +214,7 @@ const toggleMarkdownList = (
 const useImageCommand: (opts: {
   monaco: Monaco | null;
   uploadFile: (file: File) => Promise<string | null>;
-  editorReference: React.RefObject<monacoEditor.editor.IStandaloneCodeEditor>;
+  editorReference: React.RefObject<monacoEditor.editor.IStandaloneCodeEditor | null>;
 }) => [React.ReactNode, () => void] = ({
   monaco,
   uploadFile,
@@ -618,7 +618,7 @@ export const MarkdownEditor = ({
 }: {
   value: string;
   onChange: (input: string) => void;
-  sideBarRef: React.RefObject<HTMLElement>;
+  sideBarRef: React.RefObject<HTMLElement | null>;
   editorOnResizeRef?: React.MutableRefObject<() => void>;
 }): React.ReactElement => {
   const monaco = useMonaco();

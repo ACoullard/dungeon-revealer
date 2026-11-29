@@ -35,7 +35,7 @@ export const NoteEditorActiveItem = ({
   isEditMode: boolean;
   toggleIsEditMode: () => void;
   nodeRef: noteEditorActiveItem_nodeFragment$key;
-  sideBarRef: React.RefObject<HTMLDivElement>;
+  sideBarRef: React.RefObject<HTMLDivElement | null>;
   editorOnResizeRef?: React.MutableRefObject<() => void>;
 }): React.ReactElement => {
   const node = useFragment(NoteEditorActiveItem_NodeFragment, nodeRef);

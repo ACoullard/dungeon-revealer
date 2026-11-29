@@ -94,7 +94,7 @@ export const DraggableWindow = ({
   });
 
   // In case the component un-mounts before the drag finished we need to remove the use-select-disabled class from body
-  const onUnmountRef = React.useRef<() => void>();
+  const onUnmountRef = React.useRef<(() => void) | null>(null);
   React.useEffect(() => () => onUnmountRef.current?.(), []);
 
   const windowHeaderRef = React.useRef<HTMLDivElement | null>(null);
