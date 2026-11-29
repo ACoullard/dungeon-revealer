@@ -1,29 +1,13 @@
-import { flow, pipe } from "fp-ts/lib/function";
-import * as E from "fp-ts/lib/Either";
-import * as RT from "fp-ts/lib/ReaderTask";
-import { sequenceT } from "fp-ts/lib/Apply";
-import * as io from "io-ts";
 import * as lib from "../../token-image-lib";
-import { IntegerFromString } from "../../io-types/integer-from-string";
-import { applyDecoder } from "../../apply-decoder";
-import { TokenImageType } from "../../token-image-db";
-import { t } from "../types-factory";
+import { t, type GraphQLContextType } from "../types-factory";
 import * as Relay from "./relay-spec";
 
 export const TOKEN_IMAGE_URI = "TokenImage" as const;
 
-export const isTypeOfTokenImage = lib.TokenImageModel.is;
-
 export const encodeImageId = Relay.encodeId(TOKEN_IMAGE_URI);
 
-export const decodeImageId = flow(
-  Relay.decodeId,
-  E.chainW(([, type, id]) =>
-    type === TOKEN_IMAGE_URI
-      ? E.right(parseInt(id, 10))
-      : E.left(new Error(`Invalid type '${type}'.`)),
-  ),
-);
+export const decodeImageId = (id: string) =>
+  parseInt(Relay.decodeTypedId(TOKEN_IMAGE_URI, id), 10);
 
 export const GraphQLTokenImageType = t.objectType<lib.TokenImageType>({
   name: "TokenImage",
@@ -48,7 +32,7 @@ export const GraphQLTokenImageType = t.objectType<lib.TokenImageType>({
     }),
   ],
   interfaces: [Relay.GraphQLNodeInterface],
-  isTypeOf: isTypeOfTokenImage,
+  isTypeOf: lib.isTypeOfTokenImage,
 });
 
 const GraphQLRequestTokenImageUploadDuplicateType =
@@ -109,35 +93,10 @@ const GraphQLRequestTokenImageUploadInputType = t.inputObjectType({
   }),
 });
 
-const TokenImageConnectionVersion = io.literal("1");
-const TokenImageConnectionIdentifier = io.literal("TokenImages");
-const TokenImageConnectionCreatedAt = IntegerFromString;
-const TokenImageConnectionTokenImageId = IntegerFromString;
-
-const TokenImageConnectionCursorModel = io.tuple([
-  TokenImageConnectionVersion,
-  TokenImageConnectionIdentifier,
-  TokenImageConnectionCreatedAt,
-  TokenImageConnectionTokenImageId,
-]);
-
-const buildTokenImagesCursor = (record: TokenImageType) =>
-  pipe(
-    ["1", "TokenImages", record.createdAt, record.id].join(":"),
-    Relay.base64Encode,
-  );
-
-const decodeTokenImagesCursor = (
-  cursor: string | null | undefined,
-): RT.ReaderTask<any, null | { lastCreatedAt: number; lastId: number }> =>
-  cursor === "" || cursor == null
-    ? RT.of(null)
-    : pipe(
-        Relay.base64Decode(cursor),
-        (value) => value.split(":"),
-        applyDecoder(TokenImageConnectionCursorModel),
-        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId })),
-      );
+const tokenImagesCursor = Relay.createConnectionCursor(
+  "TokenImages",
+  Relay.IntegerFromString,
+);
 
 type TokenImageEdgeType = {
   cursor: string;
@@ -187,8 +146,6 @@ const GraphQLTokenImageConnectionObjectType =
     ],
   });
 
-const sequenceReaderTask = sequenceT(RT.readerTask);
-
 export const queryFields = [
   t.field({
     name: "tokenImages",
@@ -199,33 +156,20 @@ export const queryFields = [
       sourceImageSha256: t.arg(t.String),
       titleFilter: t.arg(t.String),
     },
-    resolve: (_, args, context) =>
-      RT.run(
-        pipe(
-          sequenceReaderTask(
-            decodeTokenImagesCursor(args.after),
-            Relay.decodeFirst(50)(args.first),
-          ),
-          RT.chainW(([cursor, first]) =>
-            pipe(
-              lib.getPaginatedTokenImages({
-                first: first + 1,
-                cursor,
-                sourceSha256: args.sourceImageSha256 ?? null,
-                titleFilter: args.titleFilter ?? null,
-              }),
-              RT.map((records) =>
-                Relay.buildConnectionObject({
-                  listData: records,
-                  amount: first,
-                  encodeCursor: buildTokenImagesCursor,
-                }),
-              ),
-            ),
-          ),
-        ),
-        context,
-      ),
+    resolve: async (_, args, context) => {
+      const cursor = tokenImagesCursor.decode(args.after);
+      const first = Relay.decodeFirst(50)(args.first);
+      return Relay.buildConnectionObject({
+        listData: await lib.getPaginatedTokenImages(context, {
+          first: first + 1,
+          cursor,
+          sourceSha256: args.sourceImageSha256 ?? null,
+          titleFilter: args.titleFilter ?? null,
+        }),
+        amount: first,
+        encodeCursor: tokenImagesCursor.encode,
+      });
+    },
   }),
 ];
 
@@ -257,7 +201,7 @@ const GraphQLTokenImageCreateSuccessType =
         name: "createdTokenImage",
         type: t.NonNull(GraphQLTokenImageType),
         resolve: ({ tokenImageId }, _, context) =>
-          RT.run(lib.getTokenImageById(tokenImageId), context),
+          lib.getTokenImageById(context, tokenImageId),
       }),
     ],
   });
@@ -299,7 +243,7 @@ export const mutationFields = [
       input: t.arg(t.NonNullInput(GraphQLRequestTokenImageUploadInputType)),
     },
     resolve: (_, args, context) =>
-      RT.run(lib.requestTokenImageUpload(args.input), context),
+      lib.requestTokenImageUpload(context, args.input),
   }),
   t.field({
     name: "tokenImageCreate",
@@ -308,17 +252,15 @@ export const mutationFields = [
       input: t.arg(t.NonNullInput(GraphQLTokenImageCreateInput)),
     },
     resolve: (_, args, context) =>
-      RT.run(
-        lib.createTokenImage({
-          title: args.input.title,
-          sha256: args.input.sha256,
-          sourceSha256: args.input.sourceSha256 ?? null,
-        }),
-        context,
-      ),
+      lib.createTokenImage(context, {
+        title: args.input.title,
+        sha256: args.input.sha256,
+        sourceSha256: args.input.sourceSha256 ?? null,
+      }),
   }),
 ];
 
 export const subscriptionsFields = [];
 
-export const resolveTokenImage = lib.getTokenById;
+export const resolveTokenImage = (context: GraphQLContextType, id: string) =>
+  lib.getTokenImageById(context, parseInt(id, 10));

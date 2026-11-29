@@ -4,34 +4,9 @@
       "count": 2
     }
   },
-  "server/apply-decoder.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
-  "server/graphql/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "server/graphql/modules/map.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "server/graphql/modules/notes.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    }
-  },
-  "server/graphql/modules/relay-spec/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "server/graphql/modules/token-image.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
+      "count": 4
     }
   },
   "server/maps.ts": {
@@ -41,7 +16,7 @@
   },
   "server/notes-lib.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     }
   },
   "server/roll-dice.ts": {

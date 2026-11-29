@@ -9,9 +9,6 @@ import * as UserModule from "./modules/user";
 import * as NotesModule from "./modules/notes";
 import * as TokenImageModule from "./modules/token-image";
 import * as MapModule from "./modules/map";
-import { pipe } from "fp-ts/lib/function";
-import * as E from "fp-ts/lib/Either";
-import * as RT from "fp-ts/lib/ReaderTask";
 
 const nodeField = t.field({
   name: "node",
@@ -19,27 +16,19 @@ const nodeField = t.field({
   args: {
     id: t.arg(t.NonNullInput(t.ID)),
   },
-  resolve: (_, args, context) =>
-    RT.run(
-      pipe(
-        RelaySpecModule.decodeId(args.id),
-        E.fold(
-          () => RT.of(null),
-          ([version, type, id]) => {
-            if (version !== RelaySpecModule.API_VERSION) return RT.of(null);
-            switch (type) {
-              case NotesModule.NOTE_URI:
-                return NotesModule.resolveNote(id) as any;
-              case TokenImageModule.TOKEN_IMAGE_URI:
-                return TokenImageModule.resolveTokenImage(id) as any;
-            }
-
-            return RT.of(null);
-          },
-        ),
-      ),
-      context,
-    ),
+  resolve: (_, args, context) => {
+    const parts = RelaySpecModule.decodeId(args.id);
+    if (parts === null) return null;
+    const [version, type, id] = parts;
+    if (version !== RelaySpecModule.API_VERSION) return null;
+    switch (type) {
+      case NotesModule.NOTE_URI:
+        return NotesModule.resolveNote(context, id);
+      case TokenImageModule.TOKEN_IMAGE_URI:
+        return TokenImageModule.resolveTokenImage(context, id);
+    }
+    return null;
+  },
 });
 
 const Query = t.queryType({

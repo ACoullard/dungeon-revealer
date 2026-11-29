@@ -4,8 +4,6 @@ import * as ImageModule from "./image";
 import * as NotesModule from "./notes";
 import type { ApplicationRecordSchema, NewMessagesPayload } from "../../chat";
 import type { DiceRollDetail, DiceRollResult } from "../../roll-dice";
-import * as E from "fp-ts/lib/Either";
-import * as RT from "fp-ts/lib/ReaderTask";
 
 type ChatMessageType = ApplicationRecordSchema;
 type UserChatMessageType = Extract<ChatMessageType, { type: "USER_MESSAGE" }>;
@@ -221,10 +219,6 @@ const GraphQLSharedResourceEnumType = t.unionType<
   },
 });
 
-type SharedResourceResourceResolveType = Promise<
-  NotesModule.NoteModelType | ImageModule.ImageModelType
->;
-
 const GraphQLSharedResourceChatMessageType =
   t.objectType<SharedResourceChatMessageType>({
     name: "SharedResourceChatMessage",
@@ -246,18 +240,12 @@ const GraphQLSharedResourceChatMessageType =
           context,
         ): Promise<NotesModule.NoteModelType | ImageModule.ImageModelType> => {
           switch (input.resource.type) {
-            case "NOTE": {
-              return RT.run(
-                NotesModule.resolveNote(input.resource.id),
-                context,
-              ) as SharedResourceResourceResolveType;
-            }
-            case "IMAGE": {
-              return RT.run(
+            case "NOTE":
+              return NotesModule.resolveNote(context, input.resource.id);
+            case "IMAGE":
+              return Promise.resolve(
                 ImageModule.resolveImage(input.resource.id),
-                context,
-              ) as SharedResourceResourceResolveType;
-            }
+              );
           }
         },
       }),
@@ -416,7 +404,7 @@ export const queryFields = [
         return null;
       }
 
-      return RT.run(ImageModule.resolveImage(id), context);
+      return ImageModule.resolveImage(id);
     },
   }),
 ];
@@ -551,14 +539,18 @@ export const mutationFields = [
     resolve: (_, args, context) => {
       const user = context.user.get(context.session.id);
       if (!user) return null;
-      const decodedId = NotesModule.decodeNoteId(args.input.contentId);
-      if (E.isLeft(decodedId)) return null;
+      let noteId: string;
+      try {
+        noteId = NotesModule.decodeNoteId(args.input.contentId);
+      } catch {
+        return null;
+      }
 
       context.chat.addSharedResourceMessage({
         authorName: user.name,
         resource: {
           type: "NOTE",
-          id: decodedId.right,
+          id: noteId,
         },
       });
     },

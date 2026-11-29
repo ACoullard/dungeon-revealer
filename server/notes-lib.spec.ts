@@ -1,5 +1,4 @@
 import { describe, expect, it, test } from "vitest";
-import * as E from "fp-ts/lib/Either";
 import type { PubSub } from "@graphql-yoga/subscription";
 import * as fs from "fs-extra";
 import * as os from "os";
@@ -33,13 +32,6 @@ const createSession = (
   role,
 });
 
-const getRight = <T>(value: E.Either<any, T>): T => {
-  if (E.isLeft(value)) {
-    throw new Error("Expected right value");
-  }
-  return value.right;
-};
-
 const getAllValues = async <T>(
   asyncIterable: AsyncIterableIterator<T>,
 ): Promise<Array<T>> => {
@@ -61,63 +53,75 @@ test.each([
 const createNoopCursor = () => ({ lastId: "a", lastCreatedAt: 0 });
 
 describe("subscribeToNotesUpdates", () => {
-  test("cannot setup if unauthenticated", async () => {
-    const result = await lib
-      .subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession(),
-        pubSub: createPubSub(),
-      })()
-      .catch((err) => err);
-
-    expect(result).toMatchInlineSnapshot(`[Error: Unauthenticated access.]`);
+  test("cannot setup if unauthenticated", () => {
+    expect(() =>
+      lib.subscribeToNotesUpdates(
+        {
+          session: createSession(),
+          pubSub: createPubSub(),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      ),
+    ).toThrowErrorMatchingInlineSnapshot(`[Error: Unauthenticated access.]`);
   });
 
-  it("can setup if viewer has role 'user'", async () => {
-    const result = await lib.subscribeToNotesUpdates({
-      mode: "all",
-      cursor: createNoopCursor(),
-      hasNextPage: false,
-    })({
-      session: createSession("user"),
-      pubSub: createPubSub(),
-    })();
-    expect(E.isRight(result)).toEqual(true);
+  it("can setup if viewer has role 'user'", () => {
+    expect(() =>
+      lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub(),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      ),
+    ).not.toThrow();
   });
 
-  it("can setup if viewer has role 'admin'", async () => {
-    const result = await lib.subscribeToNotesUpdates({
-      mode: "all",
-      cursor: createNoopCursor(),
-      hasNextPage: false,
-    })({
-      session: createSession("admin"),
-      pubSub: createPubSub(),
-    })();
-    expect(E.isRight(result)).toEqual(true);
+  it("can setup if viewer has role 'admin'", () => {
+    expect(() =>
+      lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub(),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      ),
+    ).not.toThrow();
   });
 
   describe("NOTE_CHANGE_ACCESS event without entry point filter", () => {
     it("publishes correct event for 'user' role in case the access is changed to 'admin'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -128,22 +132,25 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes correct event for 'user' role in case the access is changed to 'public'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: "1",
@@ -154,82 +161,94 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes no event for 'admin' role in case the access is changed to 'public'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'admin' role when access is changed to 'admin'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
   });
 
   describe("NOTE_CHANGE_ACCESS event with entry point filter", () => {
     it("publishes no event for 'user' role when note is no entry point and the role is changed to 'admin'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes correct event for 'user' role when note is entry point and access is changed to 'public'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: "1",
@@ -240,41 +259,47 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes no event for 'user' role when note is no entry point and access is changed to 'admin'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes correct event for 'user' role when note is entry point and access is changed to 'admin'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -285,208 +310,241 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes no event for 'admin' role when note is entry pomt and access is changed to 'admin'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'admin' role when note is entry pomt and access is changed to 'public'", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ACCESS",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ACCESS",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
 
-      const values = await getAllValues(getRight(result));
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
   });
 
   describe("NOTE_CHANGE_ENTRY_POINT event without entry point filter", () => {
     it("publishes no event for 'user' role for public note when entry point is removed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'user' role for public note when entry point is added", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'user' role for admin note when entry point is removed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'user' role for admin note when entry point is added", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'admin' role for public note when entry point is removed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'admin' role for public note when entry point is added", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'admin' role for admin note when entry point is removed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'admin' role for admin note when entry point is added", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
   });
   describe("NOTE_CHANGE_ENTRY_POINT event with entry point filter", () => {
     it("publishes event for 'user' role for public note when entry point is removed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -497,21 +555,24 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes event for 'user' role for public note when entry point is added", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: "1",
@@ -522,57 +583,66 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes no event for 'user' role for admin note when entry point is added", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'user' role for admin note when entry point is removed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes event for 'admin' role for public note when entry point is removed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -583,21 +653,24 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes event for 'admin' role for public note when entry point is added", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: "1",
@@ -608,21 +681,24 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes event for 'admin' role for admin note when entry point is removed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -633,21 +709,24 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes event for 'admin' role for admin note when entry point is added", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_ENTRY_POINT",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_ENTRY_POINT",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: "1",
@@ -660,21 +739,24 @@ describe("subscribeToNotesUpdates", () => {
   });
   describe("NOTE_CHANGE_TITLE event without entry point filter", () => {
     it("publishes event for 'user' role in case public note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -685,39 +767,45 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes no event for 'user' role in case admin note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes event for 'admin' role in case public note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -728,21 +816,24 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes event for 'admin' role in case admin note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "all",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "all",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -755,21 +846,24 @@ describe("subscribeToNotesUpdates", () => {
   });
   describe("NOTE_CHANGE_TITLE event with entry point filter", () => {
     it("publishes event for 'user' role in case public entry point note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -780,94 +874,109 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes no event for 'user' role in case admin entry point note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'user' role in case public non entry point note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'user' role in case admin non entry point note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("user"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("user"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes no event for 'admin' role in case public non entry point note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
 
     it("publishes event for 'admin' role in case admin entry point note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -878,39 +987,45 @@ describe("subscribeToNotesUpdates", () => {
       ]);
     });
     it("publishes no event for 'admin' role in case admin non entry point note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "admin",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: false,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "admin",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: false,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([]);
     });
     it("publishes event for 'admin' role in case public entry point note title is changed", async () => {
-      const result = await lib.subscribeToNotesUpdates({
-        mode: "entrypoint",
-        cursor: createNoopCursor(),
-        hasNextPage: false,
-      })({
-        session: createSession("admin"),
-        pubSub: createPubSub({
-          type: "NOTE_CHANGE_TITLE",
-          access: "public",
-          noteId: "1",
-          createdAt: 1,
-          isEntryPoint: true,
-        }),
-      })();
-      const values = await getAllValues(getRight(result));
+      const result = await lib.subscribeToNotesUpdates(
+        {
+          session: createSession("admin"),
+          pubSub: createPubSub({
+            type: "NOTE_CHANGE_TITLE",
+            access: "public",
+            noteId: "1",
+            createdAt: 1,
+            isEntryPoint: true,
+          }),
+        },
+        {
+          mode: "entrypoint",
+          cursor: createNoopCursor(),
+          hasNextPage: false,
+        },
+      );
+      const values = await getAllValues(result);
       expect(values).toEqual([
         {
           addedNodeId: null,
@@ -922,45 +1037,51 @@ describe("subscribeToNotesUpdates", () => {
     });
   });
   it("publishes no event for out of range cursor", async () => {
-    const result = await lib.subscribeToNotesUpdates({
-      mode: "all",
-      cursor: {
-        lastCreatedAt: 10,
-        lastId: "a",
+    const result = await lib.subscribeToNotesUpdates(
+      {
+        session: createSession("admin"),
+        pubSub: createPubSub({
+          type: "NOTE_CHANGE_TITLE",
+          access: "public",
+          noteId: "a",
+          createdAt: 1,
+          isEntryPoint: true,
+        }),
       },
-      hasNextPage: true,
-    })({
-      session: createSession("admin"),
-      pubSub: createPubSub({
-        type: "NOTE_CHANGE_TITLE",
-        access: "public",
-        noteId: "a",
-        createdAt: 1,
-        isEntryPoint: true,
-      }),
-    })();
-    const values = await getAllValues(getRight(result));
+      {
+        mode: "all",
+        cursor: {
+          lastCreatedAt: 10,
+          lastId: "a",
+        },
+        hasNextPage: true,
+      },
+    );
+    const values = await getAllValues(result);
     expect(values).toEqual([]);
   });
   it("publishes event for in range cursor", async () => {
-    const result = await lib.subscribeToNotesUpdates({
-      mode: "all",
-      cursor: {
-        lastCreatedAt: 10,
-        lastId: "a",
+    const result = await lib.subscribeToNotesUpdates(
+      {
+        session: createSession("admin"),
+        pubSub: createPubSub({
+          type: "NOTE_CHANGE_TITLE",
+          access: "public",
+          noteId: "a",
+          createdAt: 10,
+          isEntryPoint: true,
+        }),
       },
-      hasNextPage: false,
-    })({
-      session: createSession("admin"),
-      pubSub: createPubSub({
-        type: "NOTE_CHANGE_TITLE",
-        access: "public",
-        noteId: "a",
-        createdAt: 10,
-        isEntryPoint: true,
-      }),
-    })();
-    const values = await getAllValues(getRight(result));
+      {
+        mode: "all",
+        cursor: {
+          lastCreatedAt: 10,
+          lastId: "a",
+        },
+        hasNextPage: false,
+      },
+    );
+    const values = await getAllValues(result);
     expect(values).toEqual([
       {
         addedNodeId: null,
@@ -983,15 +1104,13 @@ describe("note search", () => {
       session: createSession("admin"),
       pubSub: createPubSub(),
     };
-    getRight(
-      await lib.createNote({
-        title: "Tavern",
-        content: "The innkeeper waters down the ale.\n\nSecond line.",
-        isEntryPoint: false,
-      })(deps)(),
-    );
+    await lib.createNote(deps, {
+      title: "Tavern",
+      content: "The innkeeper waters down the ale.\n\nSecond line.",
+      isEntryPoint: false,
+    });
 
-    const matches = getRight(await lib.findPublicNotes("innkeeper")(deps)());
+    const matches = await lib.findPublicNotes(deps, "innkeeper");
 
     expect(matches.map((match) => match.title)).toEqual(["Tavern"]);
     await db.close();
@@ -1011,7 +1130,7 @@ describe("note search", () => {
       pubSub: createPubSub(),
     };
 
-    const matches = getRight(await lib.findPublicNotes("Lair")(deps)());
+    const matches = await lib.findPublicNotes(deps, "Lair");
 
     expect(matches[0].preview).toContain("\u0002Lair\u0003");
     await db.close();

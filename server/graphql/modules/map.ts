@@ -1,20 +1,12 @@
-import * as RT from "fp-ts/lib/ReaderTask";
-import { sequenceT } from "fp-ts/lib/Apply";
-import { pipe } from "fp-ts/lib/function";
-import * as E from "fp-ts/lib/Either";
-import * as io from "io-ts";
+import { z } from "zod";
 import * as Relay from "./relay-spec";
 import { t } from "../types-factory";
 import * as lib from "../../map-lib";
 import { MapEntity, MapGridEntity, MapTokenEntity } from "../../maps";
 import type { MapImageInfo, TileManifest } from "../../map-tiles";
-import { IntegerFromString } from "../../io-types/integer-from-string";
-import { applyDecoder } from "../../apply-decoder";
 import { decodeImageId, GraphQLTokenImageType } from "./token-image";
 import { getTokenImageById } from "../../token-image-lib";
 import { randomUUID } from "crypto";
-
-const sequenceRT = sequenceT(RT.readerTask);
 
 const GraphQLMapTokenUpdateManyPropertiesInput = t.inputObjectType({
   name: "MapTokenUpdateManyPropertiesInput",
@@ -283,22 +275,18 @@ export const mutationFields = [
       input: t.arg(t.NonNullInput(GraphQLMapTokenUpdateManyInput)),
     },
     resolve: (_, { input }, context) =>
-      RT.run(
-        lib.updateManyMapToken({
-          mapId: input.mapId,
-          tokenIds: new Set(input.tokenIds),
-          props: {
-            color: input.properties.color ?? undefined,
-            isVisibleForPlayers:
-              input.properties.isVisibleForPlayers ?? undefined,
-            isMovableByPlayers:
-              input.properties.isMovableByPlayers ?? undefined,
-            tokenImageId: input.properties.tokenImageId,
-            rotation: input.properties.rotation ?? undefined,
-          },
-        }),
-        context,
-      ),
+      lib.updateManyMapToken(context, {
+        mapId: input.mapId,
+        tokenIds: new Set(input.tokenIds),
+        props: {
+          color: input.properties.color ?? undefined,
+          isVisibleForPlayers:
+            input.properties.isVisibleForPlayers ?? undefined,
+          isMovableByPlayers: input.properties.isMovableByPlayers ?? undefined,
+          tokenImageId: input.properties.tokenImageId,
+          rotation: input.properties.rotation ?? undefined,
+        },
+      }),
   }),
   t.field({
     name: "mapTokenRemoveMany",
@@ -307,13 +295,10 @@ export const mutationFields = [
       input: t.arg(t.NonNullInput(GraphQLMapTokenRemoveManyInput)),
     },
     resolve: (_, { input }, context) =>
-      RT.run(
-        lib.removeManyMapToken({
-          mapId: input.mapId,
-          tokenIds: new Set(input.tokenIds),
-        }),
-        context,
-      ),
+      lib.removeManyMapToken(context, {
+        mapId: input.mapId,
+        tokenIds: new Set(input.tokenIds),
+      }),
   }),
   t.field({
     name: "mapTokenAddMany",
@@ -323,13 +308,10 @@ export const mutationFields = [
       input: t.arg(t.NonNullInput(GraphQLMapTokenAddManyInput)),
     },
     resolve: (_, { input }, context) =>
-      RT.run(
-        lib.addManyMapToken({
-          mapId: input.mapId,
-          tokenProps: input.tokens,
-        }),
-        context,
-      ),
+      lib.addManyMapToken(context, {
+        mapId: input.mapId,
+        tokenProps: input.tokens,
+      }),
   }),
   t.field({
     name: "mapImageRequestUpload",
@@ -339,7 +321,7 @@ export const mutationFields = [
       input: t.arg(t.NonNullInput(GraphQLMapImageRequestUploadInputType)),
     },
     resolve: (_, { input }, context) =>
-      RT.run(lib.createMapImageUploadUrl(input), context),
+      lib.createMapImageUploadUrl(context, input),
   }),
   t.field({
     name: "mapCreate",
@@ -348,7 +330,7 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLMapCreateInput)),
     },
-    resolve: (_, { input }, context) => RT.run(lib.mapCreate(input), context),
+    resolve: (_, { input }, context) => lib.mapCreate(context, input),
   }),
   t.field({
     name: "mapDelete",
@@ -358,13 +340,7 @@ export const mutationFields = [
       input: t.arg(t.NonNullInput(GraphQLMapDeleteInput)),
     },
     resolve: (_, { input }, context) =>
-      RT.run(
-        pipe(
-          lib.mapDelete(input),
-          RT.chain(() => RT.of(true)),
-        ),
-        context,
-      ),
+      lib.mapDelete(context, input).then(() => true),
   }),
   t.field({
     name: "mapUpdateTitle",
@@ -373,8 +349,7 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLMapUpdateTitleInputType)),
     },
-    resolve: (_, { input }, context) =>
-      RT.run(lib.mapUpdateTitle(input), context),
+    resolve: (_, { input }, context) => lib.mapUpdateTitle(context, input),
   }),
   t.field({
     name: "mapUpdateGrid",
@@ -383,8 +358,7 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLMapUpdateGridInputType)),
     },
-    resolve: (_, { input }, context) =>
-      RT.run(lib.mapUpdateGrid(input), context),
+    resolve: (_, { input }, context) => lib.mapUpdateGrid(context, input),
   }),
   t.field({
     name: "mapPing",
@@ -479,22 +453,7 @@ const GraphQLMapTokenType = t.objectType<MapTokenEntity>({
       type: GraphQLTokenImageType,
       resolve: (source, _, context) =>
         source.tokenImageId
-          ? RT.run(
-              pipe(
-                decodeImageId(source.tokenImageId),
-                E.fold(
-                  () =>
-                    (() => () =>
-                      Promise.reject(
-                        new Error(
-                          "TODO: This should be a better error message :)",
-                        ),
-                      )) as ReturnType<typeof getTokenImageById>,
-                  getTokenImageById,
-                ),
-              ),
-              context,
-            )
+          ? getTokenImageById(context, decodeImageId(source.tokenImageId))
           : null,
     }),
     t.field({
@@ -692,70 +651,10 @@ const GraphQLMapsConnectionType = t.objectType<NoteConnectionType>({
   ],
 });
 
-const MapsConnectionVersion = io.literal("1");
-const MapsConnectionIdentifier = io.literal("MapsConnection");
-const MapsConnectionCreatedAt = IntegerFromString;
-const MapsConnectionNoteId = io.string;
-
-const MapsConnectionCursorModel = io.tuple([
-  MapsConnectionVersion,
-  MapsConnectionIdentifier,
-  MapsConnectionCreatedAt,
-  MapsConnectionNoteId,
-]);
-
-const decodeMapsConnectionCursor = (
-  cursor: string | null | undefined,
-): RT.ReaderTask<any, null | { lastCreatedAt: number; lastId: string }> =>
-  cursor === "" || cursor == null
-    ? RT.of(null)
-    : pipe(
-        Relay.base64Decode(cursor),
-        (value) => value.split(":"),
-        applyDecoder(MapsConnectionCursorModel),
-        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId })),
-      );
-
-const encodeMapsConnectionCursor = ({
-  createdAt,
-  id,
-}: {
-  createdAt?: number;
-  id: string;
-}) =>
-  pipe(
-    MapsConnectionCursorModel.encode([
-      "1",
-      "MapsConnection",
-      createdAt ?? 0,
-      id,
-    ]),
-    (content) => content.join(":"),
-    Relay.base64Encode,
-  );
-
-const resolvePaginatedMaps = ({
-  first,
-  cursor,
-  titleNeedle,
-}: {
-  first: number;
-  cursor: null | {
-    lastCreatedAt: number;
-    lastId: string;
-  };
-  titleNeedle: string | null;
-}) =>
-  pipe(
-    lib.getPaginatedMaps({ first: first + 1, cursor, titleNeedle }),
-    RT.map((maps) =>
-      Relay.buildConnectionObject<MapEntity>({
-        listData: maps,
-        amount: first,
-        encodeCursor: encodeMapsConnectionCursor,
-      }),
-    ),
-  );
+const mapsConnectionCursor = Relay.createConnectionCursor(
+  "MapsConnection",
+  z.string(),
+);
 
 export const queryFields = [
   t.field({
@@ -767,29 +666,26 @@ export const queryFields = [
       after: t.arg(t.String, "Cursor after which items should be fetched."),
       titleNeedle: t.arg(t.String, "Needle for filtering the items."),
     },
-    resolve: (_, args, context) =>
-      RT.run(
-        pipe(
-          sequenceRT(
-            decodeMapsConnectionCursor(args.after),
-            Relay.decodeFirst(50, 10)(args.first),
-          ),
-          RT.chainW(([cursor, first]) =>
-            resolvePaginatedMaps({
-              first,
-              cursor,
-              titleNeedle: args.titleNeedle ?? null,
-            }),
-          ),
-        ),
-        context,
-      ),
+    resolve: (_, args, context) => {
+      const cursor = mapsConnectionCursor.decode(args.after);
+      const first = Relay.decodeFirst(50, 10)(args.first);
+      return Relay.buildConnectionObject({
+        listData: lib.getPaginatedMaps(context, {
+          first: first + 1,
+          cursor,
+          titleNeedle: args.titleNeedle ?? null,
+        }),
+        amount: first,
+        encodeCursor: (map) =>
+          mapsConnectionCursor.encode({ createdAt: 0, id: map.id }),
+      });
+    },
   }),
   t.field({
     name: "activeMap",
     description: "The active map that is shared with the players.",
     type: GraphQLMapType,
-    resolve: (_, __, context) => RT.run(lib.getActiveMap(), context),
+    resolve: (_, __, context) => lib.getActiveMap(context),
   }),
   t.field({
     name: "map",
@@ -798,8 +694,7 @@ export const queryFields = [
     args: {
       id: t.arg(t.NonNullInput(t.ID)),
     },
-    resolve: (_, args, context) =>
-      RT.run(lib.getMapById({ mapId: args.id }), context),
+    resolve: (_, args, context) => lib.getMapById(context, { mapId: args.id }),
   }),
 ];
 

@@ -12,13 +12,7 @@ foo
 ---
 bar
 `;
-  const result = parseNoteData(content);
-
-  if (result._tag === "Left") {
-    throw result.left;
-  }
-
-  expect(result.right).toMatchInlineSnapshot(`
+  expect(parseNoteData(content)).toMatchInlineSnapshot(`
     Object {
       "content": "foo
     ---

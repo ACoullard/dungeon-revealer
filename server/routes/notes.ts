@@ -3,9 +3,6 @@ import * as fs from "fs-extra";
 import * as unzipper from "unzipper";
 import type { Database } from "sqlite";
 import * as notes from "../notes-lib";
-import { flow } from "fp-ts/lib/function";
-import * as RTE from "fp-ts/lib/ReaderTaskEither";
-import * as RT from "fp-ts/lib/ReaderTask";
 import * as util from "../util";
 
 type ImportNoteResult =
@@ -18,27 +15,24 @@ type ImportNoteResult =
     }
   | { data: { message: string }; error: null };
 
-const importNoteWithReport = (name: string) =>
-  flow(
-    notes.importNote,
-    RTE.fold(
-      (err) => {
-        return RT.of({
-          data: null,
-          error: {
-            code: "FAILED_IMPORT",
-            message: `Failed importing '${name}': ` + err.message,
-          },
-        } as ImportNoteResult);
+const importNoteWithReport = async (
+  deps: { db: Database },
+  name: string,
+  content: string,
+): Promise<ImportNoteResult> => {
+  try {
+    await notes.importNote(deps, content);
+    return { data: { message: `Successfully imported ${name}.` }, error: null };
+  } catch (err) {
+    return {
+      data: null,
+      error: {
+        code: "FAILED_IMPORT",
+        message: `Failed importing '${name}': ${err instanceof Error ? err.message : String(err)}`,
       },
-      () => {
-        return RT.of({
-          data: { message: `Successfully imported ${name}.` },
-          error: null,
-        } as ImportNoteResult);
-      },
-    ),
-  );
+    };
+  }
+};
 
 type Dependencies = {
   db: Database;
@@ -74,7 +68,7 @@ export default ({ db, roleMiddleware }: Dependencies) => {
 
           file.on("end", () => {
             const noteContents = Buffer.concat(chunks).toString();
-            importNoteWithReport(filename)(noteContents)({ db })().then(
+            importNoteWithReport({ db }, filename, noteContents).then(
               (result) => {
                 if (result.error === null) {
                   amountOfImportedRecords = amountOfImportedRecords + 1;
@@ -105,9 +99,11 @@ export default ({ db, roleMiddleware }: Dependencies) => {
               if (entry.type === "File" && entry.path.endsWith(".md")) {
                 const noteContents = (await entry.buffer()).toString();
 
-                const result = await importNoteWithReport(entry.path)(
+                const result = await importNoteWithReport(
+                  { db },
+                  entry.path,
                   noteContents,
-                )({ db })();
+                );
                 if (result.error === null) {
                   amountOfImportedRecords = amountOfImportedRecords + 1;
                 } else {

@@ -1,34 +1,20 @@
-import { flow, pipe } from "fp-ts/lib/function";
-import * as RTE from "fp-ts/lib/ReaderTaskEither";
-import * as RT from "fp-ts/lib/ReaderTask";
-import * as E from "fp-ts/lib/Either";
-import { sequenceT } from "fp-ts/lib/Apply";
-import * as io from "io-ts";
-import first from "lodash/first";
+import { z } from "zod";
 import * as Relay from "./relay-spec";
 import type { SubscriptionField } from "gqtx";
-import { t } from "../types-factory";
+import { t, type GraphQLContextType } from "../types-factory";
 import * as notes from "../../notes-lib";
 import * as util from "../../markdown-to-plain-text";
-import { IntegerFromString } from "../../io-types/integer-from-string";
-import { applyDecoder } from "../../apply-decoder";
 
 export const NOTE_URI = "Note" as const;
 
-export const isTypeOfNote = notes.NoteModel.is;
+export const isTypeOfNote = (value: unknown): value is notes.NoteModelType =>
+  notes.NoteModel.safeParse(value).success;
 
 export type NoteModelType = notes.NoteModelType;
 
 export const encodeNoteId = Relay.encodeId(NOTE_URI);
 
-export const decodeNoteId = flow(
-  Relay.decodeId,
-  E.chainW(([, type, id]) =>
-    type === NOTE_URI
-      ? E.right(id)
-      : E.left(new Error(`Invalid type '${type}'.`)),
-  ),
-);
+export const decodeNoteId = (id: string) => Relay.decodeTypedId(NOTE_URI, id);
 
 export const GraphQLNoteType = t.objectType<notes.NoteModelType>({
   name: "Note",
@@ -59,7 +45,7 @@ export const GraphQLNoteType = t.objectType<notes.NoteModelType>({
       name: "contentPreview",
       type: t.NonNull(t.String),
       resolve: (obj) =>
-        pipe(util.markdownToPlainText(obj.content), util.shortenText(100)),
+        util.shortenText(100)(util.markdownToPlainText(obj.content)),
     }),
     t.field({
       name: "createdAt",
@@ -141,48 +127,13 @@ const GraphQLNoteConnectionType = t.objectType<NoteConnectionType>({
   ],
 });
 
-const resolvePaginatedNotes = ({
-  first,
-  onlyEntryPoints,
-  cursor,
-}: {
-  first: number;
-  onlyEntryPoints: boolean;
-  cursor: null | {
-    lastCreatedAt: number;
-    lastId: string;
-  };
-}) =>
-  pipe(
-    notes.getPaginatedNotes({ first: first + 1, onlyEntryPoints, cursor }),
-    RTE.map((notes) =>
-      Relay.buildConnectionObject({
-        listData: notes,
-        amount: first,
-        encodeCursor: encodeNotesConnectionCursor,
-      }),
-    ),
-    RTE.fold(
-      (err) => () => () => Promise.reject(err),
-      (obj) => RT.of(obj),
-    ),
-  );
-
-export const resolveNote = flow(
-  notes.getNoteById,
-  RTE.fold(
-    (err) => () => () => Promise.reject(err),
-    (obj) => RT.of(obj),
-  ),
+const notesConnectionCursor = Relay.createConnectionCursor(
+  "NotesConnection",
+  z.string(),
 );
 
-export const resolveMaybeNote = flow(
-  notes.getMaybeNoteById,
-  RTE.fold(
-    (err) => () => () => Promise.reject(err),
-    (obj) => RT.of(obj),
-  ),
-);
+export const resolveNote = (context: GraphQLContextType, id: string) =>
+  notes.getNoteById(context, id);
 
 const GraphQLNoteSearchResultType = t.objectType<notes.NoteSearchMatchType>({
   name: "NoteSearchResultType",
@@ -248,56 +199,6 @@ const GraphQLNoteSearchConnectionType = t.objectType<NoteSearchConnectionType>({
   ],
 });
 
-const resolveNotesSearch = (query: string) =>
-  pipe(
-    notes.findPublicNotes(query),
-    RTE.fold(
-      (err) => {
-        throw err;
-      },
-      (edges) => {
-        return RT.of({ edges });
-      },
-    ),
-  );
-
-const NotesConnectionVersion = io.literal("1");
-const NotesConnectionIdentifier = io.literal("NotesConnection");
-const NotesConnectionCreatedAt = IntegerFromString;
-const NotesConnectionNoteId = io.string;
-
-const NotesConnectionCursorModel = io.tuple([
-  NotesConnectionVersion,
-  NotesConnectionIdentifier,
-  NotesConnectionCreatedAt,
-  NotesConnectionNoteId,
-]);
-
-const decodeNotesConnectionCursor = (
-  cursor: string | null | undefined,
-): RT.ReaderTask<any, null | { lastCreatedAt: number; lastId: string }> =>
-  cursor === "" || cursor == null
-    ? RT.of(null)
-    : pipe(
-        Relay.base64Decode(cursor),
-        (value) => value.split(":"),
-        applyDecoder(NotesConnectionCursorModel),
-        RT.map(([_, __, lastCreatedAt, lastId]) => ({ lastCreatedAt, lastId })),
-      );
-
-const encodeNotesConnectionCursor = ({
-  createdAt,
-  id,
-}: {
-  createdAt: number;
-  id: string;
-}) =>
-  pipe(
-    NotesConnectionCursorModel.encode(["1", "NotesConnection", createdAt, id]),
-    (content) => content.join(":"),
-    Relay.base64Encode,
-  );
-
 const GraphQLNotesFilterEnum = t.enumType<"entrypoint" | "all">({
   name: "NotesFilter",
   description: "A filter that can be applied to the paginated notes.",
@@ -315,8 +216,6 @@ const GraphQLNotesFilterEnum = t.enumType<"entrypoint" | "all">({
   ],
 });
 
-const sequenceRT = sequenceT(RT.readerTask);
-
 export const queryFields = [
   t.field({
     name: "notes",
@@ -326,23 +225,18 @@ export const queryFields = [
       after: t.arg(t.String),
       filter: t.arg(GraphQLNotesFilterEnum),
     },
-    resolve: (_, args, context) => {
-      return RT.run(
-        pipe(
-          sequenceRT(
-            decodeNotesConnectionCursor(args.after),
-            Relay.decodeFirst(50, 10)(args.first),
-          ),
-          RT.chainW(([cursor, first]) =>
-            resolvePaginatedNotes({
-              first,
-              onlyEntryPoints: args.filter === "entrypoint",
-              cursor,
-            }),
-          ),
-        ),
-        context,
-      );
+    resolve: async (_, args, context) => {
+      const cursor = notesConnectionCursor.decode(args.after);
+      const first = Relay.decodeFirst(50, 10)(args.first);
+      return Relay.buildConnectionObject({
+        listData: await notes.getPaginatedNotes(context, {
+          first: first + 1,
+          onlyEntryPoints: args.filter === "entrypoint",
+          cursor,
+        }),
+        amount: first,
+        encodeCursor: notesConnectionCursor.encode,
+      });
     },
   }),
   t.field({
@@ -353,8 +247,9 @@ export const queryFields = [
       after: t.arg(t.String),
       query: t.arg(t.String),
     },
-    resolve: (_, args, context) =>
-      RT.run(resolveNotesSearch(args.query || ""), context),
+    resolve: async (_, args, context) => ({
+      edges: await notes.findPublicNotes(context, args.query || ""),
+    }),
   }),
   t.field({
     name: "note",
@@ -371,7 +266,7 @@ export const queryFields = [
       },
     },
     resolve: (_, args, context) =>
-      RT.run(resolveMaybeNote(args.documentId), context),
+      notes.getMaybeNoteById(context, args.documentId),
   }),
 ];
 
@@ -400,30 +295,6 @@ const GraphQLNoteCreateResult = t.objectType<{ note: notes.NoteModelType }>({
     }),
   ],
 });
-
-const resolveNoteCreate = flow(
-  notes.createNote,
-  RTE.fold(
-    (err) => {
-      throw err;
-    },
-    (note) => RT.of({ note }),
-  ),
-);
-
-const resolveNoteDelete = flow(
-  decodeNoteId,
-  RTE.fromEither,
-  RTE.chain(notes.deleteNote),
-  RTE.map(encodeNoteId),
-  RTE.fold(
-    (err) => {
-      console.log(JSON.stringify(err, null, 2));
-      throw err;
-    },
-    (deletedNoteId) => RT.of({ deletedNoteId }),
-  ),
-);
 
 const GraphQLNoteDeleteInputType = t.inputObjectType({
   name: "NoteDeleteInput",
@@ -483,37 +354,6 @@ const GraphQLNoteUpdateResult = t.objectType<{ note: notes.NoteModelType }>({
   ],
 });
 
-const findNoteById = flow(
-  RTE.chainW(notes.getNoteById),
-  RTE.fold(
-    (err) => {
-      throw err;
-    },
-    (note) => RT.of({ note }),
-  ),
-);
-
-const resolveNoteContentUpdate = flow(notes.updateNoteContent, findNoteById);
-
-const resolveNoteTitleUpdate = flow(notes.updateNoteTitle, findNoteById);
-
-const resolveNoteAccessUpdate = flow(notes.updateNoteAccess, findNoteById);
-
-const resolveNoteIsEntryPointUpdate = flow(
-  notes.updateNoteIsEntryPoint,
-  findNoteById,
-);
-
-const tryDecodeId = flow(
-  decodeNoteId,
-  E.fold(
-    (err) => {
-      throw err;
-    },
-    (id) => id,
-  ),
-);
-
 const GraphQLNoteUpdateTitleInputType = t.inputObjectType({
   name: "NoteUpdateTitleInput",
   fields: () => ({
@@ -529,8 +369,9 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteCreateInput)),
     },
-    resolve: (_, { input }, context) =>
-      RT.run(resolveNoteCreate(input), context),
+    resolve: async (_, { input }, context) => ({
+      note: await notes.createNote(context, input),
+    }),
   }),
   t.field({
     name: "noteDelete",
@@ -538,8 +379,11 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteDeleteInputType)),
     },
-    resolve: (src, { input }, context) =>
-      RT.run(resolveNoteDelete(input.noteId), context),
+    resolve: async (_, { input }, context) => ({
+      deletedNoteId: encodeNoteId(
+        await notes.deleteNote(context, decodeNoteId(input.noteId)),
+      ),
+    }),
   }),
   t.field({
     name: "noteUpdateContent",
@@ -547,15 +391,15 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteUpdateContentInputType)),
     },
-    resolve: (_, args, context) => {
-      return RT.run(
-        resolveNoteContentUpdate({
-          ...args.input,
-          id: tryDecodeId(args.input.id),
-        }),
+    resolve: async (_, { input }, context) => ({
+      note: await notes.getNoteById(
         context,
-      );
-    },
+        await notes.updateNoteContent(context, {
+          ...input,
+          id: decodeNoteId(input.id),
+        }),
+      ),
+    }),
   }),
   t.field({
     name: "noteUpdateTitle",
@@ -563,15 +407,15 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteUpdateTitleInputType)),
     },
-    resolve: (_, args, context) => {
-      return RT.run(
-        resolveNoteTitleUpdate({
-          ...args.input,
-          id: tryDecodeId(args.input.id),
-        }),
+    resolve: async (_, { input }, context) => ({
+      note: await notes.getNoteById(
         context,
-      );
-    },
+        await notes.updateNoteTitle(context, {
+          ...input,
+          id: decodeNoteId(input.id),
+        }),
+      ),
+    }),
   }),
   t.field({
     name: "noteUpdateAccess",
@@ -579,15 +423,15 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteUpdateAccessInputType)),
     },
-    resolve: (_, args, context) => {
-      return RT.run(
-        resolveNoteAccessUpdate({
-          ...args.input,
-          id: tryDecodeId(args.input.id),
-        }),
+    resolve: async (_, { input }, context) => ({
+      note: await notes.getNoteById(
         context,
-      );
-    },
+        await notes.updateNoteAccess(context, {
+          ...input,
+          id: decodeNoteId(input.id),
+        }),
+      ),
+    }),
   }),
   t.field({
     name: "noteUpdateIsEntryPoint",
@@ -595,15 +439,15 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteUpdateIsEntryPointInputType)),
     },
-    resolve: (_, args, context) => {
-      return RT.run(
-        resolveNoteIsEntryPointUpdate({
-          ...args.input,
-          id: tryDecodeId(args.input.id),
-        }),
+    resolve: async (_, { input }, context) => ({
+      note: await notes.getNoteById(
         context,
-      );
-    },
+        await notes.updateNoteIsEntryPoint(context, {
+          ...input,
+          id: decodeNoteId(input.id),
+        }),
+      ),
+    }),
   }),
 ];
 
@@ -621,14 +465,16 @@ const GraphQLNotesConnectionEdgeInsertionUpdateType = t.objectType<{
       description:
         "The cursor of the item before which the node should be inserted.",
       resolve: (obj) =>
-        obj.previousNote ? encodeNotesConnectionCursor(obj.previousNote) : null,
+        obj.previousNote
+          ? notesConnectionCursor.encode(obj.previousNote)
+          : null,
     }),
     t.field({
       name: "edge",
       type: GraphQLNoteEdgeType,
       description: "The edge that should be inserted.",
       resolve: (obj) => ({
-        cursor: encodeNotesConnectionCursor(obj.note),
+        cursor: notesConnectionCursor.encode(obj.note),
         node: obj.note,
       }),
     }),
@@ -648,35 +494,16 @@ const GraphQLNotesUpdatesType = t.objectType<{
       name: "addedNode",
       type: GraphQLNotesConnectionEdgeInsertionUpdateType,
       description: "A node that was added to the connection.",
-      resolve: (obj, _, context) =>
-        obj.addedNodeId
-          ? RT.run(
-              pipe(
-                notes.getNoteById(obj.addedNodeId),
-                RTE.chainW((note) =>
-                  pipe(
-                    notes.getPaginatedNotes({
-                      first: 10,
-                      onlyEntryPoints: obj.mode === "entrypoint",
-                      cursor: {
-                        lastCreatedAt: note.createdAt,
-                        lastId: note.id,
-                      },
-                    }),
-                    RTE.map((records) => ({
-                      previousNote: first(records) ?? null,
-                      note,
-                    })),
-                  ),
-                ),
-                RTE.fold(
-                  (err) => () => () => Promise.reject(err),
-                  (payload) => RT.of(payload),
-                ),
-              ),
-              context,
-            )
-          : null,
+      resolve: async (obj, _, context) => {
+        if (!obj.addedNodeId) return null;
+        const note = await notes.getNoteById(context, obj.addedNodeId);
+        const [previousNote] = await notes.getPaginatedNotes(context, {
+          first: 10,
+          onlyEntryPoints: obj.mode === "entrypoint",
+          cursor: { lastCreatedAt: note.createdAt, lastId: note.id },
+        });
+        return { previousNote: previousNote ?? null, note };
+      },
     }),
     t.field({
       name: "updatedNote",
@@ -684,7 +511,7 @@ const GraphQLNotesUpdatesType = t.objectType<{
       description: "A note that was updated.",
       resolve: (obj, _, context) =>
         obj.updatedNoteId
-          ? RT.run(resolveNote(obj.updatedNoteId), context)
+          ? notes.getNoteById(context, obj.updatedNoteId)
           : null,
     }),
     t.field({
@@ -707,23 +534,10 @@ export const subscriptionFields: SubscriptionField<any, any, any, any>[] = [
       hasNextPage: t.arg(t.NonNullInput(t.Boolean)),
     },
     subscribe: (_, args, context) =>
-      RT.run(
-        pipe(
-          decodeNotesConnectionCursor(args.endCursor),
-          RTE.rightReaderTask,
-          RTE.chainW((cursor) =>
-            notes.subscribeToNotesUpdates({
-              mode: args.filter ?? "entrypoint",
-              cursor,
-              hasNextPage: args.hasNextPage,
-            }),
-          ),
-          RTE.fold(
-            (err) => () => () => Promise.reject(err),
-            (value) => RT.of(value),
-          ),
-        ),
-        context,
-      ),
+      notes.subscribeToNotesUpdates(context, {
+        mode: args.filter ?? "entrypoint",
+        cursor: notesConnectionCursor.decode(args.endCursor),
+        hasNextPage: args.hasNextPage,
+      }),
   }),
 ];

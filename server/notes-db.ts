@@ -1,130 +1,70 @@
-import * as RTE from "fp-ts/lib/ReaderTaskEither";
-import * as TE from "fp-ts/lib/TaskEither";
-import * as E from "fp-ts/lib/Either";
-import * as A from "fp-ts/lib/Array";
-import { flow, pipe } from "fp-ts/lib/function";
-import * as t from "io-ts";
+import { z } from "zod";
 import type { Database } from "sqlite";
-import { camelCaseKeys } from "./util/camelcase-keys";
-import { BooleanFromNumber } from "./io-types/boolean-from-number";
 import * as sql from "./sql";
 
-export const NoteAccessTypeModel = t.union([
-  t.literal("admin"),
-  t.literal("public"),
-]);
+export const NoteAccessTypeModel = z.enum(["admin", "public"]);
 
-export const NoteModel = t.type({
-  id: t.string,
-  title: t.string,
-  content: t.string,
+export const NoteModel = z.object({
+  id: z.string(),
+  title: z.string(),
+  content: z.string(),
   type: NoteAccessTypeModel,
-  isEntryPoint: BooleanFromNumber,
-  createdAt: t.number,
-  updatedAt: t.number,
+  isEntryPoint: z.boolean(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
 });
 
-export type NoteModelType = t.TypeOf<typeof NoteModel>;
-export type NodeModelListType = Array<NoteModelType>;
+export type NoteModelType = z.infer<typeof NoteModel>;
 
-type DecodeError = Error | t.Errors;
+const NoteRow = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    content: z.string(),
+    type: NoteAccessTypeModel,
+    is_entry_point: z.number(),
+    created_at: z.number(),
+    updated_at: z.number(),
+  })
+  .transform((row): NoteModelType => ({
+    id: row.id,
+    title: row.title,
+    content: row.content,
+    type: row.type,
+    isEntryPoint: row.is_entry_point === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+
 type Dependencies = {
   db: Database;
 };
 
 const getTimestamp = () => new Date().getTime();
 
-export const decodeNote: (
-  input: unknown,
-) => E.Either<DecodeError, NoteModelType> = flow(
-  t.UnknownRecord.decode,
-  E.map(camelCaseKeys),
-  E.chain(NoteModel.decode),
-);
+const selectNoteById = /* SQL */ `
+  SELECT
+    "id",
+    "title",
+    "content",
+    "type",
+    "is_entry_point",
+    "created_at",
+    "updated_at"
+  FROM "notes"
+  WHERE
+    "id" = ?;
+`;
 
-const MaybeUnknownRecord = t.union(
-  [t.null, t.undefined, t.UnknownRecord],
-  "MaybeUnknownRecord",
-);
+export const getNoteById = async ({ db }: Dependencies, id: string) =>
+  NoteRow.parse(await db.get(selectNoteById, id));
 
-export const decodeMaybeNote: (
-  input: unknown,
-) => E.Either<DecodeError, NoteModelType | null> = flow(
-  MaybeUnknownRecord.decode,
-  E.chain((value) =>
-    value == null ? E.right(null) : NoteModel.decode(camelCaseKeys(value)),
-  ),
-);
+export const getMaybeNoteById = async ({ db }: Dependencies, id: string) =>
+  NoteRow.nullable().parse((await db.get(selectNoteById, id)) ?? null);
 
-const decodeNoteList: (
-  input: unknown,
-) => E.Either<DecodeError, NodeModelListType> = flow(
-  t.UnknownArray.decode,
-  E.chain((arr) =>
-    A.sequence(E.either)(arr.map((element) => decodeNote(element))),
-  ),
-);
-
-export const getNoteById =
-  (
-    id: string,
-  ): RTE.ReaderTaskEither<Dependencies, DecodeError, NoteModelType> =>
-  ({ db }) =>
-    pipe(
-      TE.tryCatch(
-        () =>
-          db.get(
-            /* SQL */ `
-        SELECT
-          "id",
-          "title",
-          "content",
-          "type",
-          "is_entry_point",
-          "created_at",
-          "updated_at"
-        FROM "notes"
-        WHERE
-          "id" = ?;
-      `,
-            id,
-          ),
-        E.toError,
-      ),
-      TE.chainW(flow(decodeNote, TE.fromEither)),
-    );
-
-export const getMaybeNoteById =
-  (
-    id: string,
-  ): RTE.ReaderTaskEither<Dependencies, DecodeError, NoteModelType | null> =>
-  ({ db }) =>
-    pipe(
-      TE.tryCatch(
-        () =>
-          db.get(
-            /* SQL */ `
-          SELECT
-            "id",
-            "title",
-            "content",
-            "type",
-            "is_entry_point",
-            "created_at",
-            "updated_at"
-          FROM "notes"
-          WHERE
-            "id" = ?;
-        `,
-            id,
-          ),
-        E.toError,
-      ),
-      TE.chainW(flow(decodeMaybeNote, TE.fromEither)),
-    );
-
-export const getPaginatedNotes =
-  (params: {
+export const getPaginatedNotes = async (
+  { db }: Dependencies,
+  params: {
     /* amount of items to fetch */
     first: number;
     /* whether only public notes should be returned */
@@ -138,206 +78,157 @@ export const getPaginatedNotes =
       /* id of the item after which items should be fetched */
       lastId: string;
     };
-  }): RTE.ReaderTaskEither<Dependencies, DecodeError, NodeModelListType> =>
-  ({ db }) =>
-    pipe(
-      TE.tryCatch(
-        () =>
-          db.all(
-            /* SQL */ `
-            SELECT
-              "id",
-              "title",
-              "content",
-              "type",
-              "is_entry_point",
-              "created_at",
-              "updated_at"
-            FROM "notes"
-            ${sql.whereAnd(
-              params.cursor
-                ? `("created_at" < $last_created_at OR ("created_at" = $last_created_at AND "id" < $last_id))`
-                : null,
-              params.onlyEntryPoints ? `"is_entry_point" = 1` : null,
-              params.onlyPublic ? `"type" = 'public'` : null,
-            )}
-            ORDER BY
-              "created_at" DESC,
-              "id" DESC
-            LIMIT $first
-            ;
-          `,
-            {
-              $last_created_at: params.cursor?.lastCreatedAt,
-              $last_id: params.cursor?.lastId,
-              $first: params.first,
-            },
-          ),
-        E.toError,
-      ),
-      TE.chainW(flow(decodeNoteList, TE.fromEither)),
-    );
+  },
+) =>
+  z.array(NoteRow).parse(
+    await db.all(
+      /* SQL */ `
+        SELECT
+          "id",
+          "title",
+          "content",
+          "type",
+          "is_entry_point",
+          "created_at",
+          "updated_at"
+        FROM "notes"
+        ${sql.whereAnd(
+          params.cursor
+            ? `("created_at" < $last_created_at OR ("created_at" = $last_created_at AND "id" < $last_id))`
+            : null,
+          params.onlyEntryPoints ? `"is_entry_point" = 1` : null,
+          params.onlyPublic ? `"type" = 'public'` : null,
+        )}
+        ORDER BY
+          "created_at" DESC,
+          "id" DESC
+        LIMIT $first
+        ;
+      `,
+      {
+        $last_created_at: params.cursor?.lastCreatedAt,
+        $last_id: params.cursor?.lastId,
+        $first: params.first,
+      },
+    ),
+  );
 
-export const deleteNote =
-  (noteId: string): RTE.ReaderTaskEither<Dependencies, DecodeError, string> =>
-  ({ db }) =>
-    pipe(
-      TE.tryCatch(async () => {
-        await db.run(
-          /* SQL */ `
-          DELETE FROM "notes"
-          WHERE
-            "id" = $id
-          ;
-        `,
-          {
-            $id: noteId,
-          },
-        );
-        await db.run(
-          /* SQL */ `
-          DELETE
-          FROM "notes_search"
-          WHERE
-            "id" = $id
-          ;
-        `,
-          {
-            $id: noteId,
-          },
-        );
-      }, E.toError),
-      TE.map(() => noteId),
-    );
+export const deleteNote = async ({ db }: Dependencies, noteId: string) => {
+  await db.run(/* SQL */ `DELETE FROM "notes" WHERE "id" = $id;`, {
+    $id: noteId,
+  });
+  await db.run(/* SQL */ `DELETE FROM "notes_search" WHERE "id" = $id;`, {
+    $id: noteId,
+  });
+  return noteId;
+};
 
-export const updateOrInsertNote =
-  (record: {
+export const updateOrInsertNote = async (
+  { db }: Dependencies,
+  record: {
     id: string;
     title: string;
     content: string;
     sanitizedContent: string;
     access: "public" | "admin";
     isEntryPoint: boolean;
-  }): RTE.ReaderTaskEither<Dependencies, Error, string> =>
-  ({ db }) =>
-    pipe(
-      TE.tryCatch(async () => {
-        await db.run(
-          /* SQL */ `
-          INSERT OR REPLACE INTO "notes" (
-            "id",
-            "title",
-            "content",
-            "type",
-            "is_entry_point",
-            "created_at",
-            "updated_at"
-          ) VALUES (
-            $id,
-            $title,
-            $content,
-            $type,
-            $is_entry_point,
-            COALESCE((SELECT "created_at" FROM "notes" WHERE id = $id), $created_at),
-            $updated_at
-          );
-        `,
-          {
-            $id: record.id,
-            $title: record.title,
-            $content: record.content,
-            $type: record.access,
-            $is_entry_point: BooleanFromNumber.encode(record.isEntryPoint),
-            $created_at: getTimestamp(),
-            $updated_at: getTimestamp(),
-          },
-        );
-
-        await db.run(
-          /* SQL */ `
-          INSERT OR REPLACE INTO "notes_search" (
-            "rowid",
-            "id",
-            "title",
-            "content",
-            "access"
-          ) VALUES (
-            COALESCE((SELECT "rowid" FROM "notes_search" WHERE id = $id), NULL),
-            $id,
-            $title,
-            $sanitized_content,
-            $access
-          );
-        `,
-          {
-            $id: record.id,
-            $title: record.title,
-            $sanitized_content: record.sanitizedContent,
-            $access: record.access,
-          },
-        );
-      }, E.toError),
-      TE.map(() => record.id),
-    );
-
-export const NoteSearchMatch = t.type(
-  {
-    noteId: t.string,
-    title: t.string,
-    preview: t.string,
   },
-  "SearchMatch",
-);
+) => {
+  await db.run(
+    /* SQL */ `
+      INSERT OR REPLACE INTO "notes" (
+        "id",
+        "title",
+        "content",
+        "type",
+        "is_entry_point",
+        "created_at",
+        "updated_at"
+      ) VALUES (
+        $id,
+        $title,
+        $content,
+        $type,
+        $is_entry_point,
+        COALESCE((SELECT "created_at" FROM "notes" WHERE id = $id), $created_at),
+        $updated_at
+      );
+    `,
+    {
+      $id: record.id,
+      $title: record.title,
+      $content: record.content,
+      $type: record.access,
+      $is_entry_point: record.isEntryPoint ? 1 : 0,
+      $created_at: getTimestamp(),
+      $updated_at: getTimestamp(),
+    },
+  );
 
-export type NoteSearchMatchType = t.TypeOf<typeof NoteSearchMatch>;
+  await db.run(
+    /* SQL */ `
+      INSERT OR REPLACE INTO "notes_search" (
+        "rowid",
+        "id",
+        "title",
+        "content",
+        "access"
+      ) VALUES (
+        COALESCE((SELECT "rowid" FROM "notes_search" WHERE id = $id), NULL),
+        $id,
+        $title,
+        $sanitized_content,
+        $access
+      );
+    `,
+    {
+      $id: record.id,
+      $title: record.title,
+      $sanitized_content: record.sanitizedContent,
+      $access: record.access,
+    },
+  );
+  return record.id;
+};
 
-type NoteSearchMatchListType = Array<NoteSearchMatchType>;
+const NoteSearchMatchRow = z
+  .object({
+    note_id: z.string(),
+    title: z.string(),
+    preview: z.string(),
+  })
+  .transform((row) => ({
+    noteId: row.note_id,
+    title: row.title,
+    preview: row.preview,
+  }));
 
-const decodeNoteSearchMatch = flow(
-  t.UnknownRecord.decode,
-  E.map(camelCaseKeys),
-  E.chain(NoteSearchMatch.decode),
-);
+export type NoteSearchMatchType = z.infer<typeof NoteSearchMatchRow>;
 
-export const decodeNoteSearchMatchList: (
-  input: unknown,
-) => E.Either<DecodeError, NoteSearchMatchListType> = flow(
-  t.UnknownArray.decode,
-  E.chain((arr) =>
-    A.sequence(E.either)(arr.map((element) => decodeNoteSearchMatch(element))),
-  ),
-);
-
-export const searchNotes =
-  (
-    query: string,
-    onlyPublic: boolean,
-  ): RTE.ReaderTaskEither<Dependencies, DecodeError, NoteSearchMatchListType> =>
-  ({ db }) =>
-    pipe(
-      TE.tryCatch(
-        () =>
-          db.all(
-            /* SQL */ `
-          SELECT
-            "id" as "note_id",
-            "title",
-            snippet("notes_search", 2, char(2), char(3), "...", 16) as "preview"
-          FROM "notes_search"
-          WHERE
-            "notes_search" MATCH $query
-          ORDER BY
-            bm25("notes_search", 1.0, 100.0, 0.0) ASC
-          LIMIT 10
-          ;
-        `,
-            {
-              $query: `(title:"${query}" OR (title:"${query}"* OR content:"${query}"*))${
-                onlyPublic ? ` AND access:"public"` : ""
-              }`,
-            },
-          ),
-        E.toError,
-      ),
-      TE.chainW(flow(decodeNoteSearchMatchList, TE.fromEither)),
-    );
+export const searchNotes = async (
+  { db }: Dependencies,
+  query: string,
+  onlyPublic: boolean,
+) =>
+  z.array(NoteSearchMatchRow).parse(
+    await db.all(
+      /* SQL */ `
+        SELECT
+          "id" as "note_id",
+          "title",
+          snippet("notes_search", 2, char(2), char(3), "...", 16) as "preview"
+        FROM "notes_search"
+        WHERE
+          "notes_search" MATCH $query
+        ORDER BY
+          bm25("notes_search", 1.0, 100.0, 0.0) ASC
+        LIMIT 10
+        ;
+      `,
+      {
+        $query: `(title:"${query}" OR (title:"${query}"* OR content:"${query}"*))${
+          onlyPublic ? ` AND access:"public"` : ""
+        }`,
+      },
+    ),
+  );

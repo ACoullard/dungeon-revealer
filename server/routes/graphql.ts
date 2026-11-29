@@ -4,7 +4,6 @@ import fs from "fs-extra";
 import { EventEmitter } from "events";
 import type { Server as IOServer, Socket as IOSocket } from "socket.io";
 import { createPubSub, map } from "@graphql-yoga/subscription";
-import { flow } from "fp-ts/lib/function";
 import { schema, GraphQLContextType, PubSubConfig } from "../graphql";
 import { createChat } from "../chat";
 import { createUser } from "../user";
@@ -112,16 +111,14 @@ export default ({
       return input instanceof Promise ? input.then(handler) : handler(input);
     };
 
-  const execute = flow(
-    liveQueryStore.makeExecute(originalExecute),
-    applyExecuteMiddleware(graphQLErrorLogger),
-    applyLiveQueryJSONDiffPatchGenerator,
-  );
+  const liveExecute = liveQueryStore.makeExecute(originalExecute);
+  const logErrors = applyExecuteMiddleware(graphQLErrorLogger);
 
-  const subscribe = flow(
-    originalSubscribe,
-    applyExecuteMiddleware(graphQLErrorLogger),
-  );
+  const execute = (...args: Parameters<typeof liveExecute>) =>
+    applyLiveQueryJSONDiffPatchGenerator(logErrors(liveExecute(...args)));
+
+  const subscribe = (...args: Parameters<typeof originalSubscribe>) =>
+    logErrors(originalSubscribe(...args));
 
   const socketIOGraphQLServer = registerSocketIOGraphQLServer({
     socketServer,
