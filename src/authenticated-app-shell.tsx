@@ -4,17 +4,16 @@ import { Socket as IOSocket } from "socket.io-client";
 import { createEnvironment } from "./relay-environment";
 import { useStaticRef } from "./hooks/use-static-ref";
 import { SplashScreen } from "./splash-screen";
-import { ChatToggleButton, IconButton } from "./chat-toggle-button";
+import { MessageCircle, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Chat } from "./chat";
 import { useChatSoundsAndUnreadCount } from "./chat/chat";
 import { useLogInMutation } from "./chat/log-in-mutation";
-import styled from "@emotion/styled";
 import { NoteSearch } from "./note-search/note-search";
 import {
   TokenInfoAside,
   NoteWindowContextProvider,
 } from "./dm-area/token-info-aside";
-import * as Icon from "./feather-icons";
 import { SoundSettingsProvider } from "./sound-settings";
 import { animated, useSpring } from "@react-spring/web";
 import type { SpringValue } from "@react-spring/web";
@@ -52,29 +51,8 @@ const useShowDiceRollNotesState = () =>
     },
   });
 
-const Container = styled.div`
-  display: flex;
-  height: 100%;
-  position: relative;
-  overflow: hidden;
-`;
-
-const IconContainer = styled(animated.div)`
-  margin-top: 10px;
-  margin-right: 10px;
-  display: flex;
-`;
-
-const Aside = styled.div<{ width: number }>`
-  height: 100%;
-  width: ${(p) => p.width}px;
-  border-left: 1px solid lightgrey;
-  pointer-events: all;
-  background: #fff;
-`;
-
 const CHAT_WIDTH = 400;
-const CHAT_BUTTONS_WIDTH = 85;
+const CHAT_BUTTONS_WIDTH = 90;
 
 const useChatWidth = () => {
   const windowDimensions = useWindowDimensions();
@@ -145,7 +123,7 @@ const AuthenticatedAppShellRenderer: React.FC<
   return (
     <ChatPositionContext.Provider value={chatPositionContextValue}>
       <NoteWindowContextProvider>
-        <Container>
+        <div className="relative flex h-full overflow-hidden">
           <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
             <ErrorBoundary
               fallback={
@@ -176,34 +154,54 @@ const AuthenticatedAppShellRenderer: React.FC<
                   pointerEvents: "none",
                 }}
               >
-                <IconContainer>
-                  <IconButton
+                <div className="pointer-events-auto mt-2.5 mr-2.5 flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="shadow-md"
+                    aria-label="Search notes"
+                    title="Search notes (Ctrl+Shift+F)"
                     onClick={() => setShowSearch(true)}
-                    style={{ marginRight: 8, pointerEvents: "all" }}
                   >
-                    <Icon.Search boxSize="20px" />
-                  </IconButton>
-                  <ChatToggleButton
-                    hasUnreadMessages={hasUnreadMessages}
+                    <Search />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="relative shadow-md"
+                    aria-label={
+                      chatState === "show" ? "Hide chat" : "Show chat"
+                    }
+                    aria-expanded={chatState === "show"}
                     onClick={() => {
                       resetUnreadMessages();
                       setShowChatState((showChat) =>
                         showChat === "show" ? "hidden" : "show",
                       );
                     }}
-                  />
-                </IconContainer>
-                <Aside width={chatWidth}>
+                  >
+                    <MessageCircle />
+                    {hasUnreadMessages ? (
+                      <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-destructive">
+                        <span className="sr-only">Unread messages</span>
+                      </span>
+                    ) : null}
+                  </Button>
+                </div>
+                <div
+                  className="pointer-events-auto h-full border-l bg-background"
+                  style={{ width: chatWidth }}
+                >
                   <ErrorBoundary fallback={null}>
                     <React.Suspense fallback={null}>
                       <Chat toggleShowDiceRollNotes={toggleShowDiceRollNotes} />
                     </React.Suspense>
                   </ErrorBoundary>
-                </Aside>
+                </div>
               </animated.div>
             </React.Fragment>
           ) : null}
-        </Container>
+        </div>
         {isMapOnly === false ? (
           <React.Fragment>
             <TokenInfoAside />

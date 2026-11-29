@@ -1,5 +1,3 @@
-import * as React from "react";
-
 export type LoadImageTask = {
   promise: Promise<HTMLImageElement>;
   cancel: () => void;
@@ -39,13 +37,3 @@ export const loadImage = (src: string) => {
 
   return { promise, cancel };
 };
-
-export const ConditionalWrap: React.FC<
-  React.PropsWithChildren<{
-    condition: boolean;
-    wrap: (children: React.ReactNode) => React.ReactElement;
-  }>
-> = ({ condition, wrap, children }) =>
-  condition
-    ? wrap(children)
-    : React.createElement(React.Fragment, { children });

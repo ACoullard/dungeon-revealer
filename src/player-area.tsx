@@ -1,9 +1,14 @@
 import * as React from "react";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
-import styled from "@emotion/styled";
-import { Toolbar } from "./toolbar";
-import * as Icon from "./feather-icons";
+import { BookOpen, Compass, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  TOOLBAR_THICKNESS,
+  Toolbar,
+  ToolbarButton,
+  ToolbarLogo,
+  ToolbarLongPressButton,
+} from "./toolbar";
 import { SplashScreen } from "./splash-screen";
 import { AuthenticationScreen } from "./authentication-screen";
 import { ApiFetch, fetchApi } from "./dm-area/fetch-context";
@@ -25,23 +30,7 @@ import { playerArea_MapPingMutation } from "./__generated__/playerArea_MapPingMu
 import { TokenChanges, UpdateTokenContext } from "./update-token-context";
 import { LazyLoadedMapView } from "./lazy-loaded-map-view";
 
-const ToolbarContainer = styled(animated.div)`
-  position: absolute;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-  user-select: none;
-  top: 0;
-  left: 0;
-`;
-
-const AbsoluteFullscreenContainer = styled.div`
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-`;
+const TOOLBAR_MARGIN = 12;
 
 const PlayerMap_ActiveMapQuery = graphql`
   query playerArea_PlayerMap_ActiveMapQuery @live {
@@ -113,7 +102,10 @@ const PlayerMap = ({
   );
 
   const [toolbarPosition, toolbarPositionApi] = useSpring(() => ({
-    position: [12, window.innerHeight - 50 - 12] as [number, number],
+    position: [
+      TOOLBAR_MARGIN,
+      window.innerHeight - TOOLBAR_THICKNESS - TOOLBAR_MARGIN,
+    ] as [number, number],
     snapped: true,
   }));
 
@@ -126,10 +118,13 @@ const PlayerMap = ({
   React.useEffect(() => {
     const position = toolbarPosition.position.get();
     const snapped = toolbarPosition.snapped.get();
-    const y = position[1] + 50 + 12;
+    const y = position[1] + TOOLBAR_THICKNESS + TOOLBAR_MARGIN;
     if (y > windowDimensions.height || snapped) {
       toolbarPositionApi.start({
-        position: [position[0], windowDimensions.height - 50 - 12],
+        position: [
+          position[0],
+          windowDimensions.height - TOOLBAR_THICKNESS - TOOLBAR_MARGIN,
+        ],
         snapped: true,
       });
     }
@@ -140,7 +135,9 @@ const PlayerMap = ({
       onDrag: (state) => {
         toolbarPositionApi.start({
           position: state.movement,
-          snapped: state.movement[1] === windowDimensions.height - 50 - 10,
+          snapped:
+            state.movement[1] ===
+            windowDimensions.height - TOOLBAR_THICKNESS - 10,
           immediate: true,
         });
       },
@@ -157,9 +154,9 @@ const PlayerMap = ({
         initial: () => toolbarPosition.position.get(),
         bounds: {
           left: 10,
-          right: windowDimensions.width - 70 - 10,
+          right: windowDimensions.width - TOOLBAR_THICKNESS - 10,
           top: 10,
-          bottom: windowDimensions.height - 50 - 10,
+          bottom: windowDimensions.height - TOOLBAR_THICKNESS - 10,
         },
         threshold: 5,
       },
@@ -224,7 +221,8 @@ const PlayerMap = ({
       {!showSplashScreen ? (
         isMapOnly ? null : (
           <>
-            <ToolbarContainer
+            <animated.div
+              className="pointer-events-none absolute top-0 left-0 flex select-none"
               style={{
                 transform: to(
                   [toolbarPosition.position],
@@ -232,84 +230,81 @@ const PlayerMap = ({
                 ),
               }}
             >
-              <Toolbar horizontal>
-                <Toolbar.Logo {...handler()} cursor="grab" />
+              <Toolbar orientation="horizontal" aria-label="Map">
+                <ToolbarLogo
+                  {...handler()}
+                  className="cursor-grab touch-none"
+                  role="button"
+                  aria-label={showItems ? "Hide toolbar" : "Show toolbar"}
+                  aria-expanded={showItems}
+                  tabIndex={0}
+                  onKeyDown={(ev) => {
+                    if (ev.key === "Enter" || ev.key === " ") {
+                      ev.preventDefault();
+                      setShowItems((showItems) => !showItems);
+                    }
+                  }}
+                />
                 {showItems ? (
-                  <React.Fragment>
-                    <Toolbar.Group>
-                      <Toolbar.Item isActive>
-                        <Toolbar.Button
-                          onClick={() => {
-                            controlRef.current?.controls.center();
-                          }}
-                          onTouchStart={(ev) => {
-                            ev.preventDefault();
-                            controlRef.current?.controls.center();
-                          }}
-                        >
-                          <Icon.Compass boxSize="20px" />
-                          <Icon.Label>Center Map</Icon.Label>
-                        </Toolbar.Button>
-                      </Toolbar.Item>
-                      <Toolbar.Item isActive>
-                        <Toolbar.LongPressButton
-                          onClick={() => {
-                            controlRef.current?.controls.zoomIn();
-                          }}
-                          onLongPress={() => {
-                            const interval = setInterval(() => {
-                              controlRef.current?.controls.zoomIn();
-                            }, 100);
-
-                            return () => clearInterval(interval);
-                          }}
-                        >
-                          <Icon.ZoomIn boxSize="20px" />
-                          <Icon.Label>Zoom In</Icon.Label>
-                        </Toolbar.LongPressButton>
-                      </Toolbar.Item>
-                      <Toolbar.Item isActive>
-                        <Toolbar.LongPressButton
-                          onClick={() => {
-                            controlRef.current?.controls.zoomOut();
-                          }}
-                          onLongPress={() => {
-                            const interval = setInterval(() => {
-                              controlRef.current?.controls.zoomOut();
-                            }, 100);
-
-                            return () => clearInterval(interval);
-                          }}
-                        >
-                          <Icon.ZoomOut boxSize="20px" />
-                          <Icon.Label>Zoom Out</Icon.Label>
-                        </Toolbar.LongPressButton>
-                      </Toolbar.Item>
-                      <Toolbar.Item isActive>
-                        <Toolbar.LongPressButton
-                          onClick={() => {
-                            noteWindowActions.showNoteInWindow(
-                              null,
-                              "note-editor",
-                              true,
-                            );
-                          }}
-                        >
-                          <Icon.BookOpen boxSize="20px" />
-                          <Icon.Label>Notes</Icon.Label>
-                        </Toolbar.LongPressButton>
-                      </Toolbar.Item>
-                    </Toolbar.Group>
-                  </React.Fragment>
+                  <>
+                    <ToolbarButton
+                      icon={<Compass />}
+                      label="Center Map"
+                      onClick={() => {
+                        controlRef.current?.controls.center();
+                      }}
+                      onTouchStart={(ev) => {
+                        ev.preventDefault();
+                        controlRef.current?.controls.center();
+                      }}
+                    />
+                    <ToolbarLongPressButton
+                      icon={<ZoomIn />}
+                      label="Zoom In"
+                      onClick={() => {
+                        controlRef.current?.controls.zoomIn();
+                      }}
+                      onLongPress={() => {
+                        const interval = setInterval(() => {
+                          controlRef.current?.controls.zoomIn();
+                        }, 100);
+                        return () => clearInterval(interval);
+                      }}
+                    />
+                    <ToolbarLongPressButton
+                      icon={<ZoomOut />}
+                      label="Zoom Out"
+                      onClick={() => {
+                        controlRef.current?.controls.zoomOut();
+                      }}
+                      onLongPress={() => {
+                        const interval = setInterval(() => {
+                          controlRef.current?.controls.zoomOut();
+                        }, 100);
+                        return () => clearInterval(interval);
+                      }}
+                    />
+                    <ToolbarButton
+                      icon={<BookOpen />}
+                      label="Notes"
+                      onClick={() => {
+                        noteWindowActions.showNoteInWindow(
+                          null,
+                          "note-editor",
+                          true,
+                        );
+                      }}
+                    />
+                  </>
                 ) : null}
               </Toolbar>
-            </ToolbarContainer>
+            </animated.div>
           </>
         )
       ) : (
-        <AbsoluteFullscreenContainer>
+        <div className="absolute inset-0">
           <SplashScreen text="Ready." />
-        </AbsoluteFullscreenContainer>
+        </div>
       )}
     </>
   );

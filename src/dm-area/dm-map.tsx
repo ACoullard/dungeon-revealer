@@ -1,29 +1,53 @@
 import * as React from "react";
-import styled from "@emotion/styled";
 import * as io from "io-ts";
 import { pipe, identity } from "fp-ts/function";
 import * as E from "fp-ts/Either";
-import {
-  Box,
-  FormControl,
-  FormLabel,
-  Heading,
-  Switch,
-  VStack,
-  HStack,
-  Text,
-  InputGroup,
-  Stack,
-  NumberInput,
-  NumberInputField,
-  NumberInputStepper,
-  NumberIncrementStepper,
-  NumberDecrementStepper,
-} from "@chakra-ui/react";
 import { graphql, useFragment, useMutation } from "react-relay";
 import { toast } from "sonner";
-import * as Icon from "../feather-icons";
-import { Toolbar } from "../toolbar";
+import { animated, to } from "@react-spring/web";
+import {
+  BookOpen,
+  Check,
+  Circle,
+  Clipboard,
+  Crop,
+  Crosshair,
+  Droplet,
+  Eye,
+  EyeOff,
+  ImageIcon,
+  LayoutGrid,
+  MapIcon,
+  Move,
+  Pause,
+  PenTool,
+  Radio,
+  Send,
+  Settings,
+  Square,
+  Target,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { NumberInput } from "@/components/number-input";
+import {
+  Toolbar,
+  ToolbarButton,
+  ToolbarLogo,
+  ToolbarSeparator,
+  ToolbarStatus,
+} from "../toolbar";
 import { DragPanZoomMapTool, MapTool } from "../map-tools/map-tool";
 import { useRequiredContext } from "../hooks/use-required-context";
 import {
@@ -41,19 +65,16 @@ import {
   ConfigureMapToolState,
 } from "../map-tools/configure-grid-map-tool";
 import type { MapControlInterface } from "../map-engine/map-control";
-import { ConditionalWrap } from "../util";
 import { BrushShape, FogMode } from "../canvas-draw-utilities";
 import {
   AreaSelectContext,
   AreaSelectContextProvider,
   AreaSelectMapTool,
 } from "../map-tools/area-select-map-tool";
-import { useOnClickOutside } from "../hooks/use-on-click-outside";
 import { useAsyncClipboardApi } from "../hooks/use-async-clipboard-api";
 import { MapTokenEntity } from "../map-typings";
 import { useConfirmationDialog } from "../hooks/use-confirmation-dialog";
 import { useResetState } from "../hooks/use-reset-state";
-import * as Button from "../button";
 import { useDebounceCallback } from "../hooks/use-debounce-callback";
 import {
   FlatContextProvider,
@@ -69,9 +90,6 @@ import {
   TokenMarkerMapTool,
 } from "../map-tools/token-marker-map-tool";
 import { ColorPickerInput } from "../color-picker-input";
-import { buttonGroup, useControls, useCreateStore, LevaInputs } from "leva";
-import { levaPluginIconPicker } from "../leva-plugin/leva-plugin-icon-picker";
-import { ThemedLevaPanel } from "../themed-leva-panel";
 import { ContextMenuStoreProvider } from "../map-context-menu";
 import { ContextMenuRenderer } from "../map-context-menu-renderer";
 import { SharedTokenStateProvider } from "../shared-token-state";
@@ -86,6 +104,7 @@ import { dmMap_MapPingMutation } from "./__generated__/dmMap_MapPingMutation.gra
 import { UpdateTokenContext } from "../update-token-context";
 import { IsDungeonMasterContext } from "../is-dungeon-master-context";
 import { LazyLoadedMapView } from "../lazy-loaded-map-view";
+import { ChatPositionContext } from "../authenticated-app-shell";
 
 type ToolMapRecord = {
   name: string;
@@ -97,66 +116,49 @@ type ToolMapRecord = {
 const BrushSettings = (): React.ReactElement => {
   const { state, setState } = useRequiredContext(BrushToolContext);
 
-  const store = useCreateStore();
-  useControls(
-    () => ({
-      brushSize: {
-        type: LevaInputs.NUMBER,
-        label: "Brush Size",
-        value: state.brushSize,
-        onChange: (brushSize: number, _, { initial }) => {
-          if (initial) {
-            return;
-          }
-          setState((state) => ({ ...state, brushSize }));
-        },
-        min: 1,
-        max: 300,
-        step: 1,
-      },
-      brushShape: levaPluginIconPicker({
-        label: "Brush Shape",
-        selected: state.brushShape,
-        options: [
-          {
-            value: BrushShape.square,
-            icon: <Icon.Square boxSize="20px" />,
-            label: "Square",
-          },
-          {
-            value: BrushShape.circle,
-            icon: <Icon.Circle boxSize="20px" />,
-            label: "Circle",
-          },
-        ],
-        onChange: (brushShape, _, { initial }) => {
-          if (initial) {
-            return;
-          }
-          setState((state) => ({
-            ...state,
-            brushShape,
-          }));
-        },
-      }),
-    }),
-    { store },
-    [state.brushShape],
-  );
-
   return (
-    <div
-      onKeyDown={(ev) => {
-        ev.stopPropagation();
-      }}
-    >
-      <ThemedLevaPanel
-        fill={true}
-        titleBar={false}
-        store={store}
-        oneLineLabels
-        hideCopyButton
-      />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <Label htmlFor="brush-size">Brush size</Label>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {state.brushSize}
+          </span>
+        </div>
+        <Slider
+          id="brush-size"
+          min={1}
+          max={300}
+          step={1}
+          value={[state.brushSize]}
+          onValueChange={([brushSize]) =>
+            setState((state) => ({ ...state, brushSize }))
+          }
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label>Brush shape</Label>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={state.brushShape}
+          onValueChange={(brushShape) => {
+            if (
+              brushShape === BrushShape.square ||
+              brushShape === BrushShape.circle
+            ) {
+              setState((state) => ({ ...state, brushShape }));
+            }
+          }}
+        >
+          <ToggleGroupItem value={BrushShape.square} className="px-3">
+            <Square /> Square
+          </ToggleGroupItem>
+          <ToggleGroupItem value={BrushShape.circle} className="px-3">
+            <Circle /> Circle
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
     </div>
   );
 };
@@ -164,63 +166,17 @@ const BrushSettings = (): React.ReactElement => {
 const AreaSelectSettings = (): React.ReactElement => {
   const { state, setState } = useRequiredContext(AreaSelectContext);
 
-  const store = useCreateStore();
-  useControls(
-    () => ({
-      snapToGrid: {
-        type: LevaInputs.BOOLEAN,
-        label: "Snap to Grid",
-        value: state.snapToGrid,
-        onChange: (value) =>
-          setState((state) => ({ ...state, snapToGrid: value })),
-      },
-    }),
-    { store },
-    [state.snapToGrid],
-  );
-
   return (
-    <div
-      onKeyDown={(ev) => {
-        ev.stopPropagation();
-      }}
-    >
-      <ThemedLevaPanel
-        fill={true}
-        titleBar={false}
-        store={store}
-        oneLineLabels
-        hideCopyButton
+    <div className="flex items-center justify-between gap-4">
+      <Label htmlFor="snap-to-grid">Snap to grid</Label>
+      <Switch
+        id="snap-to-grid"
+        checked={state.snapToGrid}
+        onCheckedChange={(snapToGrid) =>
+          setState((state) => ({ ...state, snapToGrid }))
+        }
       />
     </div>
-  );
-};
-
-const ShroudRevealSettings = (): React.ReactElement => {
-  const { state, setState } = useRequiredContext(BrushToolContext);
-  return (
-    <>
-      <Toolbar.Item isActive={state.fogMode === FogMode.clear}>
-        <Toolbar.Button
-          onClick={() =>
-            setState((state) => ({ ...state, fogMode: FogMode.clear }))
-          }
-        >
-          <Icon.Eye boxSize="20px" />
-          <Icon.Label>Reveal</Icon.Label>
-        </Toolbar.Button>
-      </Toolbar.Item>
-      <Toolbar.Item isActive={state.fogMode === FogMode.shroud}>
-        <Toolbar.Button
-          onClick={() =>
-            setState((state) => ({ ...state, fogMode: FogMode.shroud }))
-          }
-        >
-          <Icon.EyeOff boxSize="20px" />
-          <Icon.Label>Shroud</Icon.Label>
-        </Toolbar.Button>
-      </Toolbar.Item>
-    </>
   );
 };
 
@@ -250,106 +206,90 @@ const MapUpdateGridMutation = graphql`
   }
 `;
 
-const ShowGridSettingsPopup = React.memo(
-  (props: {
-    map: dmMap_ShowGridSettingsPopupMapFragment$key;
-    grid: dmMap_ShowGridSettingsPopupGridFragment$key;
-    enterConfigureGridMode: () => void;
-  }) => {
-    const [mapUpdateGrid] = useMutation<dmMap_mapUpdateGridMutation>(
-      MapUpdateGridMutation,
-    );
-    const map = useFragment(ShowGridSettingsPopupMapFragment, props.map);
-    const grid = useFragment(ShowGridSettingsPopupGridFragment, props.grid);
+const GridSettings = (props: {
+  map: dmMap_ShowGridSettingsPopupMapFragment$key;
+  grid: dmMap_ShowGridSettingsPopupGridFragment$key;
+  enterConfigureGridMode: () => void;
+}): React.ReactElement => {
+  const [mapUpdateGrid] = useMutation<dmMap_mapUpdateGridMutation>(
+    MapUpdateGridMutation,
+  );
+  const map = useFragment(ShowGridSettingsPopupMapFragment, props.map);
+  const grid = useFragment(ShowGridSettingsPopupGridFragment, props.grid);
 
-    const [gridColor, setGridColor] = useResetState(() => grid.color, []);
-    const [showGrid, setShowGrid] = useResetState(map.showGrid, []);
-    const [showGridToPlayers, setShowGridToPlayers] = useResetState(
-      map.showGridToPlayers,
-      [],
-    );
+  const [gridColor, setGridColor] = useResetState(() => grid.color, []);
+  const [showGrid, setShowGrid] = useResetState(map.showGrid, []);
+  const [showGridToPlayers, setShowGridToPlayers] = useResetState(
+    map.showGridToPlayers,
+    [],
+  );
 
-    const syncState = useDebounceCallback(() => {
-      mapUpdateGrid({
-        variables: {
-          input: {
-            mapId: map.id,
-            grid: {
-              ...grid,
-              color: gridColor,
-            },
-            showGrid,
-            showGridToPlayers,
+  const syncState = useDebounceCallback(() => {
+    mapUpdateGrid({
+      variables: {
+        input: {
+          mapId: map.id,
+          grid: {
+            ...grid,
+            color: gridColor,
           },
+          showGrid,
+          showGridToPlayers,
         },
-      });
-    }, 300);
+      },
+    });
+  }, 300);
 
-    return (
-      <Toolbar.Popup>
-        <VStack minWidth="300px" padding="3">
-          <HStack width="100%" justifyContent="space-between">
-            <Box>
-              <Heading size="xs">Grid Settings</Heading>
-            </Box>
-
-            <Box>
-              <Button.Tertiary small onClick={props.enterConfigureGridMode}>
-                <span>Edit Grid </span>
-                <Icon.Settings boxSize="12px" />
-              </Button.Tertiary>
-            </Box>
-          </HStack>
-
-          <FormControl
-            display="flex"
-            alignItems="center"
-            justifyContent="space-between"
-          >
-            <FormLabel htmlFor="show-grid-toggle">Show Grid</FormLabel>
-            <Switch
-              id="show-grid-toggle"
-              size="lg"
-              isChecked={showGrid}
-              onChange={(ev) => {
-                setShowGrid(ev.target.checked);
-                syncState();
-              }}
-            />
-          </FormControl>
-          <FormControl
-            display="flex"
-            alignItems="center"
-            justifyContent="space-between"
-          >
-            <FormLabel htmlFor="show-grid-to-players-toggle">
-              Show Grid to players
-            </FormLabel>
-            <Switch
-              id="show-grid-to-players-toggle"
-              size="lg"
-              isChecked={showGridToPlayers}
-              onChange={(ev) => {
-                setShowGridToPlayers(ev.target.checked);
-                syncState();
-              }}
-            />
-          </FormControl>
-          <FormControl>
-            <FormLabel>Color</FormLabel>
-            <ColorPickerInput
-              color={gridColor}
-              onChange={(color) => {
-                setGridColor(color);
-                syncState();
-              }}
-            />
-          </FormControl>
-        </VStack>
-      </Toolbar.Popup>
-    );
-  },
-);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-medium">Grid Settings</h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={props.enterConfigureGridMode}
+        >
+          <Settings /> Edit Grid
+        </Button>
+      </div>
+      <div className="flex items-center justify-between">
+        <Label htmlFor="show-grid-toggle">Show Grid</Label>
+        <Switch
+          id="show-grid-toggle"
+          checked={showGrid}
+          onCheckedChange={(checked) => {
+            setShowGrid(checked);
+            syncState();
+          }}
+        />
+      </div>
+      <div className="flex items-center justify-between">
+        <Label htmlFor="show-grid-to-players-toggle">
+          Show Grid to players
+        </Label>
+        <Switch
+          id="show-grid-to-players-toggle"
+          checked={showGridToPlayers}
+          onCheckedChange={(checked) => {
+            setShowGridToPlayers(checked);
+            syncState();
+          }}
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="grid-color">Color</Label>
+        <ColorPickerInput
+          id="grid-color"
+          color={gridColor}
+          onChange={(color) => {
+            setGridColor(color);
+            syncState();
+          }}
+        />
+      </div>
+    </div>
+  );
+};
 
 const GridSettingButtonMapFragment = graphql`
   fragment dmMap_GridSettingButton_MapFragment on Map {
@@ -366,157 +306,148 @@ const GridSettingButton = (props: {
 }): React.ReactElement => {
   const map = useFragment(GridSettingButtonMapFragment, props.map);
   const [showMenu, setShowMenu] = React.useState(false);
-  const ref = React.useRef<null | HTMLLIElement>(null);
-  useOnClickOutside<HTMLLIElement>(ref, () => {
-    setShowMenu(false);
-  });
-
   const [dialogNode, showDialog] = useConfirmationDialog();
 
   return (
-    <Toolbar.Item isActive={map.grid != null} ref={ref}>
-      <Toolbar.Button
-        onClick={() => {
-          if (!map.grid) {
-            showDialog({
-              header: "Configure Grid",
-              body: "This map currently has no grid data. Do you wanna add a new grid using the grid configurator?",
-              onConfirm: props.enterConfigureGridMode,
-              confirmButtonText: "Add Grid",
-            });
-          } else {
-            setShowMenu((showMenu) => !showMenu);
-          }
-        }}
-      >
-        <Icon.Grid boxSize="20px" />
-        <Icon.Label>Grid</Icon.Label>
-      </Toolbar.Button>
-      {showMenu && map.grid ? (
-        <ShowGridSettingsPopup
-          map={map}
-          grid={map.grid}
-          enterConfigureGridMode={props.enterConfigureGridMode}
-        />
-      ) : null}
+    <>
+      <Popover open={showMenu && map.grid != null} onOpenChange={setShowMenu}>
+        <PopoverTrigger asChild>
+          <ToolbarButton
+            icon={<LayoutGrid />}
+            label="Grid"
+            onClick={(ev) => {
+              if (!map.grid) {
+                ev.preventDefault();
+                showDialog({
+                  header: "Configure Grid",
+                  body: "This map currently has no grid data. Do you want to add a grid using the grid configurator?",
+                  onConfirm: props.enterConfigureGridMode,
+                  confirmButtonText: "Add Grid",
+                });
+              }
+            }}
+          />
+        </PopoverTrigger>
+        {map.grid ? (
+          <PopoverContent side="top" align="start" sideOffset={12}>
+            <GridSettings
+              map={map}
+              grid={map.grid}
+              enterConfigureGridMode={() => {
+                setShowMenu(false);
+                props.enterConfigureGridMode();
+              }}
+            />
+          </PopoverContent>
+        ) : null}
+      </Popover>
       {dialogNode}
-    </Toolbar.Item>
+    </>
   );
 };
 
+const radiusFactors = [0.25, 0.5, 1, 2, 3];
+
 const TokenMarkerSettings = (): React.ReactElement => {
-  const tokenMarkerContext = useRequiredContext(TokenMarkerContext);
+  const { state, setState } = useRequiredContext(TokenMarkerContext);
   const configureGridContext = useRequiredContext(ConfigureGridMapToolContext);
 
-  const updateRadiusRef = React.useRef<null | ((radius: number) => void)>(null);
-
-  const store = useCreateStore();
-  const [, set] = useControls(
-    () => ({
-      radius: {
-        type: LevaInputs.NUMBER,
-        label: "Size",
-        value: tokenMarkerContext.state.tokenRadius,
-        step: 1,
-        onChange: (tokenRadius: number, _, { initial }) => {
-          if (!initial) {
-            tokenMarkerContext.setState((state) => ({ ...state, tokenRadius }));
-          }
-        },
-      },
-      radiusShortcuts: buttonGroup({
-        label: null,
-        opts: {
-          "0.25x": () => updateRadiusRef.current?.(0.25),
-          "0.5x": () => updateRadiusRef.current?.(0.5),
-          "1x": () => updateRadiusRef.current?.(1),
-          "2x": () => updateRadiusRef.current?.(2),
-          "3x": () => updateRadiusRef.current?.(3),
-        },
-      }),
-      color: {
-        type: LevaInputs.COLOR,
-        label: "Color",
-        value: tokenMarkerContext.state.tokenColor ?? "rgb(255, 255, 255)",
-        onChange: (color: string) => {
-          tokenMarkerContext.setState((state) => ({
-            ...state,
-            tokenColor: color,
-          }));
-        },
-      },
-      label: {
-        type: LevaInputs.STRING,
-        label: "Label",
-        value: tokenMarkerContext.state.tokenText,
-        optional: true,
-        disabled: !tokenMarkerContext.state.includeTokenText,
-        onChange: (tokenText, _, { initial, disabled, fromPanel }) => {
-          if (initial || !fromPanel) {
-            return;
-          }
-
-          tokenMarkerContext.setState((state) => ({
-            ...state,
-            includeTokenText: !disabled,
-            tokenText: tokenText ?? state.tokenText,
-          }));
-        },
-      },
-      counter: {
-        type: LevaInputs.NUMBER,
-        label: "Counter",
-        step: 1,
-        min: 0,
-        value: tokenMarkerContext.state.tokenCounter,
-        optional: true,
-        disabled: !tokenMarkerContext.state.includeTokenCounter,
-        onChange: (tokenCounter, _, { initial, disabled, fromPanel }) => {
-          if (initial || !fromPanel) {
-            return;
-          }
-
-          tokenMarkerContext.setState((state) => ({
-            ...state,
-            includeTokenCounter: !disabled,
-            tokenCounter: tokenCounter ?? state.tokenCounter,
-          }));
-        },
-      },
-    }),
-    { store },
-    // The radius is left out, so dragging its slider does not rebuild the controls.
-    [
-      tokenMarkerContext.state.tokenColor,
-      tokenMarkerContext.state.tokenText,
-      tokenMarkerContext.state.includeTokenText,
-      tokenMarkerContext.state.tokenCounter,
-      tokenMarkerContext.state.includeTokenCounter,
-    ],
-  );
-
-  React.useEffect(() => {
-    updateRadiusRef.current = (factor) => {
-      const tokenRadius =
-        (configureGridContext.state.columnWidth / 2) * factor * 0.9;
-      tokenMarkerContext.setState((state) => ({ ...state, tokenRadius }));
-      set({ radius: tokenRadius });
-    };
-  });
-
   return (
-    <div
-      onKeyDown={(ev) => {
-        ev.stopPropagation();
-      }}
-    >
-      <ThemedLevaPanel
-        fill={true}
-        titleBar={false}
-        store={store}
-        oneLineLabels
-        hideCopyButton
-      />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="token-marker-size">Size</Label>
+        <NumberInput
+          id="token-marker-size"
+          min={1}
+          step={1}
+          value={state.tokenRadius}
+          onValueChange={(tokenRadius) =>
+            setState((state) => ({ ...state, tokenRadius }))
+          }
+        />
+        <div
+          className="flex gap-1"
+          role="group"
+          aria-label="Size relative to the grid"
+        >
+          {radiusFactors.map((factor) => (
+            <Button
+              key={factor}
+              variant="outline"
+              size="xs"
+              className="flex-1"
+              onClick={() =>
+                setState((state) => ({
+                  ...state,
+                  tokenRadius:
+                    (configureGridContext.state.columnWidth / 2) * factor * 0.9,
+                }))
+              }
+            >
+              {factor}x
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="token-marker-color">Color</Label>
+        <ColorPickerInput
+          id="token-marker-color"
+          color={state.tokenColor}
+          onChange={(tokenColor) =>
+            setState((state) => ({ ...state, tokenColor }))
+          }
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="token-marker-include-label"
+            checked={state.includeTokenText}
+            onCheckedChange={(checked) =>
+              setState((state) => ({
+                ...state,
+                includeTokenText: checked === true,
+              }))
+            }
+          />
+          <Label htmlFor="token-marker-include-label">Label</Label>
+        </div>
+        <Input
+          aria-label="Label text"
+          disabled={!state.includeTokenText}
+          value={state.tokenText}
+          onChange={(ev) => {
+            const tokenText = ev.target.value;
+            setState((state) => ({ ...state, tokenText }));
+          }}
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="token-marker-include-counter"
+            checked={state.includeTokenCounter}
+            onCheckedChange={(checked) =>
+              setState((state) => ({
+                ...state,
+                includeTokenCounter: checked === true,
+              }))
+            }
+          />
+          <Label htmlFor="token-marker-include-counter">Counter</Label>
+        </div>
+        <NumberInput
+          aria-label="Counter value"
+          min={0}
+          step={1}
+          disabled={!state.includeTokenCounter}
+          value={state.tokenCounter}
+          onValueChange={(tokenCounter) =>
+            setState((state) => ({ ...state, tokenCounter }))
+          }
+        />
+      </div>
     </div>
   );
 };
@@ -524,31 +455,31 @@ const TokenMarkerSettings = (): React.ReactElement => {
 const dmTools: Array<ToolMapRecord> = [
   {
     name: "Move",
-    icon: <Icon.Move boxSize="20px" />,
+    icon: <Move />,
     tool: DragPanZoomMapTool,
     MenuComponent: null,
   },
   {
     name: "Brush",
-    icon: <Icon.Pen boxSize="20px" />,
+    icon: <PenTool />,
     tool: BrushMapTool,
     MenuComponent: BrushSettings,
   },
   {
     name: "Area",
-    icon: <Icon.Crop boxSize="20px" />,
+    icon: <Crop />,
     tool: AreaSelectMapTool,
     MenuComponent: AreaSelectSettings,
   },
   {
     name: "Mark",
-    icon: <Icon.Crosshair boxSize="20px" />,
+    icon: <Crosshair />,
     tool: MarkAreaMapTool,
     MenuComponent: null,
   },
   {
     name: "Token",
-    icon: <Icon.Target boxSize="20px" />,
+    icon: <Target />,
     tool: TokenMarkerMapTool,
     MenuComponent: TokenMarkerSettings,
   },
@@ -622,6 +553,7 @@ export const DmMap = (props: {
   controlRef: React.MutableRefObject<MapControlInterface | null>;
 }): React.ReactElement => {
   const map = useFragment(DMMapFragment, props.map);
+  const chatPosition = React.useContext(ChatPositionContext);
   const [mapPing] = useMutation<dmMap_MapPingMutation>(MapPingMutation);
   const controlRef = props.controlRef;
 
@@ -806,161 +738,121 @@ export const DmMap = (props: {
 
       {toolOverride !== ConfigureGridMapTool ? (
         <>
-          <LeftToolbarContainer>
-            <Toolbar>
-              <Toolbar.Logo />
-              <Toolbar.Group divider>
-                {dmTools.map((record) => (
-                  <MenuItemRenderer
-                    key={record.tool.id}
-                    record={record}
-                    isActive={record.tool === userSelectedTool}
-                    setActiveTool={() => {
-                      setActiveToolId(record.tool.id);
-                    }}
-                  />
-                ))}
-              </Toolbar.Group>
-              <Toolbar.Group divider>
-                <ShroudRevealSettings />
-              </Toolbar.Group>
-              <Toolbar.Group divider>
-                <Toolbar.Item isActive>
-                  <Toolbar.Button
-                    onClick={() =>
-                      showDialog({
-                        header: "Shroud All",
-                        body: "Do you really want to shroud the whole map?",
-                        onConfirm: () => fillFog(FogMode.shroud),
-                      })
-                    }
-                  >
-                    <Icon.Droplet fill="currentColor" boxSize="20px" />
-                    <Icon.Label>Shroud All</Icon.Label>
-                  </Toolbar.Button>
-                </Toolbar.Item>
-                <Toolbar.Item isActive>
-                  <Toolbar.Button
-                    onClick={() =>
-                      showDialog({
-                        header: "Clear All",
-                        body: "Do you really want to clear the whole map?",
-                        onConfirm: () => fillFog(FogMode.clear),
-                      })
-                    }
-                  >
-                    <Icon.Droplet boxSize="20px" />
-                    <Icon.Label>Clear All</Icon.Label>
-                  </Toolbar.Button>
-                </Toolbar.Item>
-              </Toolbar.Group>
-            </Toolbar>
-          </LeftToolbarContainer>
-          <BottomToolbarContainer>
-            <Toolbar horizontal>
-              <Toolbar.Group>
-                <GridSettingButton
-                  map={map}
-                  enterConfigureGridMode={() => {
-                    setToolOverride(ConfigureGridMapTool);
+          <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center max-[580px]:top-4 max-[580px]:items-start">
+            <Toolbar aria-label="Map tools">
+              <ToolbarLogo />
+              {dmTools.map((record) => (
+                <ToolButton
+                  key={record.tool.id}
+                  record={record}
+                  isActive={record.tool === userSelectedTool}
+                  setActiveTool={() => {
+                    setActiveToolId(record.tool.id);
                   }}
                 />
-                <Toolbar.Item isActive>
-                  <Toolbar.Button
-                    onClick={() => {
-                      props.showMapModal();
-                    }}
-                  >
-                    <Icon.Map boxSize="20px" />
-                    <Icon.Label>Map Library</Icon.Label>
-                  </Toolbar.Button>
-                </Toolbar.Item>
-                <Toolbar.Item isActive>
-                  <Toolbar.Button
-                    onClick={() => {
-                      props.openMediaLibrary();
-                    }}
-                  >
-                    <Icon.Image boxSize="20px" />
-                    <Icon.Label>Media Library</Icon.Label>
-                  </Toolbar.Button>
-                </Toolbar.Item>
-                <Toolbar.Item isActive>
-                  <Toolbar.Button
-                    onClick={() => {
-                      props.openNotes();
-                    }}
-                  >
-                    <Icon.BookOpen boxSize="20px" />
-                    <Icon.Label>Notes</Icon.Label>
-                  </Toolbar.Button>
-                </Toolbar.Item>
-              </Toolbar.Group>
+              ))}
+              <ToolbarSeparator />
+              <FogModeButtons />
+              <ToolbarSeparator />
+              <ToolbarButton
+                icon={<Droplet fill="currentColor" />}
+                label="Shroud All"
+                onClick={() =>
+                  showDialog({
+                    header: "Shroud All",
+                    body: "Do you really want to shroud the whole map?",
+                    onConfirm: () => fillFog(FogMode.shroud),
+                  })
+                }
+              />
+              <ToolbarButton
+                icon={<Droplet />}
+                label="Clear All"
+                onClick={() =>
+                  showDialog({
+                    header: "Clear All",
+                    body: "Do you really want to clear the whole map?",
+                    onConfirm: () => fillFog(FogMode.clear),
+                  })
+                }
+              />
             </Toolbar>
-            <MarginLeftDiv />
-            <Toolbar horizontal>
-              <Toolbar.Group>
-                <Toolbar.Item>
-                  <ConditionalWrap
-                    condition={props.liveMapId !== null}
-                    wrap={(children) => (
-                      <Toolbar.Button onClick={props.hideMap}>
-                        {children}
-                      </Toolbar.Button>
-                    )}
-                  >
-                    <Icon.Pause
-                      stroke={
-                        props.liveMapId !== null
-                          ? "hsl(360, 83%, 62%)"
-                          : "hsl(211, 27%, 70%)"
-                      }
-                      boxSize="20px"
-                    />
-                    <Icon.Label
-                      color={
-                        props.liveMapId !== null
-                          ? "hsl(360, 83%, 62%)"
-                          : "hsl(211, 27%, 70%)"
-                      }
-                    >
-                      Stop Sharing
-                    </Icon.Label>
-                  </ConditionalWrap>
-                </Toolbar.Item>
-                {isCurrentMapLive ? (
-                  <Toolbar.Item>
-                    <Icon.Radio stroke="hsl(160, 51%, 49%)" boxSize="20px" />
-                    <Icon.Label color="hsl(160, 51%, 49%)">Live</Icon.Label>
-                  </Toolbar.Item>
-                ) : isOtherMapLive ? (
-                  <Toolbar.Item>
-                    <Icon.Radio stroke="hsl(48, 94%, 68%)" boxSize="20px" />
-                    <Icon.Label color="hsl(48, 94%, 68%)">Live</Icon.Label>
-                  </Toolbar.Item>
-                ) : (
-                  <Toolbar.Item>
-                    <Icon.Radio stroke="hsl(211, 27%, 70%)" boxSize="20px" />
-                    <Icon.Label color="hsl(211, 27%, 70%)">Not Live</Icon.Label>
-                  </Toolbar.Item>
-                )}
-                {asyncClipBoardApi ? (
-                  <Toolbar.Item isActive>
-                    <Toolbar.Button onClick={copyMapToClipboard}>
-                      <Icon.Clipboard boxSize="20px" />
-                      <Icon.Label>Clipboard</Icon.Label>
-                    </Toolbar.Button>
-                  </Toolbar.Item>
-                ) : null}
-                <Toolbar.Item isActive>
-                  <Toolbar.Button onClick={sendLiveMap}>
-                    <Icon.Send boxSize="20px" />
-                    <Icon.Label>Send</Icon.Label>
-                  </Toolbar.Button>
-                </Toolbar.Item>
-              </Toolbar.Group>
+          </div>
+          <animated.div
+            className="pointer-events-none absolute bottom-3 left-0 flex flex-wrap justify-center gap-x-6 gap-y-2"
+            style={{
+              // Centers the toolbars in the part of the map the chat leaves visible.
+              right:
+                chatPosition !== null
+                  ? to(chatPosition.x, (x) => chatPosition.width - x)
+                  : 0,
+            }}
+          >
+            <Toolbar orientation="horizontal" aria-label="Map">
+              <GridSettingButton
+                map={map}
+                enterConfigureGridMode={() => {
+                  setToolOverride(ConfigureGridMapTool);
+                }}
+              />
+              <ToolbarButton
+                icon={<MapIcon />}
+                label="Map Library"
+                onClick={props.showMapModal}
+              />
+              <ToolbarButton
+                icon={<ImageIcon />}
+                label="Media Library"
+                onClick={props.openMediaLibrary}
+              />
+              <ToolbarButton
+                icon={<BookOpen />}
+                label="Notes"
+                onClick={props.openNotes}
+              />
             </Toolbar>
-          </BottomToolbarContainer>
+            <Toolbar orientation="horizontal" aria-label="Sharing">
+              <ToolbarButton
+                icon={<Pause />}
+                label="Stop Sharing"
+                className="text-destructive hover:text-destructive"
+                disabled={props.liveMapId === null}
+                onClick={props.hideMap}
+              />
+              {isCurrentMapLive ? (
+                <ToolbarStatus
+                  icon={<Radio />}
+                  label="Live"
+                  className="text-emerald-600"
+                />
+              ) : isOtherMapLive ? (
+                <ToolbarStatus
+                  icon={<Radio />}
+                  label="Live"
+                  title="Another map is live"
+                  className="text-amber-500"
+                />
+              ) : (
+                <ToolbarStatus
+                  icon={<Radio />}
+                  label="Not Live"
+                  className="text-muted-foreground"
+                />
+              )}
+              {asyncClipBoardApi ? (
+                <ToolbarButton
+                  icon={<Clipboard />}
+                  label="Clipboard"
+                  onClick={copyMapToClipboard}
+                />
+              ) : null}
+              <ToolbarButton
+                icon={<Send />}
+                label="Send"
+                onClick={sendLiveMap}
+              />
+            </Toolbar>
+          </animated.div>
         </>
       ) : (
         <GridConfigurator
@@ -980,65 +872,64 @@ export const DmMap = (props: {
   );
 };
 
-const LeftToolbarContainer = styled.div`
-  display: flex;
-  align-items: center;
-  position: absolute;
-  height: 100%;
-  top: 0;
-  left: 12px;
-  pointer-events: none;
-  @media (max-width: 580px) {
-    top: 1em;
-    align-items: start;
-  }
-`;
+const FogModeButtons = (): React.ReactElement => {
+  const { state, setState } = useRequiredContext(BrushToolContext);
+  return (
+    <>
+      <ToolbarButton
+        icon={<Eye />}
+        label="Reveal"
+        aria-pressed={state.fogMode === FogMode.clear}
+        onClick={() =>
+          setState((state) => ({ ...state, fogMode: FogMode.clear }))
+        }
+      />
+      <ToolbarButton
+        icon={<EyeOff />}
+        label="Shroud"
+        aria-pressed={state.fogMode === FogMode.shroud}
+        onClick={() =>
+          setState((state) => ({ ...state, fogMode: FogMode.shroud }))
+        }
+      />
+    </>
+  );
+};
 
-const BottomToolbarContainer = styled.div`
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  position: absolute;
-  bottom: 12px;
-  pointer-events: none;
-  flex-wrap: wrap;
-`;
-
-const MarginLeftDiv = styled.div`
-  margin-left: 24px;
-  @media (max-width: 580px) {
-    margin-left: 0px;
-  }
-`;
-
-const MenuItemRenderer = (props: {
+const ToolButton = (props: {
   record: ToolMapRecord;
   setActiveTool: () => void;
   isActive: boolean;
 }): React.ReactElement => {
   const [showMenu, setShowMenu] = React.useState(false);
-  const ref = React.useRef<null | HTMLLIElement>(null);
-  useOnClickOutside<HTMLLIElement>(ref, () => {
-    setShowMenu(false);
-  });
+  const { MenuComponent } = props.record;
+
+  const button = (
+    <ToolbarButton
+      icon={props.record.icon}
+      label={props.record.name}
+      aria-pressed={props.isActive}
+      onClick={props.setActiveTool}
+    />
+  );
+
+  if (!MenuComponent) {
+    return button;
+  }
 
   return (
-    <Toolbar.Item isActive={props.isActive} ref={ref}>
-      <Toolbar.Button
-        onClick={() => {
-          props.setActiveTool();
-          setShowMenu((showMenu) => !showMenu);
-        }}
+    <Popover open={props.isActive && showMenu} onOpenChange={setShowMenu}>
+      <PopoverTrigger asChild>{button}</PopoverTrigger>
+      <PopoverContent
+        side="right"
+        align="start"
+        sideOffset={12}
+        // Keeps typing in the settings from triggering the tool shortcuts.
+        onKeyDown={(ev) => ev.stopPropagation()}
       >
-        {props.record.icon}
-        <Icon.Label>{props.record.name} </Icon.Label>
-      </Toolbar.Button>
-      {props.record.MenuComponent && props.isActive && showMenu ? (
-        <Toolbar.Popup>
-          <props.record.MenuComponent />
-        </Toolbar.Popup>
-      ) : null}
-    </Toolbar.Item>
+        <MenuComponent />
+      </PopoverContent>
+    </Popover>
   );
 };
 
@@ -1061,166 +952,78 @@ const GridConfigurator = (props: {
   );
 
   const { state, setState } = useRequiredContext(ConfigureGridMapToolContext);
+  const chatPosition = React.useContext(ChatPositionContext);
+
+  const fields = [
+    { key: "offsetX", label: "X-Coordinate" },
+    { key: "offsetY", label: "Y-Coordinate" },
+    { key: "columnWidth", label: "Column Width" },
+    { key: "columnHeight", label: "Column Height" },
+  ] as const;
 
   return (
-    <Stack
-      position="absolute"
-      bottom="12px"
-      right="12px"
-      width="100%"
-      maxWidth="500px"
-      borderRadius="12px"
-      padding="2"
-      backgroundColor="white"
-      zIndex="1"
+    <animated.section
+      aria-labelledby="grid-configurator-title"
+      className="absolute bottom-3 z-10 flex w-[calc(100%-1.5rem)] max-w-md flex-col gap-4 rounded-xl border bg-background p-4 shadow-lg"
+      style={{
+        right:
+          chatPosition !== null
+            ? to(chatPosition.x, (x) => chatPosition.width - x + 12)
+            : 12,
+      }}
     >
-      <Heading size="lg">Grid Configurator</Heading>
-      <Text>
-        Press and hold <strong>Alt</strong> for dragging the grid with your
-        mouse.
-      </Text>
-      <HStack>
-        <FormControl>
-          <FormLabel>X-Coordinate</FormLabel>
-          <InputGroup size="sm">
-            <NumberInput
-              value={state.offsetX}
-              onChange={(valueString) => {
-                let offsetX = parseFloat(valueString);
-                if (Number.isNaN(offsetX)) {
-                  offsetX = 0;
-                }
-                setState((state) => ({
-                  ...state,
-                  offsetX,
-                }));
-              }}
-            >
-              <NumberInputField />
-              <NumberInputStepper>
-                <NumberIncrementStepper />
-                <NumberDecrementStepper />
-              </NumberInputStepper>
-            </NumberInput>
-          </InputGroup>
-        </FormControl>
-        <FormControl>
-          <FormLabel>Y-Coordinate</FormLabel>
-          <InputGroup size="sm">
-            <NumberInput
-              value={state.offsetY}
-              onChange={(valueString) => {
-                let offsetY = parseFloat(valueString);
-                if (Number.isNaN(offsetY)) {
-                  offsetY = 0;
-                }
-                setState((state) => ({
-                  ...state,
-                  offsetY,
-                }));
-              }}
-            >
-              <NumberInputField />
-              <NumberInputStepper>
-                <NumberIncrementStepper />
-                <NumberDecrementStepper />
-              </NumberInputStepper>
-            </NumberInput>
-          </InputGroup>
-        </FormControl>
-      </HStack>
-      <HStack>
-        <FormControl>
-          <FormLabel>Column Width</FormLabel>
-          <InputGroup size="sm">
-            <NumberInput
-              value={state.columnWidth}
-              onChange={(valueString) => {
-                let columnWidth = parseFloat(valueString);
-                if (Number.isNaN(columnWidth)) {
-                  columnWidth = 0;
-                }
-                setState((state) => ({
-                  ...state,
-                  columnWidth,
-                }));
-              }}
-            >
-              <NumberInputField />
-              <NumberInputStepper>
-                <NumberIncrementStepper />
-                <NumberDecrementStepper />
-              </NumberInputStepper>
-            </NumberInput>
-          </InputGroup>
-        </FormControl>
-        <FormControl>
-          <FormLabel>Column Height</FormLabel>
-          <InputGroup size="sm">
-            <NumberInput
-              value={state.columnHeight}
-              onChange={(valueString) => {
-                let columnHeight = parseFloat(valueString);
-                if (Number.isNaN(columnHeight)) {
-                  columnHeight = 0;
-                }
-                setState((state) => ({
-                  ...state,
-                  columnHeight,
-                }));
-              }}
-            >
-              <NumberInputField />
-              <NumberInputStepper>
-                <NumberIncrementStepper />
-                <NumberDecrementStepper />
-              </NumberInputStepper>
-            </NumberInput>
-          </InputGroup>
-        </FormControl>
-      </HStack>
-
-      <div
-        style={{ display: "flex", marginTop: 16, justifyContent: "flex-end" }}
-      >
-        <div>
-          <Button.Tertiary
-            small
-            style={{ marginRight: 16 }}
-            onClick={props.onAbort}
-            danger
-          >
-            <Icon.X boxSize="20px" /> <span>Abort</span>
-          </Button.Tertiary>
-        </div>
-        <div>
-          <Button.Primary
-            small
-            onClick={() => {
-              mapUpdateGrid({
-                variables: {
-                  input: {
-                    mapId: map.id,
-                    grid: {
-                      color: "rgba(0, 0, 0, 0.08)",
-                      columnWidth: state.columnWidth,
-                      columnHeight: state.columnHeight,
-                      offsetX: state.offsetX,
-                      offsetY: state.offsetY,
-                    },
-                    showGrid: map.showGrid,
-                    showGridToPlayers: map.showGridToPlayers,
-                  },
-                },
-                onCompleted: props.onConfirm,
-                onError: props.onConfirm,
-              });
-            }}
-          >
-            <span>Confirm</span> <Icon.ChevronRight boxSize="20px" />
-          </Button.Primary>
-        </div>
+      <div className="flex flex-col gap-1">
+        <h2 id="grid-configurator-title" className="text-lg font-semibold">
+          Grid Configurator
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Hold <kbd className="font-semibold">Alt</kbd> and drag to move the
+          grid with the mouse.
+        </p>
       </div>
-    </Stack>
+      <div className="grid grid-cols-2 gap-3">
+        {fields.map((field) => (
+          <div key={field.key} className="flex flex-col gap-2">
+            <Label htmlFor={`grid-${field.key}`}>{field.label}</Label>
+            <NumberInput
+              id={`grid-${field.key}`}
+              value={state[field.key]}
+              onValueChange={(value) =>
+                setState((state) => ({ ...state, [field.key]: value }))
+              }
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" onClick={props.onAbort}>
+          <X /> Cancel
+        </Button>
+        <Button
+          onClick={() => {
+            mapUpdateGrid({
+              variables: {
+                input: {
+                  mapId: map.id,
+                  grid: {
+                    color: "rgba(0, 0, 0, 0.08)",
+                    columnWidth: state.columnWidth,
+                    columnHeight: state.columnHeight,
+                    offsetX: state.offsetX,
+                    offsetY: state.offsetY,
+                  },
+                  showGrid: map.showGrid,
+                  showGridToPlayers: map.showGridToPlayers,
+                },
+              },
+              onCompleted: props.onConfirm,
+              onError: props.onConfirm,
+            });
+          }}
+        >
+          <Check /> Confirm
+        </Button>
+      </div>
+    </animated.section>
   );
 };

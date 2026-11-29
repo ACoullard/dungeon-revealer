@@ -1,61 +1,51 @@
 import * as React from "react";
-import { Modal, ModalDialogSize } from "../modal";
-import * as Button from "../button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+type ConfirmationDialogOptions = {
+  header: React.ReactNode;
+  body: React.ReactNode;
+  onConfirm: () => void;
+  cancelButtonText?: React.ReactNode;
+  confirmButtonText?: React.ReactNode;
+};
 
 export const useConfirmationDialog = () => {
-  const [reactNode, setReactNode] = React.useState<React.ReactNode>(null);
+  const [options, setOptions] =
+    React.useState<ConfirmationDialogOptions | null>(null);
+  const [isOpen, setIsOpen] = React.useState(false);
 
-  return [
-    reactNode,
-    React.useCallback(
-      ({
-        header,
-        body,
-        onConfirm,
-        confirmButtonText = "Confirm",
-        cancelButtonText = "Abort",
-      }: {
-        header: React.ReactNode;
-        body: React.ReactNode;
-        onConfirm: () => void;
-        cancelButtonText?: React.ReactNode;
-        confirmButtonText?: React.ReactNode;
-      }) => {
-        const close = () => setReactNode(null);
-        setReactNode(
-          <Modal onClickOutside={close} onPressEscape={close}>
-            <Modal.Dialog size={ModalDialogSize.SMALL}>
-              <Modal.Header>
-                <Modal.Heading3>{header}</Modal.Heading3>
-              </Modal.Header>
-              <Modal.Body>{body}</Modal.Body>
-              <Modal.Footer>
-                <Modal.Actions>
-                  <Modal.ActionGroup>
-                    <div>
-                      <Button.Tertiary type="submit" onClick={close}>
-                        {cancelButtonText}
-                      </Button.Tertiary>
-                    </div>
-                    <div>
-                      <Button.Primary
-                        type="button"
-                        onClick={() => {
-                          close();
-                          onConfirm();
-                        }}
-                      >
-                        {confirmButtonText}
-                      </Button.Primary>
-                    </div>
-                  </Modal.ActionGroup>
-                </Modal.Actions>
-              </Modal.Footer>
-            </Modal.Dialog>
-          </Modal>,
-        );
-      },
-      [],
-    ),
-  ] as const;
+  const node = options ? (
+    <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{options.header}</AlertDialogTitle>
+          <AlertDialogDescription>{options.body}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>
+            {options.cancelButtonText ?? "Cancel"}
+          </AlertDialogCancel>
+          <AlertDialogAction onClick={options.onConfirm}>
+            {options.confirmButtonText ?? "Confirm"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : null;
+
+  const show = React.useCallback((options: ConfirmationDialogOptions) => {
+    setOptions(options);
+    setIsOpen(true);
+  }, []);
+
+  return [node, show] as const;
 };

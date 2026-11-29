@@ -1,6 +1,4 @@
-import * as React from "react";
 import styled from "@emotion/styled";
-import * as Icon from "./feather-icons";
 import { darken } from "polished";
 
 export const IconButton = styled.button<{ colorVariant?: "white" | "green" }>`
@@ -38,17 +36,3 @@ export const ButtonBadge = styled.span`
   border-radius: 50%;
   background-color: red;
 `;
-
-export const ChatToggleButton: React.FC<
-  React.PropsWithChildren<{
-    hasUnreadMessages: boolean;
-    onClick: React.ComponentProps<"button">["onClick"];
-  }>
-> = ({ hasUnreadMessages, onClick }) => {
-  return (
-    <IconButton onClick={onClick} style={{ pointerEvents: "all" }}>
-      <Icon.MessageCircle boxSize="20px" />
-      {hasUnreadMessages ? <ButtonBadge /> : null}
-    </IconButton>
-  );
-};

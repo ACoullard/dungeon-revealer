@@ -12,7 +12,7 @@ const WindowContainer = styled(animated.div)<{ isSideBarVisible: boolean }>`
   border-radius: 8px;
   background: white;
   position: absolute;
-  z-index: 100;
+  z-index: 40;
   user-select: text;
   border-top-left-radius: ${(props) => (props.isSideBarVisible ? 0 : null)};
   border-bottom-left-radius: ${(props) => (props.isSideBarVisible ? 0 : null)};

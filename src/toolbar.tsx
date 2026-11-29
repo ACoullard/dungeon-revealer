@@ -1,305 +1,166 @@
-import React, { useMemo, useEffect } from "react";
-import styled from "@emotion/styled";
-import type { ReactEventHandlers } from "react-use-gesture/dist/types";
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
-const MARGIN_2 = "4px";
-const BORDER_RADIUS = "5px";
+type Orientation = "horizontal" | "vertical";
 
-const ToolbarContext = React.createContext({ horizontal: false });
+/** Height of a horizontal toolbar, in pixels. */
+export const TOOLBAR_THICKNESS = 60;
+const VERTICAL_TOOLBAR_WIDTH = 68;
 
-const ToolbarBase = styled.div<{ horizontal?: boolean }>`
-  pointer-events: all;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-  border-radius: 15px;
-  text-align: center;
-  width: ${(p) => (p.horizontal ? "max-content" : "50px")};
-  height: ${(p) => (p.horizontal ? "50px" : "max-content")};
-  display: ${(p) => (p.horizontal ? "flex" : null)};
-  align-items: ${(p) => (p.horizontal ? "center" : null)};
+const OrientationContext = React.createContext<Orientation>("vertical");
 
-  > :last-child {
-    border-top-right-radius: ${(p) => (p.horizontal ? BORDER_RADIUS : null)};
-    border-top-left-radius: 0;
-    border-bottom-right-radius: ${BORDER_RADIUS};
-    border-bottom-left-radius: ${(p) => (p.horizontal ? null : BORDER_RADIUS)};
-  }
-
-  > :first-child {
-    border-top-right-radius: ${(p) => (p.horizontal ? null : BORDER_RADIUS)};
-    border-top-left-radius: ${BORDER_RADIUS};
-    border-bottom-left-radius: ${(p) => (p.horizontal ? BORDER_RADIUS : null)};
-  }
-`;
-
-const ToolbarGroup = styled.ul<{
-  horizontal?: boolean;
-  vertical?: boolean;
-  divider?: boolean;
-}>`
-  display: ${(p) => (p.horizontal ? "flex" : "block")};
-  margin: 0;
-  padding: 0;
-  padding-bottom: ${(p) => (!p.horizontal ? MARGIN_2 : null)};
-  border-bottom: ${(p) =>
-    p.divider && !p.vertical ? "1px solid rgba(222, 222, 222, .3)" : null};
-  border-right: ${(p) =>
-    p.horizontal && p.vertical ? "1px solid rgba(222, 222, 222, .3)" : null};
-  list-style: none;
-  background-color: rgba(255, 255, 255, 1);
-
-  &:first-of-type {
-    padding-left: ${(p) => (p.horizontal ? "12px" : null)};
-  }
-`;
-
-const ToolbarItem = styled.li<{
-  horizontal?: boolean;
-  isEnabled?: boolean;
-  isActive?: boolean;
-}>`
-  position: relative;
-  flex: ${(p) => (p.horizontal ? "1" : null)};
-  min-width: ${(p) => (p.horizontal ? "70px" : null)};
-  padding-top: ${(p) => (p.horizontal ? "0" : "16px")};
-  padding-right: ${(p) => (p.horizontal ? "8px" : "0")};
-  height: ${(p) => (p.horizontal ? "50px" : "auto")};
-
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-
-  > :nth-child(2) {
-    margin-top: 4px;
-  }
-
-  color: ${(p) =>
-    p.isActive || p.isEnabled ? "rgb(34, 60, 7, 1)" : "hsl(211, 27%, 70%)"};
-
-  &:last-child {
-    margin-right: 0;
-  }
-
-  > button {
-    height: ${(p) => (p.horizontal ? "50px" : "auto")};
-    filter: ${(p) =>
-      p.isActive ? "drop-shadow(0 0 4px rgba(0, 0, 0, .3))" : null};
-
-    &:hover {
-      filter: ${(p) =>
-        p.isActive || p.isEnabled
-          ? "drop-shadow(0 0 4px rgba(0, 0, 0, .3))"
-          : "drop-shadow(0 0 4px rgba(200, 200, 200, .6))"};
-    }
-  }
-
-  svg {
-    stroke: ${(p) =>
-      p.isActive || p.isEnabled ? "rgb(34, 60, 7, 1)" : "hsl(211, 27%, 70%)"};
-  }
-`;
-
-const ToolboxButton = styled.button`
-  display: block;
-  width: 100%;
-  padding: 0;
-  cursor: pointer;
-  border: none;
-  background-color: transparent;
-  color: inherit;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  > :nth-child(2) {
-    margin-top: 4px;
-  }
-`;
-
-const ToolbarItemPopupContainer = styled.div<{ horizontal?: boolean }>`
-  position: absolute;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-  border-radius: ${BORDER_RADIUS};
-  background-color: rgba(255, 255, 255, 1);
-  top: ${(p) => (p.horizontal ? null : `0`)};
-  bottom: ${(p) => (p.horizontal ? `55px` : null)};
-  left: ${(p) => (p.horizontal ? `-12px` : `55px`)};
-  filter: none;
-  min-width: 180px;
-`;
-
-const ToolbarItemPopup = React.forwardRef<
-  HTMLDivElement,
-  { children: React.ReactNode }
->(({ children }, ref) => {
-  const { horizontal } = React.useContext(ToolbarContext);
-  return (
-    <ToolbarItemPopupContainer horizontal={horizontal} ref={ref}>
-      {children}
-    </ToolbarItemPopupContainer>
-  );
-});
-
-type ToolbarType = React.FC<
-  React.PropsWithChildren<{ horizontal?: boolean }>
-> & {
-  Logo: typeof Logo;
-  Group: typeof Group;
-  Item: typeof Item;
-  Button: typeof ToolboxButton;
-  LongPressButton: typeof LongPressButton;
-  Popup: typeof ToolbarItemPopup;
-};
-
-export const Toolbar: ToolbarType = ({ children, horizontal, ...props }) => {
-  const contextValue = React.useMemo(
-    () => ({ horizontal: horizontal ?? false }),
-    [horizontal],
-  );
-
-  return (
-    <ToolbarContext.Provider value={contextValue}>
-      <ToolbarBase horizontal={horizontal} {...props}>
-        {children}
-      </ToolbarBase>
-    </ToolbarContext.Provider>
-  );
-};
-
-const ToolbarLogo = styled.div<{
-  horizontal?: boolean;
-  cursor?: string;
-}>`
-  width: 50px;
-  height: 50px;
-  background-color: #044e54;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 14px;
-  font-weight: bold;
-  color: rgba(255, 255, 255, 1);
-  font-family: folkard, palitino, serif;
-  line-height: 2;
-  cursor: ${(props) => props.cursor};
-
-  > span {
-    transform: translateY(22%);
-  }
-
-  &:last-child {
-    border-top-right-radius: ${(p) => (p.horizontal ? BORDER_RADIUS : null)};
-    border-bottom-right-radius: ${(p) => (p.horizontal ? BORDER_RADIUS : null)};
-    border-top-left-radius: ${(p) => (p.horizontal ? BORDER_RADIUS : null)};
-    border-bottom-left-radius: ${(p) => (p.horizontal ? BORDER_RADIUS : null)};
-  }
-`;
-
-const Logo: React.FC<
-  React.PropsWithChildren<{
-    cursor?: string & ReactEventHandlers;
-  }>
-> = (props) => {
-  const { horizontal } = React.useContext(ToolbarContext);
-  return (
-    <ToolbarLogo horizontal={horizontal} {...props}>
-      <span>DR</span>
-    </ToolbarLogo>
-  );
-};
-
-const Group: React.FC<
-  React.PropsWithChildren<
-    Pick<React.ComponentProps<"div">, "style"> & { divider?: boolean }
-  >
-> = ({ children, style: _style, divider, ...props }) => {
-  const { horizontal } = React.useContext(ToolbarContext);
-  return (
-    <ToolbarGroup horizontal={horizontal} divider={divider} {...props}>
-      {children}
-    </ToolbarGroup>
-  );
-};
-
-const Item = React.forwardRef<
-  HTMLLIElement,
-  Exclude<React.ComponentProps<"li">, "style"> & { isActive?: boolean }
->(({ children, isActive, style: _style, ...props }, ref) => {
-  const { horizontal } = React.useContext(ToolbarContext);
-
-  return (
-    <ToolbarItem
+export const Toolbar = ({
+  orientation = "vertical",
+  className,
+  ...props
+}: React.ComponentProps<"div"> & {
+  orientation?: Orientation;
+}): React.ReactElement => (
+  <OrientationContext.Provider value={orientation}>
+    <div
+      role="toolbar"
+      aria-orientation={orientation}
+      className={cn(
+        "pointer-events-auto flex gap-1 rounded-xl border bg-background p-1 shadow-lg",
+        orientation === "vertical" ? "flex-col" : "flex-row",
+        className,
+      )}
+      style={
+        orientation === "vertical"
+          ? { width: VERTICAL_TOOLBAR_WIDTH }
+          : { height: TOOLBAR_THICKNESS }
+      }
       {...props}
-      horizontal={horizontal}
-      isActive={isActive}
-      ref={ref}
-    >
-      {children}
-    </ToolbarItem>
-  );
-});
+    />
+  </OrientationContext.Provider>
+);
 
-const LongPressButton: React.FC<
-  React.PropsWithChildren<{
-    onLongPress?: () => () => void;
-    onClick: () => void;
-  }>
-> = ({ onLongPress, ...props }) => {
-  const timeoutRef = React.useRef<() => void>();
-
-  const onMouseDown = useMemo(() => {
-    if (!onLongPress) {
-      return undefined;
-    }
-
-    return (ev: React.MouseEvent | React.TouchEvent) => {
-      ev.stopPropagation();
-      const timeout = setTimeout(() => {
-        const releaseHandler = onLongPress();
-
-        const onMouseUp = () => {
-          if (releaseHandler) {
-            releaseHandler();
-          }
-          timeoutRef.current?.();
-          window.removeEventListener("mouseup", onMouseUp);
-          window.removeEventListener("touchend", onMouseUp);
-          window.removeEventListener("touchcancel", onMouseUp);
-        };
-
-        window.addEventListener("mouseup", onMouseUp);
-        window.addEventListener("touchend", onMouseUp);
-        window.addEventListener("touchcancel", onMouseUp);
-      }, 300);
-      timeoutRef.current = () => clearTimeout(timeout);
-
-      const onMouseUp = () => {
-        timeoutRef.current?.();
-        window.removeEventListener("mouseup", onMouseUp);
-        window.removeEventListener("touchend", onMouseUp);
-        window.removeEventListener("touchcancel", onMouseUp);
-      };
-
-      window.addEventListener("mouseup", onMouseUp);
-      window.addEventListener("touchend", onMouseUp);
-      window.addEventListener("touchcancel", onMouseUp);
-    };
-  }, [onLongPress]);
-
-  useEffect(() => () => timeoutRef.current?.(), []);
-
+export const ToolbarSeparator = (): React.ReactElement => {
+  const orientation = React.useContext(OrientationContext);
   return (
-    <ToolboxButton
-      {...props}
-      onMouseDown={onMouseDown}
-      onTouchStart={onMouseDown}
+    <div
+      role="separator"
+      aria-orientation={orientation === "vertical" ? "horizontal" : "vertical"}
+      className={cn(
+        "shrink-0 bg-border",
+        orientation === "vertical" ? "mx-1 h-px" : "my-1 w-px",
+      )}
     />
   );
 };
 
-Toolbar.Logo = Logo;
-Toolbar.Group = Group;
-Toolbar.Item = Item;
-Toolbar.Button = ToolboxButton;
-Toolbar.LongPressButton = LongPressButton;
-Toolbar.Popup = ToolbarItemPopup;
+const itemClassName =
+  "flex min-w-0 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] leading-none font-medium [&_svg]:size-5 [&_svg]:shrink-0";
+
+const useItemSize = () =>
+  React.useContext(OrientationContext) === "vertical"
+    ? "h-12 w-full"
+    : "h-full w-[72px]";
+
+export type ToolbarButtonProps = React.ComponentProps<"button"> & {
+  icon: React.ReactNode;
+  label: string;
+};
+
+/**
+ * With `aria-pressed` the button is a tool toggle, highlighted while pressed.
+ * Without it the button triggers an action.
+ */
+export const ToolbarButton = React.forwardRef<
+  HTMLButtonElement,
+  ToolbarButtonProps
+>(({ icon, label, className, ...props }, ref) => (
+  <button
+    ref={ref}
+    type="button"
+    className={cn(
+      itemClassName,
+      useItemSize(),
+      "outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40",
+      props["aria-pressed"] === undefined
+        ? "text-foreground hover:bg-accent hover:text-accent-foreground"
+        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+      className,
+    )}
+    {...props}
+  >
+    {icon}
+    <span className="max-w-full truncate">{label}</span>
+  </button>
+));
+ToolbarButton.displayName = "ToolbarButton";
+
+export const ToolbarStatus = ({
+  icon,
+  label,
+  className,
+  ...props
+}: React.ComponentProps<"div"> & {
+  icon: React.ReactNode;
+  label: string;
+}): React.ReactElement => (
+  <div
+    role="status"
+    className={cn(itemClassName, useItemSize(), className)}
+    {...props}
+  >
+    {icon}
+    <span className="max-w-full truncate">{label}</span>
+  </div>
+);
+
+export const ToolbarLogo = ({
+  className,
+  ...props
+}: React.ComponentProps<"div">): React.ReactElement => (
+  <div
+    className={cn(
+      "flex aspect-square shrink-0 items-center justify-center rounded-lg bg-primary font-brand text-lg text-primary-foreground select-none",
+      React.useContext(OrientationContext) === "vertical" ? "w-full" : "h-full",
+      className,
+    )}
+    {...props}
+  >
+    <span className="translate-y-[15%]">DR</span>
+  </div>
+);
+
+/** Repeats `onLongPress` while the button is held, after a short delay. */
+export const ToolbarLongPressButton = ({
+  onLongPress,
+  ...props
+}: ToolbarButtonProps & {
+  onLongPress: () => () => void;
+}): React.ReactElement => {
+  const cancelRef = React.useRef<() => void>();
+
+  React.useEffect(() => () => cancelRef.current?.(), []);
+
+  const onPressStart = (ev: React.MouseEvent | React.TouchEvent) => {
+    ev.stopPropagation();
+    let release: (() => void) | null = null;
+    const timeout = setTimeout(() => {
+      release = onLongPress();
+    }, 300);
+    const cancel = () => {
+      clearTimeout(timeout);
+      release?.();
+      window.removeEventListener("mouseup", cancel);
+      window.removeEventListener("touchend", cancel);
+      window.removeEventListener("touchcancel", cancel);
+      cancelRef.current = undefined;
+    };
+    cancelRef.current = cancel;
+    window.addEventListener("mouseup", cancel);
+    window.addEventListener("touchend", cancel);
+    window.addEventListener("touchcancel", cancel);
+  };
+
+  return (
+    <ToolbarButton
+      {...props}
+      onMouseDown={onPressStart}
+      onTouchStart={onPressStart}
+    />
+  );
+};

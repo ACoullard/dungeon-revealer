@@ -49,6 +49,12 @@ test.describe("dm", () => {
     await capture(page, "dm-grid-settings");
   });
 
+  test("grid configurator", async ({ page }) => {
+    await page.getByRole("button", { name: "Grid", exact: true }).click();
+    await page.getByRole("button", { name: "Edit Grid" }).click();
+    await capture(page, "dm-grid-configurator");
+  });
+
   test("shroud all confirmation", async ({ page }) => {
     await page.getByText("Shroud All", { exact: true }).click();
     await expect(page.getByRole("button", { name: "Confirm" })).toBeVisible();

@@ -1,69 +1,54 @@
-import {
-  Popover,
-  Input,
-  InputGroup,
-  PopoverContent,
-  Box,
-  InputRightElement,
-} from "@chakra-ui/react";
-import { PopoverTrigger } from "./chakra-compat";
 import * as React from "react";
 import { RgbaStringColorPicker } from "react-colorful";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { isColor } from "./color-lib";
 import { useResetState } from "./hooks/use-reset-state";
 
 export const ColorPickerInput = (props: {
-  size?: string;
+  id?: string;
   color: string;
-  width?: number | string;
   onChange: (color: string) => void;
-}) => {
+}): React.ReactElement => {
   const [value, setValue] = useResetState(props.color, [props.color]);
 
-  const Picker = RgbaStringColorPicker;
   return (
-    <InputGroup size={props.size} width={props.width}>
+    <div className="flex">
       <Input
+        id={props.id}
+        className="rounded-r-none"
         value={value}
         onChange={(ev) => {
           const value = ev.target.value;
           if (isColor(value)) {
             props.onChange(value);
           }
-          setValue(ev.target.value);
+          setValue(value);
         }}
       />
-      <InputRightElement
-        paddingRight="0"
-        width="55px"
-        children={
-          <>
-            <Popover>
-              <PopoverTrigger>
-                <Box
-                  as="button"
-                  backgroundColor={value}
-                  width="55px"
-                  height="100%"
-                  borderRightRadius="0.375em"
-                  borderLeft="1px solid #E2E8F0"
-                />
-              </PopoverTrigger>
-              <PopoverContent width="max-content" p={2}>
-                <div style={{ height: 200, width: 200 }}>
-                  <Picker
-                    color={value}
-                    onChange={(value) => {
-                      setValue(value);
-                      props.onChange(value);
-                    }}
-                  />
-                </div>
-              </PopoverContent>
-            </Popover>
-          </>
-        }
-      />
-    </InputGroup>
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label="Pick a color"
+            className="w-12 shrink-0 rounded-r-md border border-l-0 shadow-xs"
+            style={{ backgroundColor: value }}
+          />
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-2">
+          <RgbaStringColorPicker
+            color={value}
+            onChange={(value: string) => {
+              setValue(value);
+              props.onChange(value);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 };
