@@ -1,5 +1,4 @@
-import React from "react";
-import styled from "@emotion/styled";
+import * as React from "react";
 import {
   graphql,
   useFragment,
@@ -8,28 +7,29 @@ import {
 } from "react-relay";
 import { ErrorBoundary } from "../../error-boundary";
 import {
-  Input,
-  Flex,
-  VStack,
-  Tooltip,
-  Text,
-  Box,
-  FormControl,
-  FormLabel,
-  Switch,
-  Stack,
-} from "@chakra-ui/react";
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  FilePlus,
+  Pencil,
+  Save,
+  Share2,
+  Trash2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { IconButton } from "@/components/icon-button";
 import { useNoteWindows, useNoteWindowActions } from ".";
 import { NoteEditorActiveItem } from "../note-editor/note-editor-active-item";
 import type { tokenInfoAside_nodeQuery } from "./__generated__/tokenInfoAside_nodeQuery.graphql";
-import { DraggableWindow } from "../../draggable-window";
-import * as Icon from "../../feather-icons";
-import * as Button from "../../button";
-import * as HorizontalNavigation from "../../horizontal-navigation";
+import { DraggableWindow, WindowOption } from "../../draggable-window";
 import { tokenInfoAside_shareNoteMutation } from "./__generated__/tokenInfoAside_shareNoteMutation.graphql";
 import { tokenInfoAside_permissionsPopUpFragment$key } from "./__generated__/tokenInfoAside_permissionsPopUpFragment.graphql";
 import { useNoteTitleAutoSave } from "../../hooks/use-note-title-auto-save";
-import { useOnClickOutside } from "../../hooks/use-on-click-outside";
 import { tokenInfoAside_noteUpdateAccessMutation } from "./__generated__/tokenInfoAside_noteUpdateAccessMutation.graphql";
 import { TokenInfoSideBar } from "./token-info-side-bar";
 import { tokenInfoAside_NoteCreateMutation } from "./__generated__/tokenInfoAside_NoteCreateMutation.graphql";
@@ -115,17 +115,6 @@ const TokenInfoAside_NoteCreateMutation = graphql`
   }
 `;
 
-const NoteEditorSideReference = styled.div`
-  position: absolute;
-  left: calc(100% + 12px);
-  top: 25%;
-  width: 300px;
-  background: white;
-  border-left: 1px solid lightgrey;
-  border-radius: 5px;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-`;
-
 const WindowContext = React.createContext("NON_EXISTING_WINDOW");
 export const useWindowContext = () => React.useContext(WindowContext);
 
@@ -133,28 +122,15 @@ const TitleAutoSaveInput = (props: { id: string; title: string }) => {
   const [title, setTitle] = useNoteTitleAutoSave(props.id, props.title);
   return (
     <Input
-      variant="filled"
-      size="sm"
+      aria-label="Note title"
+      className="h-8 max-w-[500px]"
       value={title}
-      width="100%"
-      maxWidth="500px"
       onChange={(ev) => setTitle(ev.target.value)}
     />
   );
 };
 
-const PermissionMenuContainer = styled.div`
-  background-color: white;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-  border-radius: 5px;
-  padding: 8px;
-  position: absolute;
-  z-index: 900;
-`;
-
-const PermissionsMenu = (props: {
-  close: () => void;
-  position: { x: number; y: number };
+const NoteAccessSettings = (props: {
   fragmentRef: tokenInfoAside_permissionsPopUpFragment$key;
 }) => {
   const data = useFragment(
@@ -169,78 +145,61 @@ const PermissionsMenu = (props: {
     useMutation<tokenInfoAside_noteUpdateIsEntryPointMutation>(
       TokenInfoAside_nodeUpdateIsEntryPointMutation,
     );
-  const ref = React.useRef<null | HTMLDivElement>(null);
-  useOnClickOutside<HTMLDivElement>(ref, props.close);
 
   return (
-    <PermissionMenuContainer
-      ref={ref}
-      style={{
-        top: props.position.y,
-        left: props.position.x,
-      }}
-    >
-      <Stack spacing="2">
-        <FormControl size="xs">
-          <FormLabel fontSize="sm">Access</FormLabel>
-          <HorizontalNavigation.Group>
-            <Tooltip label="Only the DM can access this note.">
-              <HorizontalNavigation.Button
-                small
-                isActive={data.access === "admin"}
-                onClick={() =>
-                  updateNoteAccess({
-                    variables: { input: { id: data.id, access: "admin" } },
-                  })
-                }
-              >
-                Admin
-              </HorizontalNavigation.Button>
-            </Tooltip>
-            <Tooltip label="Everyone can access this note.">
-              <HorizontalNavigation.Button
-                small
-                isActive={data.access === "public"}
-                onClick={() =>
-                  updateNoteAccess({
-                    variables: { input: { id: data.id, access: "public" } },
-                  })
-                }
-              >
-                Public
-              </HorizontalNavigation.Button>
-            </Tooltip>
-          </HorizontalNavigation.Group>
-        </FormControl>
-        <Tooltip label="Whether the note is a entry point.">
-          <FormControl display="flex" alignItems="center" size="xs">
-            <FormLabel fontSize="sm" htmlFor="is-entry-point-toggle" mb="0">
-              Entry Point
-            </FormLabel>
-            <Switch
-              size="sm"
-              id="is-entry-point-toggle"
-              isChecked={data.isEntryPoint}
-              onChange={(ev) => {
-                updateIsEntryPoint({
-                  variables: {
-                    input: { id: data.id, isEntryPoint: ev.target.checked },
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label>Access</Label>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          className="w-full"
+          value={data.access}
+          onValueChange={(access) => {
+            if (access === "admin" || access === "public") {
+              updateNoteAccess({
+                variables: { input: { id: data.id, access } },
+              });
+            }
+          }}
+        >
+          <ToggleGroupItem value="admin" className="flex-1">
+            DM only
+          </ToggleGroupItem>
+          <ToggleGroupItem value="public" className="flex-1">
+            Everyone
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor="is-entry-point-toggle" className="flex-col items-start">
+          Entry point
+          <span className="text-xs font-normal text-muted-foreground">
+            Listed without "Show all notes".
+          </span>
+        </Label>
+        <Switch
+          id="is-entry-point-toggle"
+          checked={data.isEntryPoint}
+          onCheckedChange={(isEntryPoint) => {
+            updateIsEntryPoint({
+              variables: {
+                input: { id: data.id, isEntryPoint },
+              },
+              optimisticResponse: {
+                noteUpdateIsEntryPoint: {
+                  note: {
+                    id: data.id,
+                    isEntryPoint,
                   },
-                  optimisticResponse: {
-                    noteUpdateIsEntryPoint: {
-                      note: {
-                        id: data.id,
-                        isEntryPoint: ev.target.checked,
-                      },
-                    },
-                  },
-                });
-              }}
-            />
-          </FormControl>
-        </Tooltip>
-      </Stack>
-    </PermissionMenuContainer>
+                },
+              },
+            });
+          }}
+        />
+      </div>
+    </div>
   );
 };
 
@@ -283,22 +242,16 @@ const WindowRenderer = (props: {
     TokenInfoAside_NoteDeleteMutation,
   );
 
-  const [permissionPopUpNode, setPermissionPopUpNode] =
-    React.useState<React.ReactNode>(null);
   const viewerRole = useViewerRole();
   const isDm = viewerRole === "DM";
 
-  const canEditOptions =
+  const canEditOptions: Array<WindowOption> =
     node?.viewerCanEdit && isDm
       ? [
           {
             onClick: () => setIsEditMode((isEditMode) => !isEditMode),
             title: isEditMode ? "Save" : "Edit",
-            icon: isEditMode ? (
-              <Icon.Save boxSize="16px" />
-            ) : (
-              <Icon.Edit boxSize="16px" />
-            ),
+            icon: isEditMode ? <Save /> : <Pencil />,
             isDisabled: !node,
           },
           {
@@ -324,29 +277,19 @@ const WindowRenderer = (props: {
               });
             },
             title: "Delete note",
-            icon: <Icon.Trash boxSize="16px" />,
+            icon: <Trash2 />,
             isDisabled: !node,
           },
           {
-            onClick: (ev: React.MouseEvent) => {
-              if (!node) return;
-              const coords = ev.currentTarget.getBoundingClientRect();
-              setPermissionPopUpNode(
-                <PermissionsMenu
-                  close={() => setPermissionPopUpNode(null)}
-                  position={{ x: coords.left, y: coords.bottom }}
-                  fragmentRef={node}
-                />,
-              );
-            },
             title: "Edit access",
-            icon: <Icon.Eye boxSize="16px" />,
+            icon: <Eye />,
             isDisabled: !node,
+            popover: <NoteAccessSettings fragmentRef={node} />,
           },
         ]
       : [];
 
-  const canShareOptions = node?.viewerCanShare
+  const canShareOptions: Array<WindowOption> = node?.viewerCanShare
     ? [
         {
           onClick: () =>
@@ -356,7 +299,7 @@ const WindowRenderer = (props: {
                 })
               : () => undefined,
           title: "Share",
-          icon: <Icon.Share boxSize="16px" />,
+          icon: <Share2 />,
           isDisabled: !node,
         },
       ]
@@ -405,47 +348,32 @@ const WindowRenderer = (props: {
         }}
         headerLeftContent={
           <>
-            <Tooltip label="Open library">
-              <Button.Tertiary
-                small
-                iconOnly
-                onClick={() => setShowLibrary((showLibrary) => !showLibrary)}
-              >
-                <Icon.BookOpen boxSize="16px" />
-              </Button.Tertiary>
-            </Tooltip>
+            <IconButton
+              label="Note library"
+              aria-pressed={showLibrary}
+              onClick={() => setShowLibrary((showLibrary) => !showLibrary)}
+            >
+              <BookOpen />
+            </IconButton>
             {isDm ? (
-              <Tooltip label="Create new note">
-                <Button.Tertiary
-                  small
-                  iconOnly
-                  onClick={() => {
-                    createNewNote();
-                  }}
-                >
-                  <Icon.FilePlus boxSize="16px" />
-                </Button.Tertiary>
-              </Tooltip>
+              <IconButton label="New note" onClick={createNewNote}>
+                <FilePlus />
+              </IconButton>
             ) : null}
-
-            <Button.Tertiary
-              small
-              iconOnly
+            <IconButton
+              label="Back"
               onClick={props.navigateBack || undefined}
               disabled={!props.navigateBack}
-              style={{ paddingLeft: 4, paddingRight: 4 }}
             >
-              <Icon.ChevronLeft boxSize="16px" />
-            </Button.Tertiary>
-            <Button.Tertiary
-              small
-              iconOnly
+              <ChevronLeft />
+            </IconButton>
+            <IconButton
+              label="Forward"
               onClick={props.navigateNext || undefined}
               disabled={!props.navigateNext}
-              style={{ paddingLeft: 4, paddingRight: 4 }}
             >
-              <Icon.ChevronRight boxSize="16px" />
-            </Button.Tertiary>
+              <ChevronRight />
+            </IconButton>
           </>
         }
         headerContent={
@@ -460,9 +388,9 @@ const WindowRenderer = (props: {
               node.title
             )
           ) : isLoading ? (
-            "Loading..."
+            "Loading…"
           ) : isSkipped ? null : (
-            "NOT FOUND"
+            "Not found"
           )
         }
         bodyContent={
@@ -478,46 +406,28 @@ const WindowRenderer = (props: {
                 sideBarRef={sideBarRef}
                 editorOnResizeRef={editorOnResizeRef}
               />
-              <NoteEditorSideReference>
-                <div ref={sideBarRef} />
-              </NoteEditorSideReference>
+              <div
+                ref={sideBarRef}
+                className="absolute top-1/4 left-full ml-3 w-[300px] rounded-lg border bg-background shadow-lg empty:hidden"
+              />
             </>
           ) : (
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                height: "100%",
-              }}
-            >
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
               {isLoading ? (
-                "Loading..."
+                "Loading…"
               ) : isSkipped ? (
-                <>
-                  <VStack>
-                    {viewerRole === "DM" ? (
-                      <>
-                        <Text>Open or create a new note</Text>
-                        <Box>
-                          <Button.Primary
-                            small
-                            onClick={() => {
-                              createNewNote();
-                            }}
-                          >
-                            <Icon.FilePlus boxSize="16px" />
-                            <span>Create new note</span>
-                          </Button.Primary>
-                        </Box>
-                      </>
-                    ) : (
-                      <Text>Open a note!</Text>
-                    )}
-                  </VStack>
-                </>
+                viewerRole === "DM" ? (
+                  <>
+                    <p>Open a note from the library or create a new one.</p>
+                    <Button size="sm" onClick={createNewNote}>
+                      <FilePlus /> Create new note
+                    </Button>
+                  </>
+                ) : (
+                  <p>Open a note from the library.</p>
+                )
               ) : (
-                "This note does no longer exist."
+                "This note no longer exists."
               )}
             </div>
           )
@@ -529,16 +439,13 @@ const WindowRenderer = (props: {
         }}
         sideBarContent={
           showLibrary ? (
-            <Flex height="100%" flexDirection="column">
-              <TokenInfoSideBar
-                windowId={props.windowId}
-                activeNoteId={props.noteId}
-              />
-            </Flex>
+            <TokenInfoSideBar
+              windowId={props.windowId}
+              activeNoteId={props.noteId}
+            />
           ) : null
         }
       />
-      {permissionPopUpNode}
     </WindowContext.Provider>
   );
 };

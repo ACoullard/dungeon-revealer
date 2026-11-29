@@ -9,6 +9,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/icon-button";
 import {
   Dialog,
   DialogContent,
@@ -388,17 +389,15 @@ const Item = (props: {
       <span className="truncate text-center text-sm">{item.title}</span>
       <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         {actions.map((action) => (
-          <Button
+          <IconButton
             key={action.label}
-            size="icon-sm"
+            label={action.label}
             variant="secondary"
             className="shadow-sm"
-            aria-label={action.label}
-            title={action.label}
             onClick={action.onClick}
           >
             {action.icon}
-          </Button>
+          </IconButton>
         ))}
       </div>
       {showLightboxImage ? (

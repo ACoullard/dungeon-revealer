@@ -133,6 +133,21 @@ test.describe("dm", () => {
     await capture(page, "dm-notes");
   });
 
+  test("note editor", async ({ page }) => {
+    await page.getByText("Notes", { exact: true }).first().click();
+    await page.getByRole("button", { name: goblinLairNote.title }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.locator(".monaco-editor").first()).toBeVisible();
+    await capture(page, "dm-note-editor");
+  });
+
+  test("note access", async ({ page }) => {
+    await page.getByText("Notes", { exact: true }).first().click();
+    await page.getByRole("button", { name: goblinLairNote.title }).click();
+    await page.getByRole("button", { name: "Edit access" }).click();
+    await capture(page, "dm-note-access");
+  });
+
   test("note search", async ({ page }) => {
     await page.keyboard.press("Control+Shift+F");
     await page.keyboard.type("goblin");

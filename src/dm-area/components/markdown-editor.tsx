@@ -25,6 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/icon-button";
 import { cn } from "@/lib/utils";
 import { sendRequest, ISendRequestTask } from "../../http-request";
 import { buildApiUrl } from "../../public-url";
@@ -439,20 +440,7 @@ const replaceRange = (
   return s.substring(0, start) + substitute + s.substring(end);
 };
 
-const ToolBarButton = ({
-  label,
-  className,
-  ...props
-}: React.ComponentProps<typeof Button> & { label: string }) => (
-  <Button
-    variant="ghost"
-    size="icon-sm"
-    aria-label={label}
-    title={label}
-    className={className}
-    {...props}
-  />
-);
+const ToolBarButton = IconButton;
 
 const ToolBarMenu = (props: {
   label: string;

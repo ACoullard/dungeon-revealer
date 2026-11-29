@@ -6,6 +6,7 @@ import createCache from "@emotion/cache";
 import { ChakraProvider } from "@chakra-ui/react";
 import { getUrlPrefix, buildUrl } from "./public-url";
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { chakraTheme } from "./chakra-compat";
 import { Modal } from "./modal";
 import * as UserStyleSheetOrchestrator from "./user-style-sheet-orchestrator";
@@ -60,8 +61,10 @@ const main = async () => {
           <ChakraProvider theme={chakraTheme} resetCSS={false}>
             <UserStyleSheetOrchestrator.Provider>
               <Modal.Provider>
-                {component}
-                <Toaster position="top-center" closeButton richColors />
+                <TooltipProvider delayDuration={300}>
+                  {component}
+                  <Toaster position="top-center" closeButton richColors />
+                </TooltipProvider>
               </Modal.Provider>
             </UserStyleSheetOrchestrator.Provider>
           </ChakraProvider>

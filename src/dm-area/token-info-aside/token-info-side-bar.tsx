@@ -1,5 +1,4 @@
 import * as React from "react";
-import * as ScrollableList from "../components/scrollable-list";
 import {
   graphql,
   useLazyLoadQuery,
@@ -8,18 +7,15 @@ import {
 } from "react-relay";
 import { ErrorBoundary } from "../../error-boundary";
 import { ConnectionHandler } from "relay-runtime";
+import { Search, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { IconButton } from "@/components/icon-button";
 import {
-  Input,
-  Box,
-  InputLeftElement,
-  InputGroup,
-  InputRightElement,
-  Button,
-  FormControl,
-  FormLabel,
-  Switch,
-} from "@chakra-ui/react";
-import * as Icon from "../../feather-icons";
+  SelectableList,
+  SelectableListItem,
+} from "@/components/selectable-list";
 import { tokenInfoSideBar_NotesFragment$key } from "./__generated__/tokenInfoSideBar_NotesFragment.graphql";
 import { tokenInfoSideBar_NotesQuery } from "./__generated__/tokenInfoSideBar_NotesQuery.graphql";
 import { useNoteWindowActions } from ".";
@@ -149,8 +145,7 @@ const TokenInfoSideBarRenderer = (props: {
 
   return (
     <>
-      <ScrollableList.List
-        style={{ marginTop: 0 }}
+      <SelectableList
         ref={elementRef}
         onScroll={() => {
           if (elementRef.current) {
@@ -165,33 +160,31 @@ const TokenInfoSideBarRenderer = (props: {
         }}
       >
         {data.notes.edges.map((edge) => (
-          <ScrollableList.ListItem key={edge.node.id}>
-            <ScrollableList.ListItemButton
-              isActive={props.activeNoteId === edge.node.documentId}
-              onClick={() => {
-                if (props.activeNoteId !== edge.node.documentId) {
-                  actions.showNoteInWindow(
-                    edge.node.documentId,
-                    props.windowId,
-                  );
-                }
-              }}
-            >
+          <SelectableListItem
+            key={edge.node.id}
+            isActive={props.activeNoteId === edge.node.documentId}
+            onClick={() => {
+              if (props.activeNoteId !== edge.node.documentId) {
+                actions.showNoteInWindow(edge.node.documentId, props.windowId);
+              }
+            }}
+          >
+            <span className="truncate">
               {edge.node.title || "<Untitled Note>"}
-            </ScrollableList.ListItemButton>
-          </ScrollableList.ListItem>
+            </span>
+          </SelectableListItem>
         ))}
-      </ScrollableList.List>
-      <FormControl display="flex" alignItems="center" padding="2">
-        <FormLabel htmlFor="show-entrypoints" mb="0">
-          Show all notes
-        </FormLabel>
+      </SelectableList>
+      <div className="flex items-center gap-2 border-t p-3">
         <Switch
-          id="show-entrypoints"
-          isChecked={props.showAll}
-          onChange={(ev) => props.setShowAll(ev.target.checked)}
+          id={`show-all-notes-${props.windowId}`}
+          checked={props.showAll}
+          onCheckedChange={props.setShowAll}
         />
-      </FormControl>
+        <Label htmlFor={`show-all-notes-${props.windowId}`}>
+          Show all notes
+        </Label>
+      </div>
     </>
   );
 };
@@ -256,22 +249,23 @@ const SearchResults = (props: {
     { fetchPolicy: "store-and-network" },
   );
   return (
-    <ScrollableList.List>
+    <SelectableList>
       {notesSearch.edges.map((edge) => (
-        <ScrollableList.ListItem key={edge.node.documentId}>
-          <ScrollableList.ListItemButton
-            isActive={props.activeNoteId === edge.node.documentId}
-            onClick={() => {
-              if (props.activeNoteId !== edge.node.documentId) {
-                actions.showNoteInWindow(edge.node.documentId, props.windowId);
-              }
-            }}
-          >
+        <SelectableListItem
+          key={edge.node.documentId}
+          isActive={props.activeNoteId === edge.node.documentId}
+          onClick={() => {
+            if (props.activeNoteId !== edge.node.documentId) {
+              actions.showNoteInWindow(edge.node.documentId, props.windowId);
+            }
+          }}
+        >
+          <span className="truncate">
             {edge.node.title || "<Untitled Note>"}
-          </ScrollableList.ListItemButton>
-        </ScrollableList.ListItem>
+          </span>
+        </SelectableListItem>
       ))}
-    </ScrollableList.List>
+    </SelectableList>
   );
 };
 
@@ -313,26 +307,28 @@ export const TokenInfoSideBar = (props: {
 
   return (
     <>
-      <Box padding="2" height="50px" borderBottom="1px solid lightgray">
-        <InputGroup size="sm">
-          <InputLeftElement
-            pointerEvents="none"
-            children={<Icon.Search stroke="gray" boxSize="16px" />}
-          />
+      <div className="flex h-12 shrink-0 items-center border-b px-2">
+        <div className="relative w-full">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label="Search notes"
             placeholder="Search Note"
+            className="h-8 px-8"
             value={filter}
             onChange={(ev) => setFilter(ev.target.value)}
           />
           {filter !== "" ? (
-            <InputRightElement width="3.5rem">
-              <Button h="1.5rem" size="xs" onClick={() => setFilter("")}>
-                Clear
-              </Button>
-            </InputRightElement>
+            <IconButton
+              label="Clear search"
+              size="icon-xs"
+              className="absolute top-1/2 right-1 -translate-y-1/2"
+              onClick={() => setFilter("")}
+            >
+              <X />
+            </IconButton>
           ) : null}
-        </InputGroup>
-      </Box>
+        </div>
+      </div>
       <ErrorBoundary fallback={null}>
         <React.Suspense fallback={null}>
           {searchedFilter !== "" ? (

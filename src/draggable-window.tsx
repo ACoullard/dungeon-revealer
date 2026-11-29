@@ -1,60 +1,14 @@
 import * as React from "react";
-import styled from "@emotion/styled";
 import { animated, useSpring } from "@react-spring/web";
 import { useDrag, useGesture } from "react-use-gesture";
-import { Tooltip } from "@chakra-ui/react";
-import * as Icon from "./feather-icons";
-import * as Button from "./button";
-
-const WindowContainer = styled(animated.div)<{ isSideBarVisible: boolean }>`
-  position: absolute;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-  border-radius: 8px;
-  background: white;
-  position: absolute;
-  z-index: 40;
-  user-select: text;
-  border-top-left-radius: ${(props) => (props.isSideBarVisible ? 0 : null)};
-  border-bottom-left-radius: ${(props) => (props.isSideBarVisible ? 0 : null)};
-`;
-
-const WindowHeader = styled.div`
-  height: 50px;
-  display: flex;
-  padding: 8px 12px;
-  border-bottom: 1px solid lightgray;
-  cursor: grab;
-  align-items: center;
-  justify-content: flex-end;
-`;
-
-const WindowBody = styled(animated.div)`
-  height: 400px;
-  width: 100%;
-  overflow: hidden;
-`;
-
-const WindowsResizeHandle = styled.button`
-  all: unset;
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  cursor: nwse-resize;
-  height: 15px;
-  width: 15px;
-`;
-
-const WindowSideBar = styled.div`
-  position: absolute;
-  top: 0;
-  transform: translateX(-249px);
-  max-width: 250px;
-  width: 100%;
-  background: white;
-  height: 100%;
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 8px;
-`;
+import { X } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { IconButton } from "@/components/icon-button";
+import { cn } from "@/lib/utils";
 
 const hasButtonParent = (el: any) => {
   let isButton = false;
@@ -67,6 +21,39 @@ const hasButtonParent = (el: any) => {
 };
 
 export type SetWidthHandler = (f: (width: number) => number) => void;
+
+export type WindowOption = {
+  title: string;
+  icon: React.ReactElement;
+  onClick?: (ev: React.MouseEvent) => void;
+  isDisabled?: boolean;
+  /** Content of a popover that the option opens. */
+  popover?: React.ReactNode;
+};
+
+const WindowOptionButton = (props: { option: WindowOption }) => {
+  const { option } = props;
+  const button = (
+    <IconButton
+      label={option.title}
+      onClick={option.onClick}
+      disabled={option.isDisabled}
+    >
+      {option.icon}
+    </IconButton>
+  );
+  if (!option.popover) {
+    return button;
+  }
+  return (
+    <Popover>
+      <PopoverTrigger asChild>{button}</PopoverTrigger>
+      <PopoverContent align="end" className="w-64">
+        {option.popover}
+      </PopoverContent>
+    </Popover>
+  );
+};
 
 export const DraggableWindow = ({
   headerContent,
@@ -86,16 +73,11 @@ export const DraggableWindow = ({
   onMouseDown?: React.ComponentProps<"div">["onMouseDown"];
   close: () => void;
   headerLeftContent?: React.ReactNode;
-  options?: {
-    title: string;
-    onClick: (ev: React.MouseEvent) => void;
-    icon: React.ReactElement;
-    isDisabled?: boolean;
-  }[];
+  options?: WindowOption[];
   onDidResize?: () => void;
   sideBarContent?: React.ReactElement | null | undefined;
   setWidthRef?: React.MutableRefObject<SetWidthHandler | null>;
-}): JSX.Element => {
+}): React.ReactElement => {
   const [props, api] = useSpring(() => ({
     x: window.innerWidth / 2 - 500 / 2,
     y: window.innerHeight / 4,
@@ -116,6 +98,7 @@ export const DraggableWindow = ({
   React.useEffect(() => () => onUnmountRef.current?.(), []);
 
   const windowHeaderRef = React.useRef<HTMLDivElement | null>(null);
+  const titleId = React.useId();
 
   const bind = useGesture({
     onDrag: ({
@@ -176,67 +159,62 @@ export const DraggableWindow = ({
   );
 
   return (
-    <WindowContainer
-      isSideBarVisible={sideBarContent != null}
+    <animated.div
+      role="dialog"
+      aria-labelledby={titleId}
+      className={cn(
+        "absolute top-0 left-0 z-40 rounded-lg border bg-background shadow-lg select-text",
+        sideBarContent != null && "rounded-l-none",
+      )}
       onKeyDown={onKeyDown}
       onMouseDown={onMouseDown}
       onContextMenu={(ev) => {
         ev.stopPropagation();
       }}
       style={{
-        top: 0,
-        left: 0,
         x: props.x,
         y: props.y,
         width: props.width,
       }}
     >
-      <WindowHeader {...bind()} ref={windowHeaderRef}>
+      <div
+        {...bind()}
+        ref={windowHeaderRef}
+        className="flex h-12 cursor-grab items-center gap-1 border-b px-2"
+      >
         {headerLeftContent ? (
-          <div style={{ flexShrink: 0 }}>{headerLeftContent}</div>
+          <div className="flex shrink-0 items-center">{headerLeftContent}</div>
         ) : null}
         <div
-          style={{
-            fontWeight: "bold",
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            marginLeft: 4,
-            marginRight: 4,
-            width: "100%",
-          }}
+          id={titleId}
+          className="mx-1 min-w-0 flex-1 truncate font-semibold"
         >
           {headerContent}
         </div>
         {options.map((option) => (
-          <div style={{ marginRight: 4 }} key={option.title}>
-            <Tooltip label={option.title}>
-              <Button.Tertiary
-                small
-                iconOnly
-                onClick={option.onClick}
-                disabled={option.isDisabled}
-              >
-                {option.icon}
-              </Button.Tertiary>
-            </Tooltip>
-          </div>
+          <WindowOptionButton key={option.title} option={option} />
         ))}
-        <div style={{ marginRight: 0 }}>
-          <Button.Tertiary small iconOnly onClick={close} title="Close">
-            <Icon.X boxSize="16px" />
-          </Button.Tertiary>
-        </div>
-      </WindowHeader>
-      <WindowBody
-        style={{
-          height: props.height,
-        }}
+        <IconButton label="Close" onClick={close}>
+          <X />
+        </IconButton>
+      </div>
+      <animated.div
+        className="w-full overflow-hidden"
+        style={{ height: props.height }}
       >
         {bodyContent}
-      </WindowBody>
-      <WindowsResizeHandle {...dimensionDragBind()} />
-      {sideBarContent ? <WindowSideBar>{sideBarContent}</WindowSideBar> : null}
-    </WindowContainer>
+      </animated.div>
+      <button
+        type="button"
+        aria-label="Resize window"
+        className="absolute right-0 bottom-0 size-4 cursor-nwse-resize"
+        {...dimensionDragBind()}
+      />
+      {sideBarContent ? (
+        <div className="absolute top-[-1px] bottom-[-1px] left-0 flex w-[250px] -translate-x-full flex-col rounded-l-lg border bg-background">
+          {sideBarContent}
+        </div>
+      ) : null}
+    </animated.div>
   );
 };
