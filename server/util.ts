@@ -5,19 +5,6 @@ import { randomUUID } from "crypto";
 import once from "lodash/once";
 import * as express from "express";
 
-/**
- * Helper function for retrieving the correct data directory.
- * In the bundled pkg "binary" we use the execPath.
- */
-export const getDefaultDataDirectory = () => {
-  const isCaxa = process.argv.includes("--caxa");
-  if (isCaxa) {
-    return path.resolve(process.cwd(), "data");
-  } else {
-    return path.resolve(__dirname, "..", "data");
-  }
-};
-
 export const getTmpDirectory = once(() => fs.realpathSync(os.tmpdir()));
 
 export const getTmpFile = (extension = "") =>

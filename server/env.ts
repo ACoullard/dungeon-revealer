@@ -1,5 +1,4 @@
 import path from "path";
-import { getDefaultDataDirectory } from "./util";
 import * as VERSION from "./version";
 
 export const getEnv = (env: NodeJS.ProcessEnv) => {
@@ -9,7 +8,8 @@ export const getEnv = (env: NodeJS.ProcessEnv) => {
   const HOST = env.HOST ?? "0.0.0.0";
   const PC_PASSWORD = env.PC_PASSWORD ?? null;
   const DM_PASSWORD = env.DM_PASSWORD ?? null;
-  const DATA_DIRECTORY = env.DATA_DIRECTORY ?? getDefaultDataDirectory();
+  const DATA_DIRECTORY =
+    env.DATA_DIRECTORY ?? path.resolve(__dirname, "..", "data");
 
   return {
     DATA_DIRECTORY,

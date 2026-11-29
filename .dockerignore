@@ -1,9 +1,13 @@
 node_modules
 npm-debug.log
 data/
-bin/dungeon-revealer-*
-docker-cache
-arm-compile.Dockerfile
+build/
+server-build/
+public/monaco-editor/
+test-results/
+playwright-report/
+.screens/
+.playwright-mcp/
 Dockerfile
 .github/
 docs/

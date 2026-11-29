@@ -1,37 +1,34 @@
-FROM node:24 AS dependency-builder
+# The build output is platform independent, so it is built once on the build platform.
+FROM --platform=$BUILDPLATFORM node:24 AS application-builder
 
 WORKDIR /usr/src/build
 
-COPY . .
-
+COPY package.json package-lock.json ./
+COPY patches ./patches
 RUN npm ci
 
+COPY . .
+RUN npm run build
 
-FROM dependency-builder AS application-builder
 
-ARG SKIP_BUILD
+# Production dependencies contain native modules (sharp), so they are installed for the target platform.
+FROM node:24-slim AS production-dependencies
 
-RUN if [ "$SKIP_BUILD" = "true" ]; then echo "SKIP BUILD"; else npm run build; fi
+WORKDIR /usr/src/build
 
-FROM dependency-builder AS production-dependency-builder
-
-# then we remove all dependencies we no longer need
-RUN npm prune --omit=dev
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
 
 
 FROM node:24-slim AS final
 
-# Create app directory
 WORKDIR /usr/src/app
 
-# Copy app source
-COPY --from=application-builder /usr/src/build/build /usr/src/app/build
-COPY --from=application-builder /usr/src/build/server-build /usr/src/app/server-build
-COPY --from=production-dependency-builder /usr/src/build/node_modules /usr/src/app/node_modules
-COPY --from=production-dependency-builder  /usr/src/build/package.json /usr/src/app/package.json
-COPY --from=production-dependency-builder  /usr/src/build/package-lock.json /usr/src/app/package-lock.json
+COPY --from=application-builder /usr/src/build/build ./build
+COPY --from=application-builder /usr/src/build/server-build ./server-build
+COPY --from=production-dependencies /usr/src/build/node_modules ./node_modules
+COPY package.json package-lock.json ./
 
-ARG NODE_ENV="production"
 ENV NODE_ENV="production"
 
 EXPOSE 3000
