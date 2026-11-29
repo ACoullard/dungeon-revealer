@@ -112,6 +112,7 @@ const GraphQLMapTokenAddManyTokenInput = t.inputObjectType({
     isMovableByPlayers: t.arg(t.Boolean),
     isLocked: t.arg(t.Boolean),
     tokenImageId: t.arg(t.ID),
+    notes: t.arg(t.String),
   }),
 });
 

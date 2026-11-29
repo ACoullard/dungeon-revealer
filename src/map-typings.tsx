@@ -22,6 +22,7 @@ export type MapTokenEntity = {
     id: string;
   };
   tokenImageId: string | null;
+  notes: string;
 };
 
 export type MapEntity = {

@@ -363,6 +363,7 @@ export class Maps {
       type?: "entity" | null;
       tokenImageId?: null | string;
       rotation?: number | null;
+      notes?: string | null;
     }>,
   ) {
     return await this._processTask<{ tokens: Array<any> }>(
@@ -388,7 +389,7 @@ export class Maps {
             type: props.type ?? "entity",
             tokenImageId: props.tokenImageId ?? null,
             rotation: props.rotation ?? 0,
-            notes: "",
+            notes: props.notes ?? "",
           };
 
           newTokens.push(token);

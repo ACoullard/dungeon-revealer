@@ -42,6 +42,7 @@ const MapFragment = graphql`
         id
       }
       referenceId
+      notes
     }
   }
 `;
@@ -67,6 +68,7 @@ export const useMapTokenActions = (mapKey: mapTokenActions_MapFragment$key) => {
           tokens.add({
             ...token,
             tokenImageId: token.tokenImage?.id ?? null,
+            notes: token.notes ?? "",
             reference: token.referenceId
               ? { id: token.referenceId, type: "note" }
               : null,
@@ -102,6 +104,7 @@ export const useMapTokenActions = (mapKey: mapTokenActions_MapFragment$key) => {
           isMovableByPlayers: token.isMovableByPlayers,
           isLocked: token.isLocked,
           tokenImageId: token.tokenImageId,
+          notes: token.notes,
         });
       }
       mapTokenAddMany({

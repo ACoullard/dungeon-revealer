@@ -182,6 +182,18 @@ describe("Maps", () => {
     expect(goblin).toMatchObject({ label: "Goblin", notes: "HP 7/12" });
   });
 
+  it("stores the notes of added tokens", async () => {
+    await createMaps().addTokens(mapA, [
+      { label: "Copy", notes: "HP 3/12" },
+      { label: "Blank" },
+    ]);
+    const tokens = createMaps().get(mapA)!.tokens;
+    expect(tokens.find((token) => token.label === "Copy")?.notes).toBe(
+      "HP 3/12",
+    );
+    expect(tokens.find((token) => token.label === "Blank")?.notes).toBe("");
+  });
+
   it("removes hidden tokens and notes from the player view of a map", async () => {
     const maps = createMaps();
     await maps.updateToken(mapA, goblinToken, { notes: "HP 7/12" });

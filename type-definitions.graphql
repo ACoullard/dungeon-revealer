@@ -690,6 +690,7 @@ input MapTokenAddManyTokenInput {
   isMovableByPlayers: Boolean
   isLocked: Boolean
   tokenImageId: ID
+  notes: String
 }
 
 type MapImageRequestUploadResult {

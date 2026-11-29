@@ -70,6 +70,7 @@ export const addManyMapToken = async (
       isVisibleForPlayers?: boolean | null;
       isMovableByPlayers?: boolean | null;
       tokenImageId?: null | string;
+      notes?: null | string;
     }>;
   },
 ) => {
