@@ -6,74 +6,38 @@ import {
   useMutation,
   usePaginationFragment,
 } from "react-relay";
+import { ConnectionHandler } from "relay-runtime";
+import { Check, MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { ErrorBoundary } from "../error-boundary";
 import { useAsyncMutation } from "../relay-utilities";
-import { ConnectionHandler } from "relay-runtime";
-import { Modal, ModalDialogSize } from "../modal";
-import * as Icon from "../feather-icons";
-import { Input, InputGroup } from "../input";
-import * as Button from "../button";
-import * as ScrollableList from "./components/scrollable-list";
 import { generateSHA256FileHash } from "../crypto";
 import { useSelectFileDialog } from "../hooks/use-select-file-dialog";
+import { useConfirmationDialog } from "../hooks/use-confirmation-dialog";
+import { useInvokeOnScrollEnd } from "../hooks/use-invoke-on-scroll-end";
 import { selectMapModal_MapsQuery } from "./__generated__/selectMapModal_MapsQuery.graphql";
 import { selectMapModal_MapCreateMutation } from "./__generated__/selectMapModal_MapCreateMutation.graphql";
 import { selectMapModal_MapImageRequestUploadMutation } from "./__generated__/selectMapModal_MapImageRequestUploadMutation.graphql";
 import { selectMapModal_MapDeleteMutation } from "./__generated__/selectMapModal_MapDeleteMutation.graphql";
 import { selectMapModal_MapUpdateTitleMutation } from "./__generated__/selectMapModal_MapUpdateTitleMutation.graphql";
 import { selectMapModal_MapList_MapsFragment$key } from "./__generated__/selectMapModal_MapList_MapsFragment.graphql";
-import { useInvokeOnScrollEnd } from "../hooks/use-invoke-on-scroll-end";
 import { selectMapModal_ActiveMap_MapFragment$key } from "./__generated__/selectMapModal_ActiveMap_MapFragment.graphql";
 import { selectMapModal_ActiveMapQuery } from "./__generated__/selectMapModal_ActiveMapQuery.graphql";
 
-type CreateNewMapButtonProps = {
-  children: React.ReactChild;
-  onSelectFile: (file: File) => void;
-} & Pick<
-  React.ComponentProps<typeof Button.Primary>,
-  "tabIndex" | "fullWidth" | "big"
->;
-
-const CreateNewMapButton = ({
-  onSelectFile,
-  children,
-  ...props
-}: CreateNewMapButtonProps) => {
-  const [reactTreeNode, showFileDialog] = useSelectFileDialog(onSelectFile);
-  return (
-    <>
-      <Button.Primary {...props} onClick={showFileDialog}>
-        {children}
-      </Button.Primary>
-      {reactTreeNode}
-    </>
-  );
-};
-enum ModalType {
-  EDIT_TITLE = "EDIT_TITLE",
-  DELETE_MAP = "DELETE_MAP",
-  CREATE_MAP = "CREATE_MAP",
-}
-
 type ModalStates =
-  | {
-      type: ModalType.CREATE_MAP;
-      data: {
-        file: File;
-      };
-    }
-  | {
-      type: ModalType.DELETE_MAP;
-      data: {
-        mapId: string;
-      };
-    }
-  | {
-      type: ModalType.EDIT_TITLE;
-      data: {
-        mapId: string;
-      };
-    };
+  | { type: "CREATE_MAP"; file: File }
+  | { type: "EDIT_TITLE"; mapId: string; title: string };
 
 type SelectMapModalProps = {
   closeModal: () => void;
@@ -158,6 +122,22 @@ const SelectMapModal_MapList_MapsFragment = graphql`
   }
 `;
 
+const CreateNewMapButton = (props: {
+  onSelectFile: (file: File) => void;
+}): React.ReactElement => {
+  const [reactTreeNode, showFileDialog] = useSelectFileDialog(
+    props.onSelectFile,
+  );
+  return (
+    <>
+      <Button className="w-full" onClick={showFileDialog}>
+        <Plus /> Create New Map
+      </Button>
+      {reactTreeNode}
+    </>
+  );
+};
+
 const MapList = (props: {
   activeMapId: string | null;
   liveMapId: string | null;
@@ -180,22 +160,34 @@ const MapList = (props: {
   React.useEffect(() => props.reportMapsConnectionId(data.maps.__id));
 
   return (
-    <ScrollableList.List onScroll={onScroll}>
+    <ul
+      className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
+      onScroll={onScroll}
+    >
       {data.maps.edges.map((item) => (
-        <ScrollableList.ListItem key={item.node.id}>
-          <ScrollableList.ListItemButton
-            tabIndex={1}
-            isActive={item.node.id === props.activeMapId}
+        <li key={item.node.id}>
+          <button
+            type="button"
+            aria-current={item.node.id === props.activeMapId}
+            className={cn(
+              "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              item.node.id === props.activeMapId &&
+                "bg-accent font-medium text-accent-foreground",
+            )}
             onClick={() => {
               props.setActiveMapId(item.node.id);
             }}
           >
-            {item.node.title}{" "}
-            {item.node.id === props.liveMapId ? "(live)" : null}
-          </ScrollableList.ListItemButton>
-        </ScrollableList.ListItem>
+            <span className="truncate">{item.node.title}</span>
+            {item.node.id === props.liveMapId ? (
+              <span className="ml-auto shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                Live
+              </span>
+            ) : null}
+          </button>
+        </li>
       ))}
-    </ScrollableList.List>
+    </ul>
   );
 };
 
@@ -211,92 +203,61 @@ const ActiveMap = (props: {
   activeMap: selectMapModal_ActiveMap_MapFragment$key;
   setModalState: React.Dispatch<React.SetStateAction<ModalStates | null>>;
   setLoadedMapId: (loadedMapId: string) => void;
+  deleteMap: (mapId: string) => void;
 }): React.ReactElement => {
   const activeMap = useFragment(
     SelectMapModal_ActiveMap_MapFragment,
     props.activeMap,
   );
+  const [confirmationDialog, showConfirmationDialog] = useConfirmationDialog();
 
   return (
-    <Modal.Content>
-      <div
-        style={{
-          display: "flex",
-          paddingLeft: 16,
-          paddingRight: 16,
-          paddingTop: 8,
-          paddingBottom: 16,
-          alignItems: "center",
-        }}
-      >
-        <h3
-          style={{
-            margin: `0.5rem 16px 0.5rem 0`,
-            overflow: "hidden",
-            whiteSpace: "nowrap",
-            textOverflow: "ellipsis",
-          }}
-        >
-          {activeMap.title}
-        </h3>
-        <Button.Tertiary
-          iconOnly
-          small
+    <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex items-center gap-1 border-b px-4 py-2">
+        <h3 className="truncate font-medium">{activeMap.title}</h3>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Rename map"
           onClick={() => {
             props.setModalState({
-              type: ModalType.EDIT_TITLE,
-              data: { mapId: activeMap.id },
+              type: "EDIT_TITLE",
+              mapId: activeMap.id,
+              title: activeMap.title,
             });
           }}
         >
-          <Icon.Edit boxSize="16px" />
-        </Button.Tertiary>
+          <Pencil />
+        </Button>
       </div>
-      <div
-        style={{
-          height: "100%",
-          width: "100%",
-          overflowY: "scroll",
-        }}
-      >
-        <img src={activeMap.mapImageUrl} style={{ width: "100%" }} />
+      <div className="min-h-0 flex-1 overflow-y-auto bg-muted">
+        <img src={activeMap.mapImageUrl} alt="" className="w-full" />
       </div>
-      <div
-        style={{
-          display: "flex",
-          paddingLeft: 16,
-          paddingRight: 16,
-          paddingTop: 20,
-          paddingBottom: 16,
-        }}
-      >
-        <div>
-          <Button.Tertiary
-            tabIndex={2}
-            onClick={() => {
-              props.setModalState({
-                type: ModalType.DELETE_MAP,
-                data: { mapId: activeMap.id },
-              });
-            }}
-          >
-            <Icon.Trash boxSize="20px" />
-            <span>Delete</span>
-          </Button.Tertiary>
-        </div>
-        <div style={{ marginLeft: "auto" }}>
-          <Button.Primary
-            tabIndex={1}
-            onClick={() => {
-              props.setLoadedMapId(activeMap.id);
-            }}
-          >
-            <Icon.Check boxSize="20px" />
-            <span>Load Map</span>
-          </Button.Primary>
-        </div>
+      <div className="flex items-center justify-between border-t p-4">
+        <Button
+          variant="ghost"
+          className="text-destructive hover:text-destructive"
+          onClick={() => {
+            showConfirmationDialog({
+              header: "Delete Map",
+              body: `Do you really want to delete "${activeMap.title}"?`,
+              confirmButtonText: "Delete",
+              onConfirm: () => props.deleteMap(activeMap.id),
+            });
+          }}
+        >
+          <Trash2 /> Delete
+        </Button>
+        <Button
+          onClick={() => {
+            props.setLoadedMapId(activeMap.id);
+          }}
+        >
+          <Check /> Load Map
+        </Button>
       </div>
-    </Modal.Content>
+      {confirmationDialog}
+    </div>
   );
 };
 
@@ -361,64 +322,123 @@ export const SelectMapModal = ({
     SelectMapModal_MapUpdateTitleMutation,
   );
 
-  const onChangeFilter = React.useCallback(
-    (ev: React.ChangeEvent<HTMLInputElement>) => {
-      setFilterValue(ev.target.value);
-    },
-    [setFilterValue],
-  );
-
   // TODO: find a better way of propagating the inner relay id to his level :)
   const mapsConnectionIdRef = React.useRef("");
 
-  const beforeCreateMap = React.useCallback((file: File) => {
-    setModalState({ type: ModalType.CREATE_MAP, data: { file } });
-  }, []);
+  const deleteMap = (mapId: string) => {
+    mapDelete({
+      variables: { input: { mapId } },
+      updater: (store) => {
+        const mapsConnection = store.get(mapsConnectionIdRef.current);
+        if (mapsConnection == null) {
+          return;
+        }
+        ConnectionHandler.deleteNode(mapsConnection, mapId);
+      },
+      onCompleted: () => {
+        setActiveMapId((activeMapId) =>
+          activeMapId === mapId ? null : activeMapId,
+        );
+      },
+    });
+  };
 
-  const closeIfPossible = React.useCallback(() => {
-    if (!canClose) {
-      return;
+  const createMap = async (file: File, title: string) => {
+    const hash = await generateSHA256FileHash(file);
+    // 1. request file upload
+    const result = await mapImageRequestUpload({
+      variables: {
+        input: {
+          sha256: hash,
+          extension: file.name.split(".").pop() ?? "",
+        },
+      },
+    });
+
+    // 2. upload file
+    const uploadResponse = await fetch(result.mapImageRequestUpload.uploadUrl, {
+      method: "PUT",
+      body: file,
+    });
+
+    if (uploadResponse.status !== 200) {
+      const body = await uploadResponse.text();
+      throw new Error(
+        `Received invalid response code: ${uploadResponse.status}\n\n${body}`,
+      );
     }
-    closeModal();
-  }, [closeModal, canClose]);
+
+    // 3. create map
+    const created = await mapCreate({
+      variables: {
+        input: {
+          title,
+          mapImageUploadId: result.mapImageRequestUpload.id,
+        },
+      },
+      updater: (store, result) => {
+        if (result?.mapCreate.__typename !== "MapCreateSuccess") {
+          return;
+        }
+
+        const mapsConnection = store.get(mapsConnectionIdRef.current);
+        if (mapsConnection == null) {
+          return;
+        }
+
+        const createdMap = store.get(result.mapCreate.createdMap.id);
+
+        if (createdMap == null) {
+          return;
+        }
+
+        const edge = ConnectionHandler.createEdge(
+          store,
+          mapsConnection,
+          createdMap,
+          "Map",
+        );
+
+        ConnectionHandler.insertEdgeAfter(mapsConnection, edge);
+      },
+    });
+    if (created.mapCreate.__typename === "MapCreateSuccess") {
+      setActiveMapId(created.mapCreate.createdMap.id);
+    }
+  };
 
   return (
     <>
-      <Modal onClickOutside={closeIfPossible} onPressEscape={closeIfPossible}>
-        <Modal.Dialog>
-          <Modal.Header>
-            <Modal.Heading2>
-              <Icon.Map boxSize="28px" /> Map Library
-            </Modal.Heading2>
-            <div style={{ flex: 1, textAlign: "right" }}>
-              {canClose ? (
-                <Button.Tertiary
-                  tabIndex={1}
-                  style={{ marginLeft: 8 }}
-                  onClick={closeModal}
-                >
-                  Close
-                </Button.Tertiary>
-              ) : null}
-            </div>
-          </Modal.Header>
-          <Modal.Body style={{ display: "flex", height: "80vh" }} noPadding>
-            <Modal.Aside>
-              <div
-                style={{
-                  paddingLeft: 12,
-                  paddingRight: 12,
-                  paddingTop: 10,
-                  paddingBottom: 10,
-                }}
-              >
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open && canClose) {
+            closeModal();
+          }
+        }}
+      >
+        <DialogContent
+          showCloseButton={canClose}
+          className="flex h-[80vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+        >
+          <DialogHeader className="border-b px-6 py-4">
+            <DialogTitle className="flex items-center gap-2 text-xl">
+              <MapIcon className="size-5" /> Map Library
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Select a map to load, or create a new one.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex min-h-0 flex-1">
+            <div className="flex w-72 shrink-0 flex-col gap-2 border-r py-3">
+              <div className="px-3">
                 <Input
-                  tabIndex={1}
+                  aria-label="Filter maps"
                   placeholder="Filter"
                   value={filter}
-                  onChange={onChangeFilter}
+                  onChange={(ev) => setFilterValue(ev.target.value)}
                   onKeyDown={(ev) => {
-                    if (ev.keyCode === 27 && filter !== "") {
+                    if (ev.key === "Escape" && filter !== "") {
                       ev.stopPropagation();
                       setFilterValue("");
                     }
@@ -426,7 +446,7 @@ export const SelectMapModal = ({
                 />
               </div>
               <ErrorBoundary fallback={null}>
-                <React.Suspense fallback={null}>
+                <React.Suspense fallback={<div className="flex-1" />}>
                   <MapListQueryRenderer
                     activeMapId={activeMapId}
                     liveMapId={liveMapId}
@@ -438,21 +458,14 @@ export const SelectMapModal = ({
                   />
                 </React.Suspense>
               </ErrorBoundary>
-
-              <Modal.Footer>
+              <div className="border-t px-3 pt-3">
                 <CreateNewMapButton
-                  tabIndex={1}
-                  fullWidth
                   onSelectFile={(file) => {
-                    beforeCreateMap(file);
+                    setModalState({ type: "CREATE_MAP", file });
                   }}
-                >
-                  <>
-                    <Icon.Plus boxSize="20px" /> <span>Create New Map</span>
-                  </>
-                </CreateNewMapButton>
-              </Modal.Footer>
-            </Modal.Aside>
+                />
+              </div>
+            </div>
             {activeMapId ? (
               <ErrorBoundary fallback={null}>
                 <React.Suspense fallback={null}>
@@ -460,134 +473,45 @@ export const SelectMapModal = ({
                     activeMapId={activeMapId}
                     setLoadedMapId={setLoadedMapId}
                     setModalState={setModalState}
+                    deleteMap={deleteMap}
                   />
                 </React.Suspense>
               </ErrorBoundary>
-            ) : null}
-          </Modal.Body>
-        </Modal.Dialog>
-      </Modal>
-      {modalState ? (
-        modalState.type === ModalType.EDIT_TITLE ? (
-          <ChangeMapTitleModal
-            closeModal={() => setModalState(null)}
-            updateMapTitle={(newTitle) =>
-              mapUpdateTitle({
-                variables: {
-                  input: {
-                    mapId: modalState.data.mapId,
-                    newTitle,
-                  },
+            ) : (
+              <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+                Select a map from the list.
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      {modalState?.type === "EDIT_TITLE" ? (
+        <MapTitleDialog
+          title="Rename Map"
+          submitLabel="Rename"
+          initialValue={modalState.title}
+          close={() => setModalState(null)}
+          submit={(newTitle) =>
+            mapUpdateTitle({
+              variables: {
+                input: {
+                  mapId: modalState.mapId,
+                  newTitle,
                 },
-              })
-            }
-          />
-        ) : modalState.type === ModalType.DELETE_MAP ? (
-          <DeleteMapModal
-            closeModal={() => setModalState(null)}
-            deleteMap={() => {
-              const mapId = modalState.data.mapId;
-              mapDelete({
-                variables: {
-                  input: {
-                    mapId,
-                  },
-                },
-                updater: (store) => {
-                  const mapsConnection = store.get(mapsConnectionIdRef.current);
-                  if (mapsConnection == null) {
-                    return;
-                  }
-                  ConnectionHandler.deleteNode(mapsConnection, mapId);
-                },
-                onCompleted: () => {
-                  setModalState(null);
-                  setActiveMapId((activeMapId) =>
-                    activeMapId === mapId ? null : activeMapId,
-                  );
-                },
-              });
-            }}
-          />
-        ) : modalState.type === ModalType.CREATE_MAP ? (
-          <CreateNewMapModal
-            closeModal={() => {
-              setModalState(null);
-            }}
-            file={modalState.data.file}
-            createMap={async (title) => {
-              const hash = await generateSHA256FileHash(modalState.data.file);
-              // 1. request file upload
-              const result = await mapImageRequestUpload({
-                variables: {
-                  input: {
-                    sha256: hash,
-                    extension: modalState.data.file.name.split(".").pop() ?? "",
-                  },
-                },
-              });
-
-              // 2. upload file
-              const uploadResponse = await fetch(
-                result.mapImageRequestUpload.uploadUrl,
-                {
-                  method: "PUT",
-                  body: modalState.data.file,
-                },
-              );
-
-              if (uploadResponse.status !== 200) {
-                const body = await uploadResponse.text();
-                throw new Error(
-                  "Received invalid response code: " +
-                    uploadResponse.status +
-                    "\n\n" +
-                    body,
-                );
-              }
-
-              // 3. create map
-              const created = await mapCreate({
-                variables: {
-                  input: {
-                    title,
-                    mapImageUploadId: result.mapImageRequestUpload.id,
-                  },
-                },
-                updater: (store, result) => {
-                  if (result?.mapCreate.__typename !== "MapCreateSuccess") {
-                    return;
-                  }
-
-                  const mapsConnection = store.get(mapsConnectionIdRef.current);
-                  if (mapsConnection == null) {
-                    return;
-                  }
-
-                  const createdMap = store.get(result.mapCreate.createdMap.id);
-
-                  if (createdMap == null) {
-                    return;
-                  }
-
-                  const edge = ConnectionHandler.createEdge(
-                    store,
-                    mapsConnection,
-                    createdMap,
-                    "Map",
-                  );
-
-                  ConnectionHandler.insertEdgeAfter(mapsConnection, edge);
-                },
-              });
-              if (created.mapCreate.__typename === "MapCreateSuccess") {
-                setActiveMapId(created.mapCreate.createdMap.id);
-              }
-
-              setModalState(null);
-            }}
-          />
-        ) : null
+              },
+            })
+          }
+        />
+      ) : modalState?.type === "CREATE_MAP" ? (
+        <MapTitleDialog
+          title="Create New Map"
+          submitLabel="Create Map"
+          initialValue={extractDefaultTitleFromFileName(modalState.file.name)}
+          close={() => setModalState(null)}
+          submit={(title) => {
+            createMap(modalState.file, title).catch(console.error);
+          }}
+        />
       ) : null}
     </>
   );
@@ -600,167 +524,66 @@ const extractDefaultTitleFromFileName = (fileName: string) => {
   return parts.join(".");
 };
 
-const CreateNewMapModal = ({
-  closeModal,
-  file,
-  createMap,
-}: {
-  closeModal: () => void;
-  file: File;
-  createMap: (title: string) => void;
+const MapTitleDialog = (props: {
+  title: string;
+  submitLabel: string;
+  initialValue: string;
+  close: () => void;
+  submit: (title: string) => void;
 }): React.ReactElement => {
-  const [inputValue, setInputValue] = React.useState(() =>
-    extractDefaultTitleFromFileName(file.name),
-  );
-  const [error, setError] = React.useState<string | null>("");
-
-  const onChangeInputValue = React.useCallback(
-    (ev: React.ChangeEvent<HTMLInputElement>) => {
-      setInputValue(ev.target.value);
-      setError(null);
-    },
-    [setInputValue, setError],
-  );
-
-  return (
-    <Modal onClickOutside={closeModal} onPressEscape={closeModal}>
-      <Modal.Dialog size={ModalDialogSize.SMALL}>
-        <Modal.Header>
-          <Modal.Heading3>Create new Map</Modal.Heading3>
-        </Modal.Header>
-        <Modal.Body>
-          <InputGroup
-            autoFocus
-            placeholder="Map title"
-            value={inputValue}
-            onChange={onChangeInputValue}
-            error={error}
-          />
-        </Modal.Body>
-        <Modal.Footer>
-          <Modal.Actions>
-            <Modal.ActionGroup>
-              <div>
-                <Button.Tertiary onClick={closeModal} type="button">
-                  Abort
-                </Button.Tertiary>
-              </div>
-              <div>
-                <Button.Primary
-                  type="submit"
-                  onClick={() => {
-                    if (inputValue.trim().length === 0) {
-                      setError("Please enter a map name.");
-                      return;
-                    }
-                    createMap(inputValue);
-                    closeModal();
-                  }}
-                >
-                  Create Map
-                </Button.Primary>
-              </div>
-            </Modal.ActionGroup>
-          </Modal.Actions>
-        </Modal.Footer>
-      </Modal.Dialog>
-    </Modal>
-  );
-};
-
-const ChangeMapTitleModal: React.FC<
-  React.PropsWithChildren<{
-    closeModal: () => void;
-    updateMapTitle: (newTitle: string) => void;
-  }>
-> = ({ closeModal, updateMapTitle: updateMap }): React.ReactElement => {
-  const [inputValue, setInputValue] = React.useState("");
+  const [value, setValue] = React.useState(props.initialValue);
   const [error, setError] = React.useState<string | null>(null);
-  const onChangeInputValue = React.useCallback(
-    (ev: React.ChangeEvent<HTMLInputElement>) => {
-      setInputValue(ev.target.value);
-    },
-    [setInputValue],
-  );
-  const submit = React.useCallback(() => {
-    if (inputValue.trim().length === 0) {
-      setError("Please enter a map name.");
-      return;
-    }
-    updateMap(inputValue);
-    closeModal();
-  }, [inputValue, closeModal, updateMap, setError]);
 
   return (
-    <Modal onClickOutside={closeModal} onPressEscape={closeModal}>
-      <Modal.Dialog size={ModalDialogSize.SMALL} onSubmit={submit}>
-        <Modal.Header>
-          <Modal.Heading3>Change Title</Modal.Heading3>
-        </Modal.Header>
-
-        <Modal.Body>
-          <InputGroup
-            autoFocus
-            placeholder="New Map title"
-            value={inputValue}
-            onChange={onChangeInputValue}
-            error={error}
-          />
-        </Modal.Body>
-        <Modal.Footer>
-          <Modal.Actions>
-            <Modal.ActionGroup>
-              <div>
-                <Button.Tertiary type="button" onClick={closeModal}>
-                  Abort
-                </Button.Tertiary>
-              </div>
-              <div>
-                <Button.Primary type="submit">Change Map Title</Button.Primary>
-              </div>
-            </Modal.ActionGroup>
-          </Modal.Actions>
-        </Modal.Footer>
-      </Modal.Dialog>
-    </Modal>
-  );
-};
-
-const DeleteMapModal: React.FC<
-  React.PropsWithChildren<{
-    closeModal: () => void;
-    deleteMap: () => void;
-  }>
-> = ({ closeModal, deleteMap }): React.ReactElement => {
-  return (
-    <Modal onClickOutside={closeModal} onPressEscape={closeModal}>
-      <Modal.Dialog size={ModalDialogSize.SMALL}>
-        <Modal.Header>
-          <Modal.Heading3>Delete Map</Modal.Heading3>
-        </Modal.Header>
-        <Modal.Body>Do you really want to delete this map?</Modal.Body>
-        <Modal.Footer>
-          <Modal.Actions>
-            <Modal.ActionGroup>
-              <div>
-                <Button.Tertiary type="submit" onClick={closeModal}>
-                  Abort
-                </Button.Tertiary>
-              </div>
-              <div>
-                <Button.Primary
-                  type="button"
-                  onClick={() => {
-                    deleteMap();
-                  }}
-                >
-                  Delete
-                </Button.Primary>
-              </div>
-            </Modal.ActionGroup>
-          </Modal.Actions>
-        </Modal.Footer>
-      </Modal.Dialog>
-    </Modal>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          props.close();
+        }
+      }}
+    >
+      <DialogContent>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            if (value.trim().length === 0) {
+              setError("Please enter a map title.");
+              return;
+            }
+            props.submit(value);
+            props.close();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{props.title}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Enter a title for the map.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="map-title">Title</Label>
+            <Input
+              id="map-title"
+              autoFocus
+              value={value}
+              aria-invalid={error !== null}
+              onChange={(ev) => {
+                setValue(ev.target.value);
+                setError(null);
+              }}
+            />
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={props.close}>
+              Cancel
+            </Button>
+            <Button type="submit">{props.submitLabel}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 };

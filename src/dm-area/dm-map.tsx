@@ -513,6 +513,13 @@ const activeDmMapToolIdModel: PersistedStateModel<
     ),
 };
 
+const isTypingTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT");
+
 const MapPingMutation = graphql`
   mutation dmMap_MapPingMutation($input: MapPingInput!) {
     mapPing(input: $input)
@@ -632,6 +639,9 @@ export const DmMap = (props: {
         case "3":
         case "4":
         case "5": {
+          if (isTypingTarget(ev.target) || ev.ctrlKey || ev.metaKey) {
+            break;
+          }
           const toolIndex = parseInt(ev.key, 10) - 1;
           setActiveToolId(dmTools[toolIndex].tool.id);
           break;
@@ -920,13 +930,7 @@ const ToolButton = (props: {
   return (
     <Popover open={props.isActive && showMenu} onOpenChange={setShowMenu}>
       <PopoverTrigger asChild>{button}</PopoverTrigger>
-      <PopoverContent
-        side="right"
-        align="start"
-        sideOffset={12}
-        // Keeps typing in the settings from triggering the tool shortcuts.
-        onKeyDown={(ev) => ev.stopPropagation()}
-      >
+      <PopoverContent side="right" align="start" sideOffset={12}>
         <MenuComponent />
       </PopoverContent>
     </Popover>
