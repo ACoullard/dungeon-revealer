@@ -1,12 +1,7 @@
-import React from "react";
-import styled from "@emotion/styled";
+import * as React from "react";
 
-const Heading = styled.div`
-  font-family: folkard, palitino, serif;
-  font-size: 600%;
-  margin-bottom: 42px;
-  text-align: center;
-  color: white;
-`;
-
-export const BrandLogoText = () => <Heading>Dungeon Revealer</Heading>;
+export const BrandLogoText = (): React.ReactElement => (
+  <h1 className="mb-10 text-center font-brand text-6xl text-white drop-shadow-lg sm:text-8xl">
+    Dungeon Revealer
+  </h1>
+);

@@ -69,11 +69,6 @@
       "count": 1
     }
   },
-  "src/background-image-container.tsx": {
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 1
-    }
-  },
   "src/chat/chat-message.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1

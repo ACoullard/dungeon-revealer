@@ -9,15 +9,12 @@ import {
 test.use({ baseURL: PROTECTED_SERVER_URL });
 
 const expectRejected = async (page: Page) => {
-  await expect(
-    page.getByText("Invalid Password", { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Try again." }).click();
+  await expect(page.getByText("The password is invalid.")).toBeVisible();
 };
 
 test("players need the player password", async ({ page }) => {
   await page.goto("/");
-  const password = page.getByPlaceholder("Player Password");
+  const password = page.getByLabel("Player Password");
   await password.fill("wrong");
   await page.getByRole("button", { name: "Log In" }).click();
   await expectRejected(page);
@@ -29,7 +26,7 @@ test("players need the player password", async ({ page }) => {
 
 test("the DM needs the DM password", async ({ page }) => {
   await page.goto("/dm");
-  const password = page.getByPlaceholder("DM Password");
+  const password = page.getByLabel("DM Password");
   await password.fill(PC_PASSWORD);
   await page.getByRole("button", { name: "Log In" }).click();
   await expectRejected(page);

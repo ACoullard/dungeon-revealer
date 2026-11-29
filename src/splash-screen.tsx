@@ -1,24 +1,12 @@
-import React from "react";
+import * as React from "react";
 import { BackgroundImageContainer } from "./background-image-container";
 import { BrandLogoText } from "./brand-logo-text";
-import styled from "@emotion/styled";
 
-const SplashScreenText = styled.div`
-  text-align: center;
-  font-size: 20px;
-  font-weight: bold;
-  color: white;
-`;
-
-export const SplashScreen: React.FC<
-  React.PropsWithChildren<{ text?: string }>
-> = ({ text = null }) => {
-  return (
-    <BackgroundImageContainer>
-      <div>
-        <BrandLogoText />
-        <SplashScreenText>{text}</SplashScreenText>
-      </div>
-    </BackgroundImageContainer>
-  );
-};
+export const SplashScreen = (props: { text?: string }): React.ReactElement => (
+  <BackgroundImageContainer>
+    <BrandLogoText />
+    <p className="text-center text-xl font-bold text-white drop-shadow">
+      {props.text}
+    </p>
+  </BackgroundImageContainer>
+);
