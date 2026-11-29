@@ -1,22 +1,26 @@
 import * as React from "react";
+import { ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Button,
-  ButtonGroup,
-  IconButton,
-  Portal,
   Popover,
-  PopoverArrow,
   PopoverContent,
-} from "@chakra-ui/react";
-import { PopoverTrigger } from "../../chakra-compat";
-import { button, useControls, useCreateStore, LevaInputs } from "leva";
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { NumberInput } from "@/components/number-input";
 import * as t from "io-ts";
 import { flow, identity } from "fp-ts/function";
 import * as E from "fp-ts/Either";
 import * as Json from "fp-ts/Json";
-import { ThemedLevaPanel } from "../../themed-leva-panel";
 import { useMessageAddMutation } from "../../chat/message-add-mutation";
-import * as Icon from "../../feather-icons";
 import { TemplateContext } from "./html-container";
 
 const PartialSelectVariableModel = t.intersection([
@@ -105,41 +109,16 @@ const getVariableProps = (props: { [key: string]: any }) =>
 
 type VariablesMap = Map<string, string>;
 
-const toLevaInputSetting = (input: ComplexOption) => {
-  switch (input.type) {
-    case "select":
-      return {
-        type: LevaInputs.SELECT,
-        label: input.label,
-        options: Object.fromEntries(
-          input.options.map((option) => [option.label, option]),
-        ),
-      };
-    case "number":
-      return {
-        type: LevaInputs.NUMBER,
-        label: input.label,
-        value: input.value,
-        min: input.min,
-        max: input.max,
-        step: input.step,
-      };
-    case "text":
-      return {
-        type: LevaInputs.STRING,
-        label: input.label,
-        value: input.value,
-      };
-  }
-};
-
-export const ChatMessageButton: React.FC<
-  React.PropsWithChildren<{
-    message?: string;
-    templateId?: string;
-    [key: string]: any;
-  }>
-> = ({ children, templateId, ...props }) => {
+export const ChatMessageButton = ({
+  children,
+  templateId,
+  ...props
+}: {
+  message?: string;
+  templateId?: string;
+  children?: React.ReactNode;
+  [key: string]: unknown;
+}): React.ReactElement => {
   const templateMap = React.useContext(TemplateContext);
   let message = props.message;
 
@@ -184,6 +163,72 @@ export const ChatMessageButton: React.FC<
   );
 };
 
+type ControlValue = string | number | { label: string; value: unknown };
+
+const getInitialValue = (control: ComplexOption): ControlValue => {
+  switch (control.type) {
+    case "select":
+      return control.options[0];
+    case "number":
+    case "text":
+      return control.value;
+  }
+};
+
+const ControlInput = (props: {
+  id: string;
+  control: ComplexOption;
+  value: ControlValue;
+  onChange: (value: ControlValue) => void;
+}): React.ReactElement => {
+  const { control } = props;
+  switch (control.type) {
+    case "select":
+      return (
+        <Select
+          value={String(
+            control.options.findIndex((option) => option === props.value),
+          )}
+          onValueChange={(index) =>
+            props.onChange(control.options[Number(index)])
+          }
+        >
+          <SelectTrigger id={props.id} size="sm" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {control.options.map((option, index) => (
+              <SelectItem key={index} value={String(index)}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      );
+    case "number":
+      return (
+        <NumberInput
+          id={props.id}
+          className="h-8"
+          min={control.min}
+          max={control.max}
+          step={control.step}
+          value={props.value as number}
+          onValueChange={props.onChange}
+        />
+      );
+    case "text":
+      return (
+        <Input
+          id={props.id}
+          className="h-8"
+          value={props.value as string}
+          onChange={(ev) => props.onChange(ev.target.value)}
+        />
+      );
+  }
+};
+
 const ComplexChatMessageButton = (props: {
   message: string;
   controls: Map<string, ComplexOption>;
@@ -191,81 +236,71 @@ const ComplexChatMessageButton = (props: {
   variables: VariablesMap;
 }) => {
   const messageAdd = useMessageAddMutation();
-
-  const store = useCreateStore();
-
-  const stateRef = React.useRef({} as Record<string, any>);
-  const [state] = useControls(
-    () =>
-      Object.fromEntries([
-        ...Array.from(props.controls).map(([key, value]) => [
-          key,
-          toLevaInputSetting(value),
-        ]),
-        [
-          "Roll with Modification",
-          button(() => {
-            messageAdd({
-              rawContent: props.message,
-              variables: JSON.stringify({
-                ...Object.fromEntries(props.variables.entries()),
-                ...stateRef.current,
-              }),
-            });
-          }),
-        ] as any,
+  const idPrefix = React.useId();
+  const [state, setState] = React.useState((): Record<string, ControlValue> =>
+    Object.fromEntries(
+      Array.from(props.controls, ([name, control]) => [
+        name,
+        getInitialValue(control),
       ]),
-    { store },
+    ),
   );
 
-  React.useEffect(() => {
-    stateRef.current = state;
-  });
+  const send = () => {
+    if (!props.message) {
+      return;
+    }
+    messageAdd({
+      rawContent: props.message,
+      variables: JSON.stringify({
+        ...Object.fromEntries(props.variables.entries()),
+        ...state,
+      }),
+    });
+  };
 
   return (
-    // @ts-expect-error: Chakra 1 prop types exceed TS 5's union complexity limit (TS2590)
-    <ButtonGroup size="xs" isAttached variant="outline">
+    <span className="inline-flex align-middle">
       <Button
-        onClick={() => {
-          if (!props.message) {
-            return;
-          }
-          messageAdd({
-            rawContent: props.message,
-            variables: JSON.stringify(
-              Object.fromEntries([
-                ...props.variables.entries(),
-                ...Array.from(props.controls.entries()).map(([name, _]) => [
-                  name,
-                  state[name],
-                ]),
-              ]),
-            ),
-          });
-        }}
+        variant="outline"
+        size="xs"
+        className={props.controls.size > 0 ? "rounded-r-none" : undefined}
+        onClick={send}
       >
         {props.children}
       </Button>
       {props.controls.size > 0 ? (
-        <Popover placement="right">
-          <PopoverTrigger>
-            <IconButton aria-label="Apply options" icon={<Icon.Right />} />
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon-xs"
+              className="rounded-l-none border-l-0"
+              aria-label="Roll with options"
+            >
+              <ChevronRight />
+            </Button>
           </PopoverTrigger>
-          <Portal>
-            <PopoverContent maxWidth={200}>
-              <PopoverArrow />
-              <ThemedLevaPanel
-                fill={true}
-                flat={true}
-                store={store}
-                titleBar={false}
-                oneLineLabels
-                hideCopyButton
-              />
-            </PopoverContent>
-          </Portal>
+          <PopoverContent side="right" className="flex w-60 flex-col gap-3">
+            {Array.from(props.controls, ([name, control]) => (
+              <div key={name} className="flex flex-col gap-1.5">
+                <Label htmlFor={`${idPrefix}-${name}`}>{control.label}</Label>
+                <ControlInput
+                  id={`${idPrefix}-${name}`}
+                  control={control}
+                  value={state[name]}
+                  onChange={(value) =>
+                    setState((state) => ({ ...state, [name]: value }))
+                  }
+                />
+              </div>
+            ))}
+            <Button size="sm" onClick={send}>
+              Roll with Modification
+            </Button>
+          </PopoverContent>
         </Popover>
       ) : null}
-    </ButtonGroup>
+    </span>
   );
 };

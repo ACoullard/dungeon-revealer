@@ -1,13 +1,6 @@
 import * as React from "react";
 import { graphql, useFragment } from "react-relay";
 import { chatUserList_data$key } from "./__generated__/chatUserList_data.graphql";
-import styled from "@emotion/styled";
-
-const ChatUser = styled.div`
-  padding-top: 4px;
-  padding-bottom: 4px;
-  font-weight: bold;
-`;
 
 // Fetching more is not implemented. The connection exists so that new users
 // can be added to it via the ConnectionHandler.
@@ -33,10 +26,12 @@ const ChatUserListFragment = graphql`
 export const ChatUserList = (props: { data: chatUserList_data$key }) => {
   const { users } = useFragment(ChatUserListFragment, props.data);
   return (
-    <>
+    <ul className="flex flex-col gap-1">
       {users.edges.map((edge) => (
-        <ChatUser key={edge.node.id}>{edge.node.name}</ChatUser>
+        <li key={edge.node.id} className="py-1 font-bold">
+          {edge.node.name}
+        </li>
       ))}
-    </>
+    </ul>
   );
 };

@@ -1,22 +1,12 @@
 import * as React from "react";
-import styled from "@emotion/styled";
-import { Flex, Box } from "@chakra-ui/react";
 import MonacoEditor from "@monaco-editor/react";
 import type * as monacoEditor from "monaco-editor/esm/vs/editor/editor.api";
-import * as Icon from "../feather-icons";
+import { Pencil, Save } from "lucide-react";
 import { HtmlContainer } from "../dm-area/components/html-container";
 import debounce from "lodash/debounce";
 import { useStaticRef } from "../hooks/use-static-ref";
 import { DraggableWindow, SetWidthHandler } from "../draggable-window";
 import { usePersistedState } from "../hooks/use-persisted-state";
-
-const WindowContent = styled.div`
-  overflow-y: scroll;
-  height: 100%;
-  width: 100%;
-  padding: 12px;
-  padding-top: 8px;
-`;
 
 const INITIAL_CONTENT = `## Basic Dice Rolling
 
@@ -138,9 +128,11 @@ const usePersitedDiceNotesValue = () =>
     },
   });
 
-export const DiceRollNotes: React.FC<
-  React.PropsWithChildren<{ close: () => void }>
-> = ({ close }) => {
+export const DiceRollNotes = ({
+  close,
+}: {
+  close: () => void;
+}): React.ReactElement => {
   const [mode, setMode] = React.useState<"read" | "write">("read");
   const editorRef =
     React.useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
@@ -160,28 +152,19 @@ export const DiceRollNotes: React.FC<
   return (
     <DraggableWindow
       setWidthRef={setWidthRef}
-      headerContent={
-        <>
-          <div style={{ fontWeight: "bold" }}>Dice Roll Notes</div>
-        </>
-      }
+      headerContent="Dice Roll Notes"
       options={[
         {
           onClick: () =>
             setMode((mode) => (mode === "read" ? "write" : "read")),
           title: mode === "read" ? "Edit" : "Save",
-          icon:
-            mode === "read" ? (
-              <Icon.Edit boxSize="16px" />
-            ) : (
-              <Icon.Save boxSize="16px" />
-            ),
+          icon: mode === "read" ? <Pencil /> : <Save />,
         },
       ]}
       bodyContent={
-        <Flex maxHeight="100%" height="100%">
+        <div className="flex h-full max-h-full">
           {mode === "write" ? (
-            <Box maxWidth="50%" flex="1">
+            <div className="max-w-1/2 flex-1">
               <MonacoEditor
                 language="markdown"
                 options={{
@@ -203,14 +186,12 @@ export const DiceRollNotes: React.FC<
                   editorRef.current = editor;
                 }}
               />
-            </Box>
+            </div>
           ) : null}
-          <Box flex="1">
-            <WindowContent>
-              <HtmlContainer markdown={content} />
-            </WindowContent>
-          </Box>
-        </Flex>
+          <div className="size-full flex-1 overflow-y-auto px-3 pt-2 pb-3">
+            <HtmlContainer markdown={content} />
+          </div>
+        </div>
       }
       close={close}
       onKeyDown={(ev) => {

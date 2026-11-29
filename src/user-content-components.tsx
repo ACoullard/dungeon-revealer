@@ -1,19 +1,16 @@
 import * as React from "react";
-import styled from "@emotion/styled";
 
-const Box = styled.div`
-  border: 0.5px solid lightgrey;
-  padding: 8px;
-  border-radius: 2px;
-`;
+const Box = (props: { children?: React.ReactNode }) => (
+  <div className="rounded-sm border p-2">{props.children}</div>
+);
 
-const BoxRow = styled.div`
-  display: flex;
-`;
+const BoxRow = (props: { children?: React.ReactNode }) => (
+  <div className="flex">{props.children}</div>
+);
 
-const BoxColumn = styled.div<{ size: number }>`
-  flex: ${(p) => p.size || 1};
-`;
+const BoxColumn = (props: { size?: string; children?: React.ReactNode }) => (
+  <div style={{ flex: Number(props.size) || 1 }}>{props.children}</div>
+);
 
 type ReactComponent = React.ComponentType<any>;
 

@@ -1,23 +1,11 @@
-import React from "react";
-import styled from "@emotion/styled";
+import * as React from "react";
 import { graphql, useFragment } from "react-relay";
 import { ListProps, Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import { chatMessages_chat$key } from "./__generated__/chatMessages_chat.graphql";
 import { ChatMessage } from "./chat-message";
-import { ButtonBadge, IconButton } from "../chat-toggle-button";
-import * as Icon from "../feather-icons";
-
-const ChatMessageContainer = styled.div`
-  position: relative;
-  height: 100%;
-`;
-
-const FollowButtonContainer = styled.div<{ isVisible: boolean }>`
-  position: absolute;
-  right: 24px;
-  bottom: 12px;
-  opacity: ${(p) => (p.isVisible ? "1" : "0")};
-`;
+import { ChevronDown } from "lucide-react";
+import { IconButton } from "@/components/icon-button";
+import { cn } from "@/lib/utils";
 
 // Fetching more is not implemented. The connection exists so that new messages
 // can be added to it via the ConnectionHandler.
@@ -96,7 +84,7 @@ export const ChatMessages = (props: { chat: chatMessages_chat$key }) => {
   }, []);
 
   return (
-    <ChatMessageContainer>
+    <div className="relative min-h-0 flex-1">
       <Virtuoso
         ref={virtuosoRef}
         initialTopMostItemIndex={chat.edges.length - 1}
@@ -128,19 +116,29 @@ export const ChatMessages = (props: { chat: chatMessages_chat$key }) => {
           [],
         )}
       />
-      <FollowButtonContainer isVisible={showButton}>
+      <div
+        className={cn(
+          "absolute right-6 bottom-3 transition-opacity",
+          showButton ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+      >
         <IconButton
-          colorVariant="green"
+          label={hasNewMessage ? "Scroll to new messages" : "Scroll to bottom"}
+          variant="default"
+          className="relative shadow-md"
+          tabIndex={showButton ? undefined : -1}
           onClick={() =>
             virtuosoRef.current?.scrollToIndex({
               index: chat.edges.length - 1,
             })
           }
         >
-          <Icon.ChevronDown />
-          {hasNewMessage ? <ButtonBadge /> : null}
+          <ChevronDown />
+          {hasNewMessage ? (
+            <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-destructive" />
+          ) : null}
         </IconButton>
-      </FollowButtonContainer>
-    </ChatMessageContainer>
+      </div>
+    </div>
   );
 };

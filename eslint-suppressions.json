@@ -80,11 +80,8 @@
     }
   },
   "src/chat/chat-textarea.tsx": {
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 1
-    },
     "react-hooks/exhaustive-deps": {
-      "count": 4
+      "count": 1
     }
   },
   "src/chat/log-in-mutation.ts": {
@@ -99,7 +96,7 @@
   },
   "src/dm-area/components/chat-message-button.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 1
     }
   },
   "src/dm-area/components/markdown-editor.tsx": {

@@ -152,6 +152,7 @@ const TokenImageList = (props: {
   const elementRef = React.useRef<HTMLDivElement>(null);
   return (
     <>
+      {/* @ts-expect-error: Chakra 1 prop types exceed TS 5's union complexity limit (TS2590) */}
       <PopoverHeader>Select Token Image</PopoverHeader>
       <PopoverCloseButton />
       <PopoverBody

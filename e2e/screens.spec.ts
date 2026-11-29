@@ -179,12 +179,12 @@ test.describe("dm", () => {
   });
 
   test("chat users", async ({ page }) => {
-    await page.getByRole("button", { name: /^Users/ }).click();
+    await page.getByRole("tab", { name: /^Users/ }).click();
     await capture(page, "dm-chat-users");
   });
 
   test("chat settings", async ({ page }) => {
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("tab", { name: "Settings" }).click();
     await capture(page, "dm-chat-settings");
   });
 

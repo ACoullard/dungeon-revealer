@@ -1,30 +1,17 @@
-import React from "react";
+import * as React from "react";
 import { graphql, useFragment } from "react-relay";
-import styled from "@emotion/styled";
 import MarkdownView from "react-showdown";
 import _sanitizeHtml from "sanitize-html";
+import { Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
-  HStack,
-  IconButton,
   Popover,
-  PopoverBody,
-  PopoverCloseButton,
   PopoverContent,
-  PopoverHeader,
-  Portal,
-  Table,
-  Thead,
-  Tr,
-  Th,
-  Tbody,
-  Td,
-  Code,
-} from "@chakra-ui/react";
-import { PopoverTrigger } from "../chakra-compat";
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { IconButton } from "@/components/icon-button";
 import { useNoteWindowActions } from "../dm-area/token-info-aside";
 import { SharableImage } from "../dm-area/components/sharable-image";
-import * as Icon from "../feather-icons";
-import * as Button from "../button";
 import { chatMessageComponents } from "../user-content-components";
 import type {
   chatMessage_message$data,
@@ -33,17 +20,13 @@ import type {
 import { chatMessage_SharedResourceChatMessageFragment$key } from "./__generated__/chatMessage_SharedResourceChatMessageFragment.graphql";
 import { DiceRoll, FormattedDiceRoll } from "./formatted-dice-roll";
 
-const Container = styled.div`
-  padding-bottom: 4px;
-  > * {
-    line-height: 24px;
-  }
-`;
+const Container = (props: { children: React.ReactNode }) => (
+  <div className="pb-1 *:leading-6">{props.children}</div>
+);
 
-const AuthorName = styled.div`
-  display: block;
-  font-weight: bold;
-`;
+const AuthorName = (props: { children: React.ReactNode }) => (
+  <div className="font-bold">{props.children}</div>
+);
 
 const { sanitizeHtml } = (() => {
   const allowedTags = [
@@ -97,9 +80,7 @@ const { sanitizeHtml } = (() => {
   return { sanitizeHtml };
 })();
 
-const TextRenderer: React.FC<React.PropsWithChildren<{ text: string }>> = ({
-  text,
-}) => {
+const TextRenderer = ({ text }: { text: string }) => {
   return <MarkdownView markdown={text} sanitizeHtml={sanitizeHtml} />;
 };
 
@@ -145,49 +126,43 @@ const UserMessageRenderer = ({
   return (
     <DiceRollResultContext.Provider value={{ diceRolls, referencedDiceRolls }}>
       <Container>
-        <HStack justifyContent="space-between">
+        <div className="flex items-center justify-between">
           <AuthorName>{authorName}: </AuthorName>
           {diceRolls.length || referencedDiceRolls.length ? (
-            <Popover placement="left">
-              <PopoverTrigger>
-                <IconButton
-                  aria-label="Show Info"
-                  icon={<Icon.Info />}
-                  size="sm"
-                  variant="unstyled"
-                />
+            <Popover>
+              <PopoverTrigger asChild>
+                <IconButton label="Dice roll details" size="icon-xs">
+                  <Info />
+                </IconButton>
               </PopoverTrigger>
-              <Portal>
-                <PopoverContent>
-                  <PopoverHeader>Dice Rolls</PopoverHeader>
-                  <PopoverCloseButton />
-                  <PopoverBody>
-                    <Table size="sm">
-                      <Thead>
-                        <Tr>
-                          <Th>ID</Th>
-                          <Th>Result</Th>
-                        </Tr>
-                      </Thead>
-                      <Tbody>
-                        {[...diceRolls, ...referencedDiceRolls].map((roll) => (
-                          <Tr key={roll.rollId}>
-                            <Td>
-                              <Code>{roll.rollId}</Code>
-                            </Td>
-                            <Td>
-                              <DiceRoll diceRoll={roll} />
-                            </Td>
-                          </Tr>
-                        ))}
-                      </Tbody>
-                    </Table>
-                  </PopoverBody>
-                </PopoverContent>
-              </Portal>
+              <PopoverContent side="left" className="w-80">
+                <h3 className="mb-2 text-sm font-semibold">Dice Rolls</h3>
+                <table className="w-full text-xs">
+                  <thead className="text-left text-muted-foreground">
+                    <tr>
+                      <th className="py-1 font-medium">ID</th>
+                      <th className="py-1 font-medium">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...diceRolls, ...referencedDiceRolls].map((roll) => (
+                      <tr key={roll.rollId} className="border-t">
+                        <td className="py-1 pr-2">
+                          <code className="rounded-sm bg-muted px-1 font-mono">
+                            {roll.rollId}
+                          </code>
+                        </td>
+                        <td className="py-1">
+                          <DiceRoll diceRoll={roll} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </PopoverContent>
             </Popover>
           ) : null}
-        </HStack>
+        </div>
         <MarkdownView
           markdown={markdown}
           components={{ ...chatMessageComponents, FormattedDiceRoll }}
@@ -222,63 +197,42 @@ const ChatMessage_SharedResourceChatMessageFragment = graphql`
   }
 `;
 
-const NoteCard = styled.div`
-  border: 0.5px solid lightgrey;
-  border-radius: 2px;
-`;
-
-const NoteTitle = styled.div`
-  font-weight: bold;
-  padding: 8px;
-  padding-bottom: 4px;
-`;
-
-const NoteBody = styled.div`
-  padding: 8px;
-  padding-top: 0;
-`;
-
-const NoteFooter = styled.div`
-  padding: 8px;
-`;
-
-const NotePreview: React.FC<
-  React.PropsWithChildren<{
-    documentId: string;
-    title: string;
-    contentPreview: string;
-  }>
-> = ({ documentId, title, contentPreview }) => {
+const NotePreview = ({
+  documentId,
+  title,
+  contentPreview,
+}: {
+  documentId: string;
+  title: string;
+  contentPreview: string;
+}) => {
   const noteWindowActions = useNoteWindowActions();
   return (
-    <NoteCard>
-      <NoteTitle>{title}</NoteTitle>
-      <NoteBody>{contentPreview}</NoteBody>
-      <NoteFooter>
-        <Button.Primary
-          small
-          onClick={() =>
-            noteWindowActions.focusOrShowNoteInNewWindow(documentId)
-          }
-        >
-          Show
-        </Button.Primary>
-      </NoteFooter>
-    </NoteCard>
+    <div className="flex flex-col gap-1 rounded-md border p-2">
+      <div className="font-bold">{title}</div>
+      <div className="line-clamp-3 text-muted-foreground">{contentPreview}</div>
+      <Button
+        size="xs"
+        className="self-start"
+        onClick={() => noteWindowActions.focusOrShowNoteInNewWindow(documentId)}
+      >
+        Show
+      </Button>
+    </div>
   );
 };
 
-const SharedResourceRenderer: React.FC<
-  React.PropsWithChildren<{
-    message: chatMessage_SharedResourceChatMessageFragment$key;
-  }>
-> = ({ message: messageKey }) => {
+const SharedResourceRenderer = ({
+  message: messageKey,
+}: {
+  message: chatMessage_SharedResourceChatMessageFragment$key;
+}) => {
   const message = useFragment(
     ChatMessage_SharedResourceChatMessageFragment,
     messageKey,
   );
 
-  let resourceContent: React.ReactNode = <strong>CONTENT UNAVAILABLE</strong>;
+  let resourceContent: React.ReactNode = <strong>Content unavailable</strong>;
 
   if (message.resource) {
     switch (message.resource.__typename) {

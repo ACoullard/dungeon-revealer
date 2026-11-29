@@ -1,47 +1,6 @@
 import * as React from "react";
-import styled from "@emotion/styled";
+import { cn } from "@/lib/utils";
 import { DiceRollResultContext, DiceRollType } from "./chat-message";
-
-const StyledDiceRoll = styled.span`
-  padding-right: 4px;
-`;
-
-const Wrapper = styled.span`
-  background: white;
-  border-radius: 3px;
-  border: 1px solid #d1d1d1;
-  padding-left: 4px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  padding-right: 4px;
-`;
-
-const ResultWrapper = styled(Wrapper)`
-  font-weight: bold;
-`;
-
-const EqualSign = styled.span`
-  padding-left: 2px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-`;
-
-const RollWrapper = styled.span<{ crossedOut: boolean }>`
-  text-decoration: ${(p) => (p.crossedOut ? "line-through" : null)};
-`;
-
-const colors = {
-  fail: "#730505",
-  crit: "#247305",
-};
-
-const RollResult = styled.span<{
-  type: "DEFAULT" | "MIN" | "MAX" | unknown;
-}>`
-  color: ${(p) =>
-    p.type === "MIN" ? colors.fail : p.type === "MAX" ? colors.crit : null};
-  font-weight: ${(p) => (p.type !== "DEFAULT" ? "bold" : null)};
-`;
 
 export const FormattedDiceRoll = (props: {
   index: string;
@@ -55,21 +14,29 @@ export const FormattedDiceRoll = (props: {
   return <DiceRoll diceRoll={diceRoll} />;
 };
 
+const boxClassName = "rounded-sm border bg-background px-1 py-0.5";
+
 export const DiceRoll = (props: { diceRoll: DiceRollType }) => {
   return (
-    <StyledDiceRoll>
-      <Wrapper>
+    <span className="pr-1">
+      <span className={boxClassName}>
         {props.diceRoll.detail.map((node) => {
           switch (node.__typename) {
             case "DiceRollDiceRollNode":
               return node.rollResults.map((result, index) => (
                 <span key={index}>
-                  <RollWrapper crossedOut={result.crossedOut}>
-                    <RollResult type={result.category}>
+                  <span className={cn(result.crossedOut && "line-through")}>
+                    <span
+                      className={cn(
+                        result.category !== "DEFAULT" && "font-bold",
+                        result.category === "MIN" && "text-red-800",
+                        result.category === "MAX" && "text-green-700",
+                      )}
+                    >
                       {result.result}
-                    </RollResult>{" "}
+                    </span>{" "}
                     ({result.dice})
-                  </RollWrapper>
+                  </span>
                   {index + 1 === node.rollResults.length ? null : " + "}{" "}
                 </span>
               ));
@@ -79,9 +46,11 @@ export const DiceRoll = (props: { diceRoll: DiceRollType }) => {
               return node.content + " ";
           }
         })}
-      </Wrapper>
-      <EqualSign>{" = "}</EqualSign>
-      <ResultWrapper>{props.diceRoll.result}</ResultWrapper>
-    </StyledDiceRoll>
+      </span>
+      <span className="py-0.5 pl-0.5">{" = "}</span>
+      <span className={cn(boxClassName, "font-bold")}>
+        {props.diceRoll.result}
+      </span>
+    </span>
   );
 };

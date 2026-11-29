@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Textarea, FormControl } from "@chakra-ui/react";
+import { Textarea } from "@/components/ui/textarea";
 import { useMessageAddMutation } from "./message-add-mutation";
 import { usePersistedState } from "../hooks/use-persisted-state";
 
@@ -42,21 +42,14 @@ const useChatHistory = (size = 10): [string[], (text: string) => void] => {
   return [data, pushValue];
 };
 
-export const ChatTextArea: React.FC<React.PropsWithChildren<{}>> = () => {
+export const ChatTextArea = (): React.ReactElement => {
   const [value, setValue] = React.useState("");
   const [chatHistory, pushToHistory] = useChatHistory();
   const offset = React.useRef(-1);
 
   const messageAdd = useMessageAddMutation();
 
-  const onChange = React.useCallback(
-    (ev: React.ChangeEvent<HTMLTextAreaElement>) => {
-      setValue(ev.currentTarget.value);
-    },
-    [],
-  );
-
-  const onSubmit = React.useCallback(() => {
+  const submit = () => {
     if (value.trim() === "") return;
     messageAdd({
       rawContent: value,
@@ -64,51 +57,33 @@ export const ChatTextArea: React.FC<React.PropsWithChildren<{}>> = () => {
     setValue("");
     pushToHistory(value);
     offset.current = -1;
-  }, [messageAdd, value]);
-
-  const onKeyPress = React.useCallback(
-    (ev: React.KeyboardEvent) => {
-      if (ev.key === "Enter" && ev.shiftKey === false) {
-        onSubmit();
-        ev.preventDefault();
-      }
-    },
-    [onSubmit, chatHistory, value],
-  );
-
-  const onKeyDown = React.useCallback(
-    (ev: React.KeyboardEvent) => {
-      if (ev.key === "ArrowUp" && ev.shiftKey === true) {
-        offset.current = Math.min(offset.current + 1, chatHistory.length - 1);
-        setValue((value) => chatHistory[offset.current] || value);
-      } else if (ev.key === "ArrowDown" && ev.shiftKey === true) {
-        offset.current = Math.max(offset.current - 1, -1);
-        if (offset.current === -1) {
-          setValue("");
-        } else {
-          setValue((value) => chatHistory[offset.current] || value);
-        }
-      }
-      ev.stopPropagation();
-    },
-    [value],
-  );
+  };
 
   return (
-    <FormControl
-      onSubmit={onSubmit}
-      onKeyPress={onKeyPress}
-      onKeyDown={onKeyDown}
-    >
-      <Textarea
-        placeholder="Write something!"
-        value={value}
-        onChange={onChange}
-        rows={5}
-        resize="none"
-        fontSize="sm"
-        variant="filled"
-      />
-    </FormControl>
+    <Textarea
+      aria-label="Chat message"
+      placeholder="Write something!"
+      className="field-sizing-fixed h-28 shrink-0 resize-none bg-muted/50 text-sm"
+      value={value}
+      onChange={(ev) => setValue(ev.currentTarget.value)}
+      onKeyDown={(ev) => {
+        // Keeps typing from triggering global keyboard shortcuts.
+        ev.stopPropagation();
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          submit();
+        } else if (ev.key === "ArrowUp" && ev.shiftKey) {
+          offset.current = Math.min(offset.current + 1, chatHistory.length - 1);
+          setValue((value) => chatHistory[offset.current] || value);
+        } else if (ev.key === "ArrowDown" && ev.shiftKey) {
+          offset.current = Math.max(offset.current - 1, -1);
+          if (offset.current === -1) {
+            setValue("");
+          } else {
+            setValue((value) => chatHistory[offset.current] || value);
+          }
+        }
+      }}
+    />
   );
 };

@@ -7,21 +7,18 @@ import {
   useSubscription,
 } from "react-relay";
 import { ConnectionHandler } from "relay-runtime";
-import { Stack } from "@chakra-ui/react";
+import { Dices, MessageCircle, Settings, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChatUserList } from "./chat-user-list";
 import { ChatMessages } from "./chat-messages";
 import { ChatSettings } from "./chat-settings";
 import { chatSubscription } from "./__generated__/chatSubscription.graphql";
 import { chatQuery } from "./__generated__/chatQuery.graphql";
-import * as Button from "../button";
-import * as HorizontalNavigation from "../horizontal-navigation";
-
-import * as Icon from "../feather-icons";
 import useSound from "use-sound";
 import diceRollSound from "./dice-roll.mp3";
 import notificationSound from "./notification.mp3";
 
-import styled from "@emotion/styled";
 import { ChatTextArea } from "./chat-textarea";
 import { chatUserUpdateSubscription } from "./__generated__/chatUserUpdateSubscription.graphql";
 import { ChatOnlineUserIndicator } from "./chat-online-user-indicator";
@@ -92,15 +89,6 @@ const ChatQuery = graphql`
       ...chatSettings_data
     }
   }
-`;
-
-const ChatWindow = styled.div`
-  padding: 12px;
-  background-color: #fff;
-  font-size: 12px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
 `;
 
 export const useChatSoundsAndUnreadCount = (
@@ -182,13 +170,11 @@ export const useChatSoundsAndUnreadCount = (
   ];
 };
 
-export const Chat: React.FC<
-  React.PropsWithChildren<{
-    toggleShowDiceRollNotes: () => void;
-  }>
-> = React.memo(({ toggleShowDiceRollNotes }) => {
-  const [mode, setMode] = React.useState<"chat" | "user" | "settings">("chat");
-
+export const Chat = React.memo(function Chat({
+  toggleShowDiceRollNotes,
+}: {
+  toggleShowDiceRollNotes: () => void;
+}) {
   useSubscription<chatSubscription>(
     useStaticRef(() => ({
       subscription: AppSubscription,
@@ -256,64 +242,42 @@ export const Chat: React.FC<
   const data = useLazyLoadQuery<chatQuery>(ChatQuery, {});
 
   return (
-    <ChatWindow
+    <Tabs
+      defaultValue="chat"
+      className="h-full gap-3 bg-background p-3 text-xs"
       onContextMenu={(ev) => {
         ev.stopPropagation();
       }}
     >
-      <HorizontalNavigation.Group>
-        <HorizontalNavigation.Button
-          small
-          isActive={mode === "chat"}
-          fullWidth
-          onClick={() => setMode("chat")}
+      <TabsList className="w-full">
+        <TabsTrigger value="chat" className="text-xs">
+          <MessageCircle /> Chat
+        </TabsTrigger>
+        <TabsTrigger value="users" className="text-xs">
+          <Users /> Users (<ChatOnlineUserIndicator data={data} />)
+        </TabsTrigger>
+        <TabsTrigger value="settings" className="text-xs">
+          <Settings /> Settings
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="chat" className="flex min-h-0 flex-col gap-2">
+        <ChatMessages chat={data} />
+        <ChatTextArea />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start text-muted-foreground"
+          onClick={toggleShowDiceRollNotes}
         >
-          <Icon.MessageCircle boxSize="12px" />
-          <span>Chat</span>
-        </HorizontalNavigation.Button>
-        <HorizontalNavigation.Button
-          small
-          isActive={mode === "user"}
-          fullWidth
-          onClick={() => setMode("user")}
-        >
-          <Icon.Users boxSize="12px" />
-          <span>
-            Users (<ChatOnlineUserIndicator data={data} />)
-          </span>
-        </HorizontalNavigation.Button>
-        <HorizontalNavigation.Button
-          small
-          isActive={mode === "settings"}
-          fullWidth
-          onClick={() => setMode("settings")}
-        >
-          <Icon.Settings boxSize="12px" />
-          <span>Settings</span>
-        </HorizontalNavigation.Button>
-      </HorizontalNavigation.Group>
-      <div style={{ height: 8 }} />
-      {mode === "chat" ? (
-        <Stack height="100%">
-          <ChatMessages chat={data} />
-          <ChatTextArea />
-          <Button.Tertiary
-            small
-            onClick={toggleShowDiceRollNotes}
-            style={{ marginTop: 8 }}
-          >
-            <Icon.Dice boxSize="16px" /> <span> Dice Roll Notes</span>
-          </Button.Tertiary>
-        </Stack>
-      ) : mode === "user" ? (
-        <div style={{ marginTop: 16 }}>
-          <ChatUserList data={data} />
-        </div>
-      ) : mode === "settings" ? (
-        <div style={{ marginTop: 16 }}>
-          <ChatSettings data={data.me} />
-        </div>
-      ) : null}
-    </ChatWindow>
+          <Dices /> Dice Roll Notes
+        </Button>
+      </TabsContent>
+      <TabsContent value="users" className="overflow-y-auto">
+        <ChatUserList data={data} />
+      </TabsContent>
+      <TabsContent value="settings">
+        <ChatSettings data={data.me} />
+      </TabsContent>
+    </Tabs>
   );
 });

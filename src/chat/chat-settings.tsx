@@ -1,22 +1,14 @@
 import * as React from "react";
 import { graphql, useFragment } from "react-relay";
+import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { chatSettings_data$key } from "./__generated__/chatSettings_data.graphql";
-import { Input } from "../input";
-import * as Button from "../button";
-import * as HorizontalNavigation from "../horizontal-navigation";
 import { useResetState } from "../hooks/use-reset-state";
 import { useChangeNameMutation } from "./change-name-mutation";
-import styled from "@emotion/styled";
-import * as Icon from "../feather-icons";
 import { useSoundSettings } from "../sound-settings";
-
-const LabelText = styled.div`
-  text-transform: uppercase;
-  font-weight: bold;
-  color: rgb(62, 76, 88);
-  letter-spacing: 1px;
-  padding-bottom: 8px;
-`;
 
 const ChatSettingsFragment = graphql`
   fragment chatSettings_data on User {
@@ -32,51 +24,53 @@ export const ChatSettings = (props: { data: chatSettings_data$key }) => {
   const soundSettings = useSoundSettings();
 
   return (
-    <>
-      <label>
-        <LabelText>Name</LabelText>
-        <Input
-          value={name}
-          onChange={(ev) => {
-            setValue(ev.target.value);
-          }}
-        />
-      </label>
-      <Button.Primary
-        onClick={() => changeName({ name })}
-        small
-        style={{ marginTop: 8, marginLeft: "auto" }}
+    <div className="flex flex-col gap-6">
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          changeName({ name });
+        }}
       >
-        <Icon.Check boxSize="16px" />
-        <span>Save</span>
-      </Button.Primary>
-      <div style={{ height: 24 }} />
-      <label>
-        <LabelText>Chat Sound</LabelText>
-        <HorizontalNavigation.Group>
-          <HorizontalNavigation.Button
-            small
-            isActive={soundSettings.value === "all"}
-            onClick={() => soundSettings.setValue("all")}
-          >
+        <Label htmlFor="chat-name">Name</Label>
+        <div className="flex gap-2">
+          <Input
+            id="chat-name"
+            value={name}
+            onChange={(ev) => {
+              setValue(ev.target.value);
+            }}
+            onKeyDown={(ev) => ev.stopPropagation()}
+          />
+          <Button type="submit">
+            <Check /> Save
+          </Button>
+        </div>
+      </form>
+      <div className="flex flex-col gap-2">
+        <Label>Chat sound</Label>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          className="w-full"
+          value={soundSettings.value}
+          onValueChange={(value) => {
+            if (value === "all" || value === "dice-only" || value === "none") {
+              soundSettings.setValue(value);
+            }
+          }}
+        >
+          <ToggleGroupItem value="all" className="flex-1">
             All
-          </HorizontalNavigation.Button>
-          <HorizontalNavigation.Button
-            small
-            isActive={soundSettings.value === "dice-only"}
-            onClick={() => soundSettings.setValue("dice-only")}
-          >
+          </ToggleGroupItem>
+          <ToggleGroupItem value="dice-only" className="flex-1">
             Dice only
-          </HorizontalNavigation.Button>
-          <HorizontalNavigation.Button
-            small
-            isActive={soundSettings.value === "none"}
-            onClick={() => soundSettings.setValue("none")}
-          >
+          </ToggleGroupItem>
+          <ToggleGroupItem value="none" className="flex-1">
             None
-          </HorizontalNavigation.Button>
-        </HorizontalNavigation.Group>
-      </label>
-    </>
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+    </div>
   );
 };
