@@ -99,8 +99,8 @@ export const buildConnectionObject = <T>(params: {
     pageInfo: {
       hasNextPage,
       hasPreviousPage: false,
-      startCursor: edges.at(0)?.cursor ?? "",
-      endCursor: edges.at(-1)?.cursor ?? "",
+      startCursor: edges[0]?.cursor ?? "",
+      endCursor: edges[edges.length - 1]?.cursor ?? "",
     },
   };
 };
