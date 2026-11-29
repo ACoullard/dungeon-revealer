@@ -64,28 +64,30 @@ To clear areas of the map, click and draw on the map. You can switch the brush m
 
 To switch to a different map, click "Map Library", and then select one of the maps you have already uploaded and click "Load". The "Live" indicator in the bottom toolbar indicates if the map currently on the dungeon master page is being presented on the player page. the "Stop Sharing" button will blank the player page in preparation for a new map to be loaded.
 
-You can add tokens with the "Token" tool. Click anywhere on the map to place it. Selecting tokens (click, Ctrl+click for several, or with the "Move" tool Shift+drag a box around them; Ctrl+Shift+drag adds to the selection) opens a panel for changing their label, color, size, image, visibility and linked note; right-click a token for copy, paste and delete.
+You can add tokens with the "Token" tool. Click anywhere on the map to place it. Selecting tokens (click, Ctrl+click for several, or with the "Move" tool Shift+drag a box around them; Ctrl+Shift+drag adds to the selection) opens a panel for changing their label, color, size, image, visibility, linked note and DM-only notes; it also shows a short id to tell identical tokens apart. Dragging a selected token moves the whole selection. Right-click a token for copy, paste and delete.
 
 ##### Shortcuts
 
-| Key                      | Functionality                                                |
-| ------------------------ | ------------------------------------------------------------ |
-| `V`                      | select move tool.                                            |
-| `B`                      | select brush tool.                                           |
-| `M`                      | select area tool.                                            |
-| `P`                      | select mark tool.                                            |
-| `T`                      | select token tool.                                           |
-| `X`                      | switch between reveal and shroud.                            |
-| `[` / `]`                | decrease / increase the brush size.                          |
-| `W` `A` `S` `D` / arrows | pan the map while held.                                      |
-| Hold `Space` or `Alt`    | drag to pan the map with any tool.                           |
-| `Ctrl/Cmd + +` / `-`     | zoom in / out.                                               |
-| `Ctrl/Cmd + 0`           | fit the map to the screen.                                   |
-| `Ctrl/Cmd + C`           | copy the selected tokens.                                    |
-| `Ctrl/Cmd + V`           | paste the copied tokens at the mouse pointer or view center. |
-| `Delete` / `Backspace`   | delete the selected tokens.                                  |
-| `Ctrl/Cmd + S`           | push map to players.                                         |
-| `Esc`                    | cancel the current brush stroke or area selection.           |
+| Key                       | Functionality                                                |
+| ------------------------- | ------------------------------------------------------------ |
+| `V`                       | select move tool.                                            |
+| `B`                       | select brush tool.                                           |
+| `M`                       | select area tool.                                            |
+| `P`                       | select mark tool.                                            |
+| `T`                       | select token tool.                                           |
+| `X`                       | switch between reveal and shroud.                            |
+| `[` / `]`                 | decrease / increase the brush size.                          |
+| `W` `A` `S` `D` / arrows  | pan the map while held.                                      |
+| Hold `Space` or `Alt`     | drag to pan the map with any tool.                           |
+| `Ctrl/Cmd + +` / `-`      | zoom in / out.                                               |
+| `Ctrl/Cmd + 0`            | fit the map to the screen.                                   |
+| `Shift` + drag            | select the tokens inside a box (move tool).                  |
+| `Ctrl/Cmd + Shift` + drag | add the tokens inside a box to the selection.                |
+| `Ctrl/Cmd + C`            | copy the selected tokens.                                    |
+| `Ctrl/Cmd + V`            | paste the copied tokens at the mouse pointer or view center. |
+| `Delete` / `Backspace`    | delete the selected tokens.                                  |
+| `Ctrl/Cmd + S`            | push map to players.                                         |
+| `Esc`                     | cancel the current brush stroke, area or box selection.      |
 
 Shortcuts are ignored while typing in a text field or while a dialog is open. Toolbar tooltips show them too.
 
