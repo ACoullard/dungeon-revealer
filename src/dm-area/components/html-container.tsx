@@ -13,7 +13,7 @@ import { SharableImage } from "./sharable-image";
 import { ChatMessageButton } from "./chat-message-button";
 import { randomHash } from "../../utilities/random-hash";
 import { processUserStyleSheet } from "../../utilities/process-user-style-sheet";
-import { useUserStyleSheetOrchestrator } from "../../user-style-sheet-orchestrator";
+import { useUserStyleSheet } from "../../hooks/use-user-style-sheet";
 
 /** Rendered for task list items (`- [x]`), which can't be toggled yet. */
 const ReadOnlyCheckbox = (props: { isChecked?: string }) => (
@@ -65,7 +65,6 @@ const allowedTags = [
   "li",
   "hr",
   "img",
-  "style",
   ...Object.keys(components),
 ];
 
@@ -111,44 +110,32 @@ const transformTemplateExtension = (
   },
 });
 
-const scopedStyleBlockExtension = (
-  selectorScope: string,
-  onCSSNodes: (nodes: Array<string>) => void,
-): ShowdownExtension => ({
-  type: "lang",
-  filter: (text) => {
-    let finalText = "";
-    let startTagMatch: null | RegExpExecArray;
+/** Splits `<style>` blocks off the markdown; their CSS is applied separately. */
+const extractStyleBlocks = (text: string) => {
+  const styleBlocks: Array<string> = [];
+  let markdown = "";
+  let startTagMatch: null | RegExpExecArray;
 
-    const START_TAG = /(<style(?:[^>]*)>)/;
-    const END_TAG = "</style>";
+  const START_TAG = /(<style(?:[^>]*)>)/;
+  const END_TAG = "</style>";
 
-    while ((startTagMatch = START_TAG.exec(text)) !== null) {
-      const endTagIndex = text.indexOf(END_TAG);
-      if (endTagIndex === -1) {
-        break;
-      }
-      finalText += text.substring(0, startTagMatch.index);
-
-      const cssStyleSheet = text.substring(
+  while ((startTagMatch = START_TAG.exec(text)) !== null) {
+    const endTagIndex = text.indexOf(END_TAG);
+    if (endTagIndex === -1) {
+      break;
+    }
+    markdown += text.substring(0, startTagMatch.index);
+    styleBlocks.push(
+      text.substring(
         startTagMatch.index + startTagMatch[1].length,
         endTagIndex,
-      );
-
-      text = text.substr(endTagIndex + END_TAG.length);
-
-      processUserStyleSheet({ selectorScope })(cssStyleSheet)
-        .then((rules) => {
-          onCSSNodes(rules);
-        })
-        .catch((err) => {
-          console.error(err);
-        });
-    }
-    finalText += text;
-    return finalText;
-  },
-});
+      ),
+    );
+    text = text.substring(endTagIndex + END_TAG.length);
+  }
+  markdown += text;
+  return { markdown, styleBlocks };
+};
 
 const sanitizeHtml = (html: string) =>
   _sanitizeHtml(html, {
@@ -223,26 +210,36 @@ export const HtmlContainer = React.memo(
       () => props.scopeHash ?? randomHash(),
       [props.scopeHash],
     );
-    const styleSheet = useUserStyleSheetOrchestrator(scope);
+    const { markdown, styleBlocks } = React.useMemo(
+      () => extractStyleBlocks(props.markdown),
+      [props.markdown],
+    );
+    const styleSheet = useUserStyleSheet(scope);
 
-    React.useLayoutEffect(() => {
-      // ensure existing style-sheets are flushed before rules are added
-      styleSheet.flush();
-    });
+    React.useEffect(() => {
+      let isCurrent = true;
+      const processStyleSheet = processUserStyleSheet({
+        selectorScope: `[data-css-scope-hash="${scope}"]`,
+      });
+      Promise.all(styleBlocks.map(processStyleSheet))
+        .then((rules) => {
+          if (isCurrent) {
+            styleSheet.setRules(rules.flat());
+          }
+        })
+        .catch(console.error);
+      return () => {
+        isCurrent = false;
+      };
+    }, [styleBlocks, scope, styleSheet]);
 
     return (
       <TemplateContext.Provider value={templateMap}>
         <div className={`note-content ${scope}`} data-css-scope-hash={scope}>
           <MarkdownView
             sanitizeHtml={sanitizeHtml}
-            markdown={props.markdown}
-            extensions={[
-              transformTemplateExtension(templateMap),
-              scopedStyleBlockExtension(
-                `[data-css-scope-hash="${scope}"]`,
-                styleSheet.addRules,
-              ),
-            ]}
+            markdown={markdown}
+            extensions={[transformTemplateExtension(templateMap)]}
             components={components}
             options={{
               simpleLineBreaks: true,

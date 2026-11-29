@@ -9,7 +9,6 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { chakraTheme } from "./chakra-compat";
 import { Modal } from "./modal";
-import * as UserStyleSheetOrchestrator from "./user-style-sheet-orchestrator";
 import { registerSoundPlayback } from "./register-sound-playback";
 import "./index.css";
 
@@ -59,14 +58,12 @@ const main = async () => {
       <React.StrictMode>
         <CacheProvider value={emotionCache}>
           <ChakraProvider theme={chakraTheme} resetCSS={false}>
-            <UserStyleSheetOrchestrator.Provider>
-              <Modal.Provider>
-                <TooltipProvider delayDuration={300}>
-                  {component}
-                  <Toaster position="top-center" closeButton richColors />
-                </TooltipProvider>
-              </Modal.Provider>
-            </UserStyleSheetOrchestrator.Provider>
+            <Modal.Provider>
+              <TooltipProvider delayDuration={300}>
+                {component}
+                <Toaster position="top-center" closeButton richColors />
+              </TooltipProvider>
+            </Modal.Provider>
           </ChakraProvider>
         </CacheProvider>
       </React.StrictMode>,

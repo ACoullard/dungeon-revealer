@@ -39,3 +39,20 @@ test("the DM creates a note and finds it again", async ({ page }) => {
     });
   }).toPass();
 });
+
+test("style blocks in notes style their content", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "peristedDiceNotes",
+      JSON.stringify(
+        '<style>.custom { color: rgb(255, 0, 0); }</style>\n\n<div class="custom">Styled text</div>',
+      ),
+    );
+  });
+  await openDm(page);
+  await page.getByRole("button", { name: "Dice Roll Notes" }).click();
+  await expect(page.getByText("Styled text")).toHaveCSS(
+    "color",
+    "rgb(255, 0, 0)",
+  );
+});
