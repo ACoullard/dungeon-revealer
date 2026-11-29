@@ -1,6 +1,11 @@
 import * as React from "react";
 import { graphql, useFragment, useMutation } from "react-relay";
-import { Box, Menu, MenuItem, MenuList } from "@chakra-ui/react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { MapTokenEntity } from "./map-typings";
 import { useContextMenu } from "./map-context-menu";
 import { useSelectedItems } from "./shared-token-state";
@@ -94,9 +99,9 @@ export const ContextMenuRenderer = (props: {
   }
 
   const pasteNode = (
-    <MenuItem
-      isDisabled={copyContent.size === 0}
-      onClick={() => {
+    <DropdownMenuItem
+      disabled={copyContent.size === 0}
+      onSelect={() => {
         let centerX = 0;
         let centerY = 0;
         for (const item of copyContent) {
@@ -135,83 +140,95 @@ export const ContextMenuRenderer = (props: {
     >
       Paste Token
       {copyContent.size <= 1 ? "" : `s (${copyContent.size})`}
-    </MenuItem>
+    </DropdownMenuItem>
   );
 
   return (
-    <Box
-      position="absolute"
-      left={state.clientPosition.x}
-      top={state.clientPosition.y}
-      onContextMenu={(ev) => ev.preventDefault()}
+    <DropdownMenu
+      // Remounts the menu at a new position for every context menu event.
+      key={`${state.clientPosition.x}:${state.clientPosition.y}`}
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          showContextMenu(null);
+        }
+      }}
     >
-      <Menu defaultIsOpen={true} onClose={() => showContextMenu(null)}>
-        <MenuList>
-          {selectedItems.size ? (
-            <>
-              {pasteNode}
-              <MenuItem
-                onClick={() => {
-                  const tokenIds = new Set(selectedItems.keys());
-                  const tokens = getTokens(tokenIds);
+      <DropdownMenuTrigger asChild>
+        <span
+          aria-hidden
+          className="fixed size-0"
+          style={{ left: state.clientPosition.x, top: state.clientPosition.y }}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="min-w-40"
+        onContextMenu={(ev) => ev.preventDefault()}
+      >
+        {selectedItems.size ? (
+          <>
+            {pasteNode}
+            <DropdownMenuItem
+              onSelect={() => {
+                const tokenIds = new Set(selectedItems.keys());
+                const tokens = getTokens(tokenIds);
+                setCopyContent(new Set(tokens.values()));
+              }}
+            >
+              Copy tokens ({selectedItems.size})
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => {
+                clearSelectedItems();
+                mapTokenDeleteMany({
+                  variables: {
+                    input: {
+                      mapId: map.id,
+                      tokenIds: Array.from(selectedItems.keys()),
+                    },
+                  },
+                });
+              }}
+            >
+              Delete tokens ({selectedItems.size})
+            </DropdownMenuItem>
+          </>
+        ) : state.target?.type === "token" ? (
+          <>
+            <DropdownMenuItem
+              onSelect={() => {
+                if (state.target?.id) {
+                  const tokens = getTokens(new Set([state.target.id]));
                   setCopyContent(new Set(tokens.values()));
-                }}
-                isDisabled={selectedItems.size === 0}
-              >
-                Copy tokens ({selectedItems.size})
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  clearSelectedItems();
+                }
+              }}
+            >
+              Copy Token
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => {
+                if (state.target?.id) {
                   mapTokenDeleteMany({
                     variables: {
                       input: {
                         mapId: map.id,
-                        tokenIds: Array.from(selectedItems.keys()),
+                        tokenIds: [state.target.id],
                       },
                     },
                   });
-                }}
-                isDisabled={selectedItems.size === 0}
-              >
-                Delete tokens ({selectedItems.size})
-              </MenuItem>
-            </>
-          ) : state.target?.type === "token" ? (
-            <>
-              <MenuItem
-                onClick={() => {
-                  if (state.target?.id) {
-                    const tokens = getTokens(new Set([state.target.id]));
-                    setCopyContent(new Set(tokens.values()));
-                  }
-                }}
-              >
-                Copy Token
-              </MenuItem>
-
-              <MenuItem
-                onClick={() => {
-                  if (state.target?.id) {
-                    mapTokenDeleteMany({
-                      variables: {
-                        input: {
-                          mapId: map.id,
-                          tokenIds: [state.target.id],
-                        },
-                      },
-                    });
-                  }
-                }}
-              >
-                Delete
-              </MenuItem>
-            </>
-          ) : (
-            pasteNode
-          )}
-        </MenuList>
-      </Menu>
-    </Box>
+                }
+              }}
+            >
+              Delete
+            </DropdownMenuItem>
+          </>
+        ) : (
+          pasteNode
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };
