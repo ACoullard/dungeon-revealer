@@ -59,5 +59,5 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 - Send fog to players: Ctrl+S in the DM view (`POST /api/map/:id/send`). Verify by opening `/` in a separate browser context; only revealed areas are visible.
 - The DM's map comes from localStorage `loadedMapId`, JSON-encoded: `localStorage.setItem('loadedMapId', JSON.stringify(id))` via `addInitScript`. Otherwise it defaults to the live map.
 - Map content is a WebGL canvas, invisible to accessibility snapshots. Use screenshots, and drive tools with `page.mouse` drags.
-- Expected noise: 404 on `/api/map/:id/fog` for maps with no fog yet; "Error occurred while trying to decode value" from `brush-map-tool.tsx` when nothing is saved.
+- Expected noise: 404 on `/api/map/:id/fog` for maps with no fog yet.
 - Server request log (morgan) confirms saves: `POST /api/map/:id/fog` after each brush/area stroke.

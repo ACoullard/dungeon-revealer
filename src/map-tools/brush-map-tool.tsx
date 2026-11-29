@@ -1,25 +1,20 @@
 import * as React from "react";
-import * as io from "io-ts";
-import { pipe, identity } from "fp-ts/lib/function";
-import * as E from "fp-ts/lib/Either";
+import { z } from "zod";
 import type { MapTool } from "./map-tool";
 import { BrushShape, FogMode } from "../canvas-draw-utilities";
 import {
-  PersistedStateModel,
+  jsonPersistedStateModel,
   usePersistedState,
 } from "../hooks/use-persisted-state";
 
-const BrushToolStateModel = io.type({
-  brushSize: io.number,
-  brushShape: io.union([
-    io.literal(BrushShape.circle),
-    io.literal(BrushShape.square),
-  ]),
-  fogMode: io.union([io.literal(FogMode.clear), io.literal(FogMode.shroud)]),
+const BrushToolStateModel = z.object({
+  brushSize: z.number(),
+  brushShape: z.enum(BrushShape),
+  fogMode: z.enum(FogMode),
 });
 
 /** Brush size is in fog pixels. The fog mode also applies to the area tool. */
-export type BrushToolState = io.TypeOf<typeof BrushToolStateModel>;
+export type BrushToolState = z.infer<typeof BrushToolStateModel>;
 
 const createDefaultValue = (): BrushToolState => ({
   brushSize: 50,
@@ -27,24 +22,10 @@ const createDefaultValue = (): BrushToolState => ({
   fogMode: FogMode.clear,
 });
 
-const brushToolStateModel: PersistedStateModel<BrushToolState> = {
-  encode: (value) => JSON.stringify(value),
-  decode: (value) =>
-    pipe(
-      io.string.decode(value),
-      E.chainW((value) => E.parseJSON(value, identity)),
-      E.chainW(BrushToolStateModel.decode),
-      E.fold((err) => {
-        if (value !== null) {
-          console.log(
-            "Error occurred while trying to decode value.\n" +
-              JSON.stringify(err, null, 2),
-          );
-        }
-        return createDefaultValue();
-      }, identity),
-    ),
-};
+const brushToolStateModel = jsonPersistedStateModel(
+  BrushToolStateModel,
+  createDefaultValue,
+);
 
 export type BrushToolContextValue = {
   state: BrushToolState;

@@ -16,86 +16,60 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { NumberInput } from "@/components/number-input";
-import * as t from "io-ts";
-import { flow, identity } from "fp-ts/function";
-import * as E from "fp-ts/Either";
-import * as Json from "fp-ts/Json";
+import { z } from "zod";
 import { useMessageAddMutation } from "../../chat/message-add-mutation";
 import { TemplateContext } from "./html-container";
 
-const PartialSelectVariableModel = t.intersection([
-  t.type({
-    type: t.literal("select"),
-    options: t.array(
-      t.type({
-        label: t.string,
-        value: t.unknown,
-      }),
-    ),
+const ComplexOptionModel = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("select"),
+    options: z.array(z.object({ label: z.string(), value: z.unknown() })),
+    label: z.string().optional(),
   }),
-  t.partial({
-    label: t.string,
+  z.object({
+    type: z.literal("number"),
+    value: z.number(),
+    label: z.string().optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    step: z.number().optional(),
   }),
-]);
-
-const PartialNumberVariableModel = t.intersection([
-  t.type({
-    type: t.literal("number"),
-    value: t.number,
-  }),
-  t.partial({
-    label: t.string,
-    min: t.number,
-    max: t.number,
-    step: t.number,
+  z.object({
+    type: z.literal("text"),
+    value: z.string(),
+    label: z.string().optional(),
   }),
 ]);
 
-const PartialTextVariableModel = t.intersection([
-  t.type({
-    type: t.literal("text"),
-    value: t.string,
-  }),
-  t.partial({
-    label: t.string,
-  }),
-]);
+const parseComplexOption = (key: string, input: string) => {
+  let json: unknown;
+  try {
+    json = JSON.parse(input);
+  } catch {
+    return null;
+  }
+  const result = ComplexOptionModel.safeParse(json);
+  if (!result.success) return null;
+  const value = result.data;
+  switch (value.type) {
+    case "number":
+      return {
+        ...value,
+        label: value.label ?? key,
+        min: value.min ?? value.value - 10,
+        max: value.max ?? value.value + 10,
+        step: value.step ?? 1,
+      };
+    case "text":
+    case "select":
+      return {
+        ...value,
+        label: value.label ?? key,
+      };
+  }
+};
 
-const ComplexOptionModel = t.union([
-  PartialSelectVariableModel,
-  PartialNumberVariableModel,
-  PartialTextVariableModel,
-]);
-
-const tryParseJsonSafe = (key: string) =>
-  flow(
-    Json.parse,
-    E.chainW(ComplexOptionModel.decode),
-    E.map((value) => {
-      switch (value.type) {
-        case "number":
-          return {
-            ...value,
-            label: value.label ?? key,
-            min: value.min ?? value.value - 10,
-            max: value.max ?? value.value + 10,
-            step: value.step ?? 1,
-          };
-        case "text":
-        case "select":
-          return {
-            ...value,
-            label: value.label ?? key,
-          };
-      }
-    }),
-    E.fold(() => null, identity),
-  );
-
-type ComplexOption = Exclude<
-  ReturnType<ReturnType<typeof tryParseJsonSafe>>,
-  null
->;
+type ComplexOption = Exclude<ReturnType<typeof parseComplexOption>, null>;
 
 const getVariableProps = (props: { [key: string]: any }) =>
   Object.entries(props)
@@ -132,7 +106,7 @@ export const ChatMessageButton = ({
     } else {
       for (const [name, variable] of template.variables.entries()) {
         if (variable.value.type === "plainAttributeValue") {
-          const maybeJSONValue = tryParseJsonSafe(name)(variable.value.value);
+          const maybeJSONValue = parseComplexOption(name, variable.value.value);
           if (maybeJSONValue) {
             controls.set(name, maybeJSONValue);
           }

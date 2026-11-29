@@ -1,7 +1,5 @@
 import * as React from "react";
-import * as io from "io-ts";
-import { pipe, identity } from "fp-ts/function";
-import * as E from "fp-ts/Either";
+import { z } from "zod";
 import { graphql, useFragment, useMutation } from "react-relay";
 import { toast } from "sonner";
 import { animated, to } from "@react-spring/web";
@@ -485,32 +483,20 @@ const dmTools: Array<ToolMapRecord> = [
   },
 ];
 
-const ActiveDmMapToolModel = io.union([
-  io.literal(DragPanZoomMapTool.id),
-  io.literal(MarkAreaMapTool.id),
-  io.literal(BrushMapTool.id),
-  io.literal(AreaSelectMapTool.id),
-  io.literal(MarkAreaMapTool.id),
-  io.literal(TokenMarkerMapTool.id),
+const ActiveDmMapToolModel = z.enum([
+  DragPanZoomMapTool.id,
+  MarkAreaMapTool.id,
+  BrushMapTool.id,
+  AreaSelectMapTool.id,
+  TokenMarkerMapTool.id,
 ]);
 
 const activeDmMapToolIdModel: PersistedStateModel<
-  io.TypeOf<typeof ActiveDmMapToolModel>
+  z.infer<typeof ActiveDmMapToolModel>
 > = {
-  encode: identity,
+  encode: (value) => value,
   decode: (value) =>
-    pipe(
-      ActiveDmMapToolModel.decode(value),
-      E.fold((err) => {
-        if (value !== null) {
-          console.log(
-            "Error occurred while trying to decode value.\n" +
-              JSON.stringify(err, null, 2),
-          );
-        }
-        return DragPanZoomMapTool.id;
-      }, identity),
-    ),
+    ActiveDmMapToolModel.catch(DragPanZoomMapTool.id).parse(value),
 };
 
 const isTypingTarget = (target: EventTarget | null) =>

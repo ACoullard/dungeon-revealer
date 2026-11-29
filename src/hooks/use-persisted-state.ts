@@ -1,9 +1,33 @@
 import * as React from "react";
+import type { z } from "zod";
 
 export type PersistedStateModel<T = unknown> = {
   encode: (input: T) => string;
-  decode: (input: unknown) => T;
+  decode: (input: string | null) => T;
 };
+
+/** Stores the value as JSON; missing or invalid values fall back to the default. */
+export const jsonPersistedStateModel = <T>(
+  schema: z.ZodType<T>,
+  createDefaultValue: () => T,
+): PersistedStateModel<T> => ({
+  encode: (value) => JSON.stringify(value),
+  decode: (input) => {
+    if (input === null) return createDefaultValue();
+    let value: unknown;
+    try {
+      value = JSON.parse(input);
+    } catch {
+      return createDefaultValue();
+    }
+    const result = schema.safeParse(value);
+    if (!result.success) {
+      console.warn("Discarding invalid persisted state.", result.error.issues);
+      return createDefaultValue();
+    }
+    return result.data;
+  },
+});
 
 export const usePersistedState = <T = unknown>(
   name: string,

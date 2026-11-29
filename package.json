@@ -79,7 +79,8 @@
     "sqlite": "4.0.23",
     "sqlite3": "6.0.1",
     "tslib": "2.9.1",
-    "unzipper": "0.12.5"
+    "unzipper": "0.12.5",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@babel/core": "7.29.0",

@@ -10,10 +10,7 @@ import {
 import { ErrorBoundary } from "./error-boundary";
 import create from "zustand";
 import { persist } from "zustand/middleware";
-import * as Json from "fp-ts/Json";
-import { flow, identity } from "fp-ts/function";
-import * as E from "fp-ts/Either";
-import * as io from "io-ts";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,18 +39,17 @@ import type {
 } from "./__generated__/sharedTokenMenu_MapFragment.graphql";
 import type { sharedTokenMenu_TokenFragment$key } from "./__generated__/sharedTokenMenu_TokenFragment.graphql";
 
-const TokenMenuExpandedStateModel = io.type({
-  isTokenNoteDescriptionExpanded: io.boolean,
-  isTokenMenuExpanded: io.boolean,
+const TokenMenuExpandedStateModel = z.object({
+  isTokenNoteDescriptionExpanded: z.boolean(),
+  isTokenMenuExpanded: z.boolean(),
 });
 
-const PersistedValue = <TType extends io.Type<any>>(stateModel: TType) =>
-  io.type({
-    version: io.number,
-    state: stateModel,
-  });
+const PersistedTokenMenuExpandedState = z.object({
+  version: z.number(),
+  state: TokenMenuExpandedStateModel,
+});
 
-type TokenMenuExpandedStateModelType = io.TypeOf<
+type TokenMenuExpandedStateModelType = z.infer<
   typeof TokenMenuExpandedStateModel
 >;
 
@@ -68,17 +64,20 @@ const defaultTokenMenuExpandedStateModel: Readonly<TokenMenuExpandedStateModelTy
     isTokenMenuExpanded: true,
   };
 
-const deserializeTokenMenuExpandedState = flow(
-  Json.parse,
-  E.chainW(PersistedValue(TokenMenuExpandedStateModel).decode),
-  E.fold(
-    () => ({
-      version: 0,
-      state: { ...defaultTokenMenuExpandedStateModel },
-    }),
-    identity,
-  ),
-);
+const deserializeTokenMenuExpandedState = (value: string) => {
+  const fallback = {
+    version: 0,
+    state: { ...defaultTokenMenuExpandedStateModel },
+  };
+  try {
+    return (
+      PersistedTokenMenuExpandedState.safeParse(JSON.parse(value)).data ??
+      fallback
+    );
+  } catch {
+    return fallback;
+  }
+};
 
 const useTokenMenuExpandedState = create<TokenMenuExpandedState>(
   persist(
