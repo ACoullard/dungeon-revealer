@@ -5,6 +5,7 @@ import {
   BRIGHT,
   DM_FOG,
   PLAYER_FOG_MAX,
+  clickOnMap,
   expectMapBrightness,
   imageToScreen,
   loadMapViaLibrary,
@@ -76,6 +77,29 @@ test.describe("data created by 1.17.1", () => {
       DM_FOG,
       "fogged area is dimmed",
     );
+  });
+
+  test("the DM sees the id, but no color or notes, of a token with an image", async ({
+    page,
+  }) => {
+    await openDmMap(page, mapA.id);
+    await expectMapBrightness(
+      page,
+      mapA,
+      mapA.revealedPoint,
+      { min: BRIGHT },
+      "map is rendered",
+    );
+    const panel = page.getByRole("region", { name: "Token Properties" });
+
+    await clickOnMap(page, mapA, tokens.orc.center);
+    await expect(panel.getByText("a66c13", { exact: true })).toBeVisible();
+    await expect(panel.getByLabel("Color", { exact: true })).toBeHidden();
+    await expect(panel.getByLabel("DM notes")).toHaveValue("");
+
+    await clickOnMap(page, mapA, tokens.goblin.center);
+    await expect(panel.getByText("a98aa9", { exact: true })).toBeVisible();
+    await expect(panel.getByLabel("Color", { exact: true })).toBeVisible();
   });
 
   test("the DM switching maps shows the other map's fog", async ({ page }) => {

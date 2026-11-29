@@ -1,6 +1,6 @@
 import * as React from "react";
 import { animated, to } from "@react-spring/web";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Copy } from "lucide-react";
 import {
   graphql,
   useFragment,
@@ -11,11 +11,19 @@ import { ErrorBoundary } from "./error-boundary";
 import create from "zustand";
 import { persist } from "zustand/middleware";
 import { z } from "zod";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { IconButton } from "@/components/icon-button";
 import { NumberInput } from "@/components/number-input";
 import { cn } from "@/lib/utils";
 import { ColorPickerInput } from "./color-picker-input";
@@ -144,6 +152,7 @@ const SharedTokenMenuTokenFragment = graphql`
       id
     }
     referenceId
+    notes
   }
 `;
 
@@ -156,10 +165,16 @@ export const SharedTokenMenu = (props: {
   const selectedTokens = map.tokens.filter((token) =>
     selectedItems.has(token.id),
   );
+  const idLength = React.useMemo(
+    () => shortIdLength(map.tokens.map((token) => token.id)),
+    [map.tokens],
+  );
 
   return (
     <animated.div
-      className="absolute bottom-[100px] z-[1] flex w-[300px] flex-col gap-3"
+      // The padding (offset by the negative margin) keeps the panel shadows
+      // inside the scroll area.
+      className="absolute bottom-[100px] z-[1] -m-2 flex max-h-[calc(100%-104px)] w-[316px] flex-col gap-3 overflow-y-auto p-2"
       style={{
         right:
           chatPosition !== null
@@ -172,6 +187,7 @@ export const SharedTokenMenu = (props: {
         <SingleTokenPanels
           key={selectedTokens[0].id}
           token={selectedTokens[0]}
+          shortId={selectedTokens[0].id.slice(0, idLength)}
           columnWidth={map.grid?.columnWidth ?? null}
         />
       ) : (
@@ -181,11 +197,26 @@ export const SharedTokenMenu = (props: {
   );
 };
 
+/** The shortest id prefix length, but at least 6, that tells all ids apart. */
+const shortIdLength = (ids: ReadonlyArray<string>) => {
+  const maxLength = Math.max(0, ...ids.map((id) => id.length));
+  let length = 6;
+  while (
+    length < maxLength &&
+    new Set(ids.map((id) => id.slice(0, length))).size < ids.length
+  ) {
+    length++;
+  }
+  return length;
+};
+
 /** A collapsible card; its expanded state is stored by the caller. */
 const Panel = (props: {
   title: string;
   isExpanded: boolean;
   setIsExpanded: (isExpanded: boolean) => void;
+  /** Shown next to the title, also when collapsed. */
+  headerEnd?: React.ReactNode;
   children: React.ReactNode;
 }) => {
   const contentId = React.useId();
@@ -195,24 +226,27 @@ const Panel = (props: {
       aria-labelledby={titleId}
       className="rounded-lg border bg-background text-sm shadow-lg"
     >
-      <h2>
-        <button
-          id={titleId}
-          type="button"
-          aria-expanded={props.isExpanded}
-          aria-controls={contentId}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium"
-          onClick={() => props.setIsExpanded(!props.isExpanded)}
-        >
-          <ChevronDown
-            className={cn(
-              "size-4 shrink-0 transition-transform",
-              !props.isExpanded && "-rotate-90",
-            )}
-          />
-          <span className="truncate">{props.title}</span>
-        </button>
-      </h2>
+      <div className="flex items-center pr-2">
+        <h2 className="min-w-0 flex-1">
+          <button
+            id={titleId}
+            type="button"
+            aria-expanded={props.isExpanded}
+            aria-controls={contentId}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium"
+            onClick={() => props.setIsExpanded(!props.isExpanded)}
+          >
+            <ChevronDown
+              className={cn(
+                "size-4 shrink-0 transition-transform",
+                !props.isExpanded && "-rotate-90",
+              )}
+            />
+            <span className="truncate">{props.title}</span>
+          </button>
+        </h2>
+        {props.headerEnd}
+      </div>
       {props.isExpanded ? (
         <div id={contentId} className="border-t px-3 py-3">
           {props.children}
@@ -331,14 +365,56 @@ type TokenValues = {
 
 const radiusFactors = [0.25, 0.5, 1, 2, 3];
 
+const textSaveDelay = 400;
+
+/**
+ * Applies token changes locally right away and sends them to the server in
+ * batches: once no change happened for `delay` ms, on `flush`, on unmount and
+ * when the page is left.
+ */
+const useBufferedTokenChanges = (tokenId: string) => {
+  const updateToken = React.useContext(UpdateTokenContext);
+  const applyLocally = useApplyTokenChangesLocally();
+  const updateTokenRef = React.useRef(updateToken);
+  React.useEffect(() => {
+    updateTokenRef.current = updateToken;
+  });
+  const pendingChanges = React.useRef<TokenChanges | null>(null);
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const flush = React.useCallback(() => {
+    clearTimeout(timer.current);
+    if (pendingChanges.current) {
+      updateTokenRef.current(tokenId, pendingChanges.current);
+      pendingChanges.current = null;
+    }
+  }, [tokenId]);
+
+  React.useEffect(() => {
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [flush]);
+
+  const change = (changes: TokenChanges, delay = 100) => {
+    applyLocally(tokenId, changes);
+    pendingChanges.current = { ...pendingChanges.current, ...changes };
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, delay);
+  };
+
+  return { change, flush };
+};
+
 const SingleTokenPanels = (props: {
   token: sharedTokenMenu_TokenFragment$key;
+  shortId: string;
   columnWidth: number | null;
 }) => {
   const token = useFragment(SharedTokenMenuTokenFragment, props.token);
-  const updateToken = React.useContext(UpdateTokenContext);
-  const applyLocally = useApplyTokenChangesLocally();
-  const tokenId = token.id;
+  const { change, flush } = useBufferedTokenChanges(token.id);
   const idPrefix = React.useId();
 
   /** Fields being edited in the panel are not overwritten by server updates. */
@@ -375,16 +451,6 @@ const SingleTokenPanels = (props: {
     token.color,
   ]);
 
-  const pendingChanges = React.useRef<TokenChanges>({});
-  const save = useDebounceCallback(() => {
-    updateToken(tokenId, pendingChanges.current);
-    pendingChanges.current = {};
-  }, 100);
-  const change = (changes: TokenChanges) => {
-    applyLocally(tokenId, changes);
-    Object.assign(pendingChanges.current, changes);
-    save();
-  };
   const changeValues = (changes: Partial<TokenValues>) => {
     setValues((values) => ({ ...values, ...changes }));
     change(changes);
@@ -402,7 +468,12 @@ const SingleTokenPanels = (props: {
           </React.Suspense>
         </ErrorBoundary>
       )}
-      <Panel title="Token Properties" isExpanded={show} setIsExpanded={setShow}>
+      <Panel
+        title="Token Properties"
+        isExpanded={show}
+        setIsExpanded={setShow}
+        headerEnd={<TokenId id={token.id} shortId={props.shortId} />}
+      >
         <div className="flex flex-col gap-3">
           <Field label="Position" htmlFor={`${idPrefix}-x`}>
             <div className="flex gap-1" {...editHandlers("position")}>
@@ -481,21 +552,24 @@ const SingleTokenPanels = (props: {
             />
           </Field>
           <Field label="Title" htmlFor={`${idPrefix}-label`}>
-            <TokenLabelInput
+            <TokenTextField
               id={`${idPrefix}-label`}
               value={token.label}
-              onChange={(label) => change({ label })}
+              onChange={(label) => change({ label }, textSaveDelay)}
+              onBlur={flush}
             />
           </Field>
-          <Field label="Color" htmlFor={`${idPrefix}-color`}>
-            <div {...editHandlers("color")}>
-              <ColorPickerInput
-                id={`${idPrefix}-color`}
-                color={values.color}
-                onChange={(color) => changeValues({ color })}
-              />
-            </div>
-          </Field>
+          {token.tokenImage ? null : (
+            <Field label="Color" htmlFor={`${idPrefix}-color`}>
+              <div {...editHandlers("color")}>
+                <ColorPickerInput
+                  id={`${idPrefix}-color`}
+                  color={values.color}
+                  onChange={(color) => changeValues({ color })}
+                />
+              </div>
+            </Field>
+          )}
           <Field label="Visible to players" htmlFor={`${idPrefix}-visible`}>
             <Switch
               id={`${idPrefix}-visible`}
@@ -532,39 +606,103 @@ const SingleTokenPanels = (props: {
               onChange={(tokenImageId) => change({ tokenImageId })}
             />
           </Field>
+          <div className="flex flex-col gap-1.5">
+            <Label
+              htmlFor={`${idPrefix}-notes`}
+              className="text-xs font-normal"
+            >
+              DM notes
+            </Label>
+            <TokenTextField
+              id={`${idPrefix}-notes`}
+              multiline
+              placeholder="Only visible to you, e.g. HP 12/20"
+              value={token.notes ?? ""}
+              onChange={(notes) => change({ notes }, textSaveDelay)}
+              onBlur={flush}
+            />
+          </div>
         </div>
       </Panel>
     </>
   );
 };
 
-/** Keeps the typed text while the server echoes earlier keystrokes back. */
-const TokenLabelInput = (props: {
+const TokenId = (props: { id: string; shortId: string }) => (
+  <div className="flex shrink-0 items-center gap-1 text-xs">
+    <span className="text-muted-foreground">ID</span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <code tabIndex={0} className="rounded bg-muted px-1.5 py-0.5 font-mono">
+          {props.shortId}
+        </code>
+      </TooltipTrigger>
+      <TooltipContent className="font-mono">{props.id}</TooltipContent>
+    </Tooltip>
+    {typeof navigator.clipboard?.writeText === "function" ? (
+      <IconButton
+        label="Copy token ID"
+        size="icon-xs"
+        onClick={() =>
+          navigator.clipboard.writeText(props.id).then(
+            () => toast.success("Copied token ID."),
+            () => toast.error("Could not copy the token ID."),
+          )
+        }
+      >
+        <Copy />
+      </IconButton>
+    ) : null}
+  </div>
+);
+
+/**
+ * Once edited, keeps the typed text until the field loses focus, while the
+ * store may receive older values, e.g. the server echoing earlier keystrokes.
+ */
+const TokenTextField = ({
+  value: storedValue,
+  onChange,
+  onBlur,
+  multiline = false,
+  ...props
+}: {
   id: string;
   value: string;
   onChange: (value: string) => void;
+  onBlur: () => void;
+  multiline?: boolean;
+  placeholder?: string;
 }) => {
-  const [value, setValue] = React.useState(props.value);
-  const [isFocused, setIsFocused] = React.useState(false);
-  const [previousValue, setPreviousValue] = React.useState(props.value);
-  if (props.value !== previousValue) {
-    setPreviousValue(props.value);
-    if (!isFocused) {
-      setValue(props.value);
+  const [value, setValue] = React.useState(storedValue);
+  const [isEditing, setIsEditing] = React.useState(false);
+  const [previousStoredValue, setPreviousStoredValue] =
+    React.useState(storedValue);
+  if (storedValue !== previousStoredValue) {
+    setPreviousStoredValue(storedValue);
+    if (!isEditing) {
+      setValue(storedValue);
     }
   }
-  return (
-    <Input
-      id={props.id}
-      className="h-8"
-      value={value}
-      onFocus={() => setIsFocused(true)}
-      onBlur={() => setIsFocused(false)}
-      onChange={(ev) => {
-        setValue(ev.target.value);
-        props.onChange(ev.target.value);
-      }}
-    />
+  const fieldProps = {
+    ...props,
+    value,
+    onChange: (
+      ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    ) => {
+      setIsEditing(true);
+      setValue(ev.target.value);
+      onChange(ev.target.value);
+    },
+    onBlur: () => {
+      setIsEditing(false);
+      onBlur();
+    },
+  };
+  return multiline ? (
+    <Textarea {...fieldProps} className="max-h-40 min-h-16 resize-none" />
+  ) : (
+    <Input {...fieldProps} className="h-8" />
   );
 };
 
@@ -621,18 +759,20 @@ const MultiTokenPanel = (props: {
       setIsExpanded={setShow}
     >
       <div className="flex flex-col gap-3">
-        <Field label="Color" htmlFor={`${idPrefix}-color`}>
-          <ColorPickerInput
-            id={`${idPrefix}-color`}
-            color={color}
-            onChange={(color) => {
-              setColor(color);
-              applyToAll({ color });
-              pendingColor.current = color;
-              saveColor();
-            }}
-          />
-        </Field>
+        {props.tokens.every((token) => token.tokenImage) ? null : (
+          <Field label="Color" htmlFor={`${idPrefix}-color`}>
+            <ColorPickerInput
+              id={`${idPrefix}-color`}
+              color={color}
+              onChange={(color) => {
+                setColor(color);
+                applyToAll({ color });
+                pendingColor.current = color;
+                saveColor();
+              }}
+            />
+          </Field>
+        )}
         <Field label="Visible to players" htmlFor={`${idPrefix}-visible`}>
           <Switch
             id={`${idPrefix}-visible`}

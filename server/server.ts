@@ -9,7 +9,7 @@ import busboy from "connect-busboy";
 import once from "lodash/once";
 import createFilesRouter from "./routes/files";
 import createMapRouter from "./routes/map";
-import { Maps } from "./maps";
+import { Maps, toPlayerMap } from "./maps";
 import { MapTiles } from "./map-tiles";
 import { Settings } from "./settings";
 import { FileStorage } from "./file-storage";
@@ -160,6 +160,9 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
     const activeMapId = settings.get("currentMapId");
     if (activeMapId) {
       activeMap = maps.get(activeMapId);
+    }
+    if (activeMap && (req as RequestWithRole).role !== "DM") {
+      activeMap = toPlayerMap(activeMap);
     }
 
     res.status(200).json({

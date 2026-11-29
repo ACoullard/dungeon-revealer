@@ -2,8 +2,12 @@ import * as fs from "fs-extra";
 import * as os from "os";
 import * as path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Maps } from "./maps";
+import { graphql } from "graphql";
+import { Maps, toPlayerMap } from "./maps";
 import { MapTiles } from "./map-tiles";
+import { Settings } from "./settings";
+import { schema } from "./graphql";
+import type { ViewerRole } from "./auth";
 import { createResourceTaskProcessor } from "./util";
 
 const fixtureDirectory = path.join(__dirname, "..", "e2e", "fixtures", "data");
@@ -16,6 +20,8 @@ const uploadImage = path.join(
   "upload-map.png",
 );
 const mapA = "187a3ed1-2c29-419b-a79e-1d3f0fbe641e";
+const goblinToken = "a98aa9e9-e014-44fc-b530-4ff035d6cc58";
+const hiddenToken = "e95842f3-741b-464e-9f76-3126431cf602";
 
 let dataDirectory: string;
 
@@ -135,5 +141,62 @@ describe("Maps", () => {
       "not an image",
     );
     expect(await maps.getMapImage(maps.get(mapA)!)).toBe(null);
+  });
+
+  it("defaults the notes of tokens stored without them", () => {
+    const tokens = createMaps().get(mapA)!.tokens;
+    expect(tokens.length).toBeGreaterThan(0);
+    expect(tokens.every((token) => token.notes === "")).toBe(true);
+  });
+
+  it("stores token notes", async () => {
+    await createMaps().updateToken(mapA, goblinToken, { notes: "HP 7/12" });
+    const goblin = createMaps()
+      .get(mapA)!
+      .tokens.find((token) => token.id === goblinToken);
+    expect(goblin).toMatchObject({ label: "Goblin", notes: "HP 7/12" });
+  });
+
+  it("removes hidden tokens and notes from the player view of a map", async () => {
+    const maps = createMaps();
+    await maps.updateToken(mapA, goblinToken, { notes: "HP 7/12" });
+    const tokens = toPlayerMap(maps.get(mapA)!).tokens;
+    expect(tokens.map((token) => token.id)).toContain(goblinToken);
+    expect(tokens.map((token) => token.id)).not.toContain(hiddenToken);
+    expect(tokens.every((token) => !("notes" in token))).toBe(true);
+    expect(
+      maps.get(mapA)!.tokens.find((token) => token.id === goblinToken).notes,
+    ).toBe("HP 7/12");
+  });
+});
+
+describe("MapToken.notes", () => {
+  const queryTokenNotes = async (role: ViewerRole) => {
+    const maps = createMaps();
+    await maps.updateToken(mapA, goblinToken, { notes: "HP 7/12" });
+    const result = await graphql({
+      schema,
+      source: `{ activeMap { tokens { id notes } } }`,
+      contextValue: {
+        session: { id: "test", role },
+        maps,
+        settings: new Settings({ dataDirectory }),
+      },
+    });
+    expect(result.errors).toBeUndefined();
+    const { tokens } = (
+      result.data as {
+        activeMap: { tokens: Array<{ id: string; notes: string | null }> };
+      }
+    ).activeMap;
+    return tokens.find((token) => token.id === goblinToken)?.notes;
+  };
+
+  it("are visible to the DM", async () => {
+    expect(await queryTokenNotes("admin")).toBe("HP 7/12");
+  });
+
+  it("are hidden from players", async () => {
+    expect(await queryTokenNotes("user")).toBe(null);
   });
 });

@@ -3,7 +3,9 @@ import { useRelayEnvironment } from "react-relay";
 import { commitLocalUpdate } from "relay-runtime";
 import type { MapTokenEntity } from "./map-typings";
 
-export type TokenChanges = Omit<Partial<MapTokenEntity>, "id">;
+export type TokenChanges = Omit<Partial<MapTokenEntity>, "id"> & {
+  notes?: string;
+};
 
 export const UpdateTokenContext = React.createContext<
   (id: string, props: TokenChanges) => void
@@ -19,6 +21,7 @@ const scalarFields = [
   "isLocked",
   "isVisibleForPlayers",
   "isMovableByPlayers",
+  "notes",
 ] as const;
 
 /**

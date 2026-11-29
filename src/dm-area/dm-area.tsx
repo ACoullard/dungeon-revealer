@@ -16,7 +16,7 @@ import { AuthenticatedAppShell } from "../authenticated-app-shell";
 import { usePersistedState } from "../hooks/use-persisted-state";
 import { DmMap } from "./dm-map";
 import { Socket } from "socket.io-client";
-import { MapTokenEntity } from "../map-typings";
+import type { TokenChanges } from "../update-token-context";
 import { isFileDrag } from "../hooks/use-drop-zone";
 import { useNoteWindowActions } from "./token-info-aside";
 import type { MapControlInterface } from "../map-engine/map-control";
@@ -76,8 +76,6 @@ const createInitialMode = (): Mode => ({
   title: "LOADING",
   data: null,
 });
-
-type TokenPartial = Omit<Partial<MapTokenEntity>, "id">;
 
 const DmAreaTokenAddManyMutation = graphql`
   mutation dmAreaTokenAddManyMutation($input: MapTokenAddManyInput!) {
@@ -141,9 +139,11 @@ const Content = ({
   );
 
   const updateToken = React.useCallback(
-    (id: string, updates: TokenPartial) => {
+    (id: string, updates: TokenChanges) => {
       localFetch(`/map/${loadedMapId}/token/${id}`, {
         method: "PATCH",
+        // Completes updates that are sent while the page unloads.
+        keepalive: true,
         headers: {
           "Content-Type": "application/json",
         },

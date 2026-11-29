@@ -1,7 +1,7 @@
 import express from "express";
 import * as path from "path";
 import type { EventEmitter } from "events";
-import type { Maps } from "../maps";
+import { toPlayerMap, type Maps } from "../maps";
 import type { Settings } from "../settings";
 import { resolveTilePath } from "../map-tiles";
 import {
@@ -144,11 +144,12 @@ export default ({
   });
 
   router.get("/map", roleMiddleware.pc, (req, res) => {
+    const { role } = req as RequestWithRole;
     res.json({
       error: null,
       data: {
         currentMapId: settings.get("currentMapId"),
-        maps: maps.getAll(),
+        maps: role === "DM" ? maps.getAll() : maps.getAll().map(toPlayerMap),
       },
     });
   });
@@ -210,6 +211,7 @@ export default ({
         description: req.body.description,
         reference: req.body.reference,
         tokenImageId: req.body.tokenImageId,
+        notes: req.body.notes,
       };
     }
 
@@ -219,7 +221,7 @@ export default ({
         res.json({
           error: null,
           data: {
-            map,
+            map: role === "DM" ? map : toPlayerMap(map),
           },
         });
         emitter.emit("invalidate", `Map:${map.id}`);

@@ -22,6 +22,7 @@ const fixtureDirectory = path.join(__dirname, "..", "e2e", "fixtures", "data");
 const mapA = "187a3ed1-2c29-419b-a79e-1d3f0fbe641e";
 const mapB = "59e838db-c4ce-435e-8318-d7ab569b142a";
 const goblinToken = "a98aa9e9-e014-44fc-b530-4ff035d6cc58";
+const hiddenToken = "e95842f3-741b-464e-9f76-3126431cf602";
 const png = fs.readFileSync(
   path.join(__dirname, "..", "e2e", "fixtures", "assets", "upload-map.png"),
 );
@@ -145,12 +146,17 @@ describe("map routes", () => {
     const app = request(server.httpServer);
     const response = await app
       .patch(`/api/map/${mapA}/token/${goblinToken}`)
-      .send({ x: 10, y: 20, label: "Moved" });
+      .send({ x: 10, y: 20, label: "Moved", notes: "HP 7/12" });
     expect(response.status).toBe(200);
     const token = (await app.get(`/api/map/${mapA}`)).body.data.tokens.find(
       (token: { id: string }) => token.id === goblinToken,
     );
-    expect(token).toMatchObject({ x: 10, y: 20, label: "Moved" });
+    expect(token).toMatchObject({
+      x: 10,
+      y: 20,
+      label: "Moved",
+      notes: "HP 7/12",
+    });
     expect(
       (await app.patch(`/api/map/${mapA}/token/unknown`).send({ x: 1 })).status,
     ).toBe(404);
@@ -395,14 +401,15 @@ describe("authorization", () => {
     const moved = await app
       .patch(`/api/map/${mapA}/token/${goblinToken}`)
       .set(as("pc-secret"))
-      .send({ x: 5, y: 6, label: "Renamed by a player" });
+      .send({ x: 5, y: 6, label: "Renamed by a player", notes: "By a player" });
     expect(moved.status).toBe(200);
+    expect(moved.body.data.map.tokens[0]).not.toHaveProperty("notes");
     const goblin = (
       await app.get(`/api/map/${mapA}`).set(as("dm-secret"))
     ).body.data.tokens.find(
       (token: { id: string }) => token.id === goblinToken,
     );
-    expect(goblin).toMatchObject({ x: 5, y: 6, label: "Goblin" });
+    expect(goblin).toMatchObject({ x: 5, y: 6, label: "Goblin", notes: "" });
 
     const lockedToken = "f1d431b9-824c-45a2-83f0-32c6d89f210e";
     await app
@@ -417,7 +424,6 @@ describe("authorization", () => {
     );
     expect(locked.x).not.toBe(1);
 
-    const hiddenToken = "e95842f3-741b-464e-9f76-3126431cf602";
     expect(
       (
         await app
@@ -426,5 +432,37 @@ describe("authorization", () => {
           .send({ x: 1, y: 1 })
       ).status,
     ).toBe(404);
+  });
+
+  it("shows players neither hidden tokens nor DM notes", async () => {
+    const app = request(server.httpServer);
+    await app
+      .patch(`/api/map/${mapA}/token/${goblinToken}`)
+      .set(as("dm-secret"))
+      .send({ notes: "HP 7/12" })
+      .expect(200);
+    type Token = { id: string; notes?: string };
+    const tokenIds = (tokens: Array<Token>) => tokens.map((token) => token.id);
+
+    const listed = (await app.get("/api/map").set(as("pc-secret"))).body.data
+      .maps;
+    const listedTokens: Array<Token> = listed.find(
+      (map: { id: string }) => map.id === mapA,
+    ).tokens;
+    const { activeMap } = (
+      await app.get("/api/active-map").set(as("pc-secret"))
+    ).body.data;
+    for (const tokens of [listedTokens, activeMap.tokens as Array<Token>]) {
+      expect(tokenIds(tokens)).toContain(goblinToken);
+      expect(tokenIds(tokens)).not.toContain(hiddenToken);
+      expect(tokens.some((token) => "notes" in token)).toBe(false);
+    }
+
+    const dmActiveMap = (await app.get("/api/active-map").set(as("dm-secret")))
+      .body.data.activeMap;
+    expect(tokenIds(dmActiveMap.tokens)).toContain(hiddenToken);
+    expect(
+      dmActiveMap.tokens.find((token: Token) => token.id === goblinToken).notes,
+    ).toBe("HP 7/12");
   });
 });

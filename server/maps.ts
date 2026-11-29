@@ -31,6 +31,9 @@ const prepareToken = (token: { [key: string]: unknown }) => {
   if ("tokenImageId" in token === false) {
     token.tokenImageId = null;
   }
+  if (typeof token.notes !== "string") {
+    token.notes = "";
+  }
 
   return token;
 };
@@ -59,6 +62,8 @@ export type MapTokenEntity = {
     id: string;
   };
   tokenImageId: string | null;
+  /** Free text only the DM can see. */
+  notes: string;
 };
 
 const prepareGrid = (
@@ -113,6 +118,14 @@ export type MapEntity = {
   fogLiveRevision: string;
   fogProgressRevision: string;
 };
+
+/** The map as players may see it: without hidden tokens and DM notes. */
+export const toPlayerMap = (map: MapEntity): MapEntity => ({
+  ...map,
+  tokens: map.tokens
+    .filter((token) => token.isVisibleForPlayers)
+    .map(({ notes: _notes, ...token }) => token),
+});
 
 export class Maps {
   private _maps: Array<MapEntity>;
@@ -375,6 +388,7 @@ export class Maps {
             type: props.type ?? "entity",
             tokenImageId: props.tokenImageId ?? null,
             rotation: props.rotation ?? 0,
+            notes: "",
           };
 
           newTokens.push(token);
@@ -410,6 +424,7 @@ export class Maps {
       reference,
       tokenImageId,
       rotation,
+      notes,
     }: {
       type?: string;
       x?: number;
@@ -431,6 +446,7 @@ export class Maps {
           };
       tokenImageId?: null | string;
       rotation?: number;
+      notes?: string;
     },
   ) {
     return await this._processTask<{ map: MapEntity; token: unknown }>(
@@ -496,6 +512,9 @@ export class Maps {
         }
         if (rotation !== undefined) {
           token.rotation = rotation;
+        }
+        if (notes !== undefined) {
+          token.notes = notes;
         }
 
         const updatedMap = await this._updateMapSettings(map, {

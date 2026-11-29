@@ -461,6 +461,13 @@ const GraphQLMapTokenType = t.objectType<MapTokenEntity>({
       type: t.ID,
       resolve: (source) => source.reference?.id ?? null,
     }),
+    t.field({
+      name: "notes",
+      description: "Free text only visible to the DM. Is 'null' for players.",
+      type: t.String,
+      resolve: (source, _, context) =>
+        context.session.role === "admin" ? source.notes : null,
+    }),
   ],
 });
 

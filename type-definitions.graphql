@@ -380,6 +380,11 @@ type MapToken {
   isLocked: Boolean!
   tokenImage: TokenImage
   referenceId: ID
+
+  """
+  Free text only visible to the DM. Is 'null' for players.
+  """
+  notes: String
 }
 
 type Mutation {

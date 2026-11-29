@@ -9,6 +9,7 @@ export type MapToken = {
   isVisibleForPlayers: boolean;
   isLocked: boolean;
   tokenImageId: string | null;
+  notes: string;
 };
 
 export type StoredMap = {

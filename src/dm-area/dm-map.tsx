@@ -70,7 +70,6 @@ import {
   AreaSelectMapTool,
 } from "../map-tools/area-select-map-tool";
 import { useAsyncClipboardApi } from "../hooks/use-async-clipboard-api";
-import { MapTokenEntity } from "../map-typings";
 import { useConfirmationDialog } from "../hooks/use-confirmation-dialog";
 import { useResetState } from "../hooks/use-reset-state";
 import { useDebounceCallback } from "../hooks/use-debounce-callback";
@@ -99,7 +98,7 @@ import { dmMap_GridSettingButton_MapFragment$key } from "./__generated__/dmMap_G
 import { dmMap_mapUpdateGridMutation } from "./__generated__/dmMap_mapUpdateGridMutation.graphql";
 import { dmMap_GridConfigurator_MapFragment$key } from "./__generated__/dmMap_GridConfigurator_MapFragment.graphql";
 import { dmMap_MapPingMutation } from "./__generated__/dmMap_MapPingMutation.graphql";
-import { UpdateTokenContext } from "../update-token-context";
+import { TokenChanges, UpdateTokenContext } from "../update-token-context";
 import { IsDungeonMasterContext } from "../is-dungeon-master-context";
 import { PixiMapView } from "../map-engine/pixi-map-view";
 import { ChatPositionContext } from "../authenticated-app-shell";
@@ -539,10 +538,7 @@ export const DmMap = (props: {
   openMediaLibrary: () => void;
   sendLiveMap: (fogImage: Blob) => void;
   saveFogProgress: (fogImage: Blob) => void;
-  updateToken: (
-    id: string,
-    changes: Omit<Partial<MapTokenEntity>, "id">,
-  ) => void;
+  updateToken: (id: string, changes: TokenChanges) => void;
   controlRef: React.MutableRefObject<MapControlInterface | null>;
 }): React.ReactElement => {
   const map = useFragment(DMMapFragment, props.map);
