@@ -105,3 +105,85 @@
     height: 20px;
   }
 }
+
+/* Rendered notes. User style blocks in notes are unlayered, so they override these. */
+@layer components {
+  .note-content {
+    @apply min-h-full grow text-xs leading-normal break-words;
+  }
+
+  .note-content > div > * {
+    margin-bottom: 6px;
+  }
+
+  .note-content h1 {
+    @apply text-3xl leading-tight font-bold;
+  }
+
+  .note-content h2 {
+    @apply text-xl leading-tight font-bold;
+  }
+
+  .note-content h3 {
+    @apply text-base leading-tight font-bold;
+  }
+
+  .note-content h4 {
+    @apply text-sm leading-tight font-bold;
+  }
+
+  .note-content .note-paragraph {
+    @apply mb-1 max-w-[40em];
+  }
+
+  .note-content ul {
+    @apply ms-4 list-disc;
+  }
+
+  .note-content ol {
+    @apply ms-4 list-decimal;
+  }
+
+  .note-content ul:has(> li > [data-slot="checkbox"]) {
+    @apply ms-0 list-none;
+  }
+
+  .note-content hr {
+    @apply my-2;
+  }
+
+  .note-content blockquote {
+    @apply border-l-4 bg-muted px-4 py-1;
+  }
+
+  .note-content img {
+    @apply max-w-full;
+  }
+
+  .note-content a {
+    @apply text-primary underline underline-offset-2;
+  }
+
+  .note-content pre,
+  .note-content code {
+    @apply rounded-sm border bg-muted p-1 font-mono;
+  }
+
+  .note-content pre > code {
+    @apply rounded-none border-0 bg-transparent p-0;
+  }
+
+  .note-content table {
+    @apply border-collapse;
+  }
+
+  .note-content td,
+  .note-content th {
+    @apply border px-2 py-1 text-left;
+  }
+}
+
+/* Monaco decoration for the image or link at the cursor in the note editor. */
+.active-image-component {
+  background-color: rgb(255 192 203 / 0.5);
+}

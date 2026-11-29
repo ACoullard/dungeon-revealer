@@ -19,7 +19,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import {
+  SelectableList,
+  SelectableListItem,
+} from "@/components/selectable-list";
 import { ErrorBoundary } from "../error-boundary";
 import { useAsyncMutation } from "../relay-utilities";
 import { generateSHA256FileHash } from "../crypto";
@@ -160,34 +163,24 @@ const MapList = (props: {
   React.useEffect(() => props.reportMapsConnectionId(data.maps.__id));
 
   return (
-    <ul
-      className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
-      onScroll={onScroll}
-    >
+    <SelectableList className="py-0" onScroll={onScroll}>
       {data.maps.edges.map((item) => (
-        <li key={item.node.id}>
-          <button
-            type="button"
-            aria-current={item.node.id === props.activeMapId}
-            className={cn(
-              "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              item.node.id === props.activeMapId &&
-                "bg-accent font-medium text-accent-foreground",
-            )}
-            onClick={() => {
-              props.setActiveMapId(item.node.id);
-            }}
-          >
-            <span className="truncate">{item.node.title}</span>
-            {item.node.id === props.liveMapId ? (
-              <span className="ml-auto shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                Live
-              </span>
-            ) : null}
-          </button>
-        </li>
+        <SelectableListItem
+          key={item.node.id}
+          isActive={item.node.id === props.activeMapId}
+          onClick={() => {
+            props.setActiveMapId(item.node.id);
+          }}
+        >
+          <span className="truncate">{item.node.title}</span>
+          {item.node.id === props.liveMapId ? (
+            <span className="ml-auto shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
+              Live
+            </span>
+          ) : null}
+        </SelectableListItem>
       ))}
-    </ul>
+    </SelectableList>
   );
 };
 

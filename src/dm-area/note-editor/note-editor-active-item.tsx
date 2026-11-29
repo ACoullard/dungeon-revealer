@@ -3,7 +3,6 @@ import { graphql, useFragment, useMutation } from "react-relay";
 import debounce from "lodash/debounce";
 import type { noteEditorActiveItem_nodeFragment$key } from "./__generated__/noteEditorActiveItem_nodeFragment.graphql";
 import { noteEditorActiveItemNoteUpdateContentMutation } from "./__generated__/noteEditorActiveItemNoteUpdateContentMutation.graphql";
-import styled from "@emotion/styled";
 import { HtmlContainer } from "../components/html-container";
 import { useStaticRef } from "../../hooks/use-static-ref";
 
@@ -27,15 +26,18 @@ const NoteEditorActiveItemNoteUpdateContentMutation = graphql`
   }
 `;
 
-export const NoteEditorActiveItem: React.FC<
-  React.PropsWithChildren<{
-    isEditMode: boolean;
-    toggleIsEditMode: () => void;
-    nodeRef: noteEditorActiveItem_nodeFragment$key;
-    sideBarRef: React.RefObject<HTMLDivElement>;
-    editorOnResizeRef?: React.MutableRefObject<() => void>;
-  }>
-> = ({ isEditMode, nodeRef, sideBarRef, editorOnResizeRef }) => {
+export const NoteEditorActiveItem = ({
+  isEditMode,
+  nodeRef,
+  sideBarRef,
+  editorOnResizeRef,
+}: {
+  isEditMode: boolean;
+  toggleIsEditMode: () => void;
+  nodeRef: noteEditorActiveItem_nodeFragment$key;
+  sideBarRef: React.RefObject<HTMLDivElement>;
+  editorOnResizeRef?: React.MutableRefObject<() => void>;
+}): React.ReactElement => {
   const node = useFragment(NoteEditorActiveItem_NodeFragment, nodeRef);
 
   const [mutate] = useMutation<noteEditorActiveItemNoteUpdateContentMutation>(
@@ -75,8 +77,12 @@ export const NoteEditorActiveItem: React.FC<
   return (
     <>
       {isEditMode ? (
-        <EditorContainer>
-          <React.Suspense fallback="Loading...">
+        <div className="relative flex-1 pt-2" style={{ height: "inherit" }}>
+          <React.Suspense
+            fallback={
+              <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+            }
+          >
             <MarkdownEditor
               value={content}
               onChange={setContent}
@@ -84,31 +90,15 @@ export const NoteEditorActiveItem: React.FC<
               editorOnResizeRef={editorOnResizeRef}
             />
           </React.Suspense>
-        </EditorContainer>
+        </div>
       ) : (
-        <HtmlContainerWrapper>
+        <div className="h-full grow overflow-y-auto px-4 pt-2">
           <HtmlContainer markdown={content} />
-        </HtmlContainerWrapper>
+        </div>
       )}
     </>
   );
 };
-
-const HtmlContainerWrapper = styled.div`
-  padding-top: 8px;
-  padding-left: 16px;
-  padding-right: 16px;
-  flex-grow: 1;
-  overflow-y: scroll;
-  height: 100%;
-`;
-
-const EditorContainer = styled.div`
-  position: relative;
-  flex: 1;
-  height: inherit;
-  padding-top: 8px;
-`;
 
 const MarkdownEditor = React.lazy(() =>
   import("../components/markdown-editor").then((mod) => ({

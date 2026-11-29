@@ -1,16 +1,34 @@
-import React from "react";
+import * as React from "react";
 import * as ReactDom from "react-dom";
-import styled from "@emotion/styled";
 import { parseDocument } from "htmlparser2";
 import MonacoEditor, { useMonaco, Monaco } from "@monaco-editor/react";
 import type * as monacoEditor from "monaco-editor/esm/vs/editor/editor.api";
-import { Flex, Box } from "@chakra-ui/react";
-import * as Button from "../../button";
+import {
+  Bold,
+  ChevronDown,
+  Code,
+  Columns2,
+  Dices,
+  Heading,
+  ImageIcon,
+  Italic,
+  Link,
+  List,
+  Quote,
+  Strikethrough,
+  Table,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { sendRequest, ISendRequestTask } from "../../http-request";
 import { buildApiUrl } from "../../public-url";
 import { SelectLibraryImageModal } from "./select-library-image-modal";
-import { transparentize } from "polished";
-import * as Icon from "../../feather-icons";
 import { useSelectFileDialog } from "../../hooks/use-select-file-dialog";
 import { useAccessToken } from "../../hooks/use-access-token";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
@@ -293,19 +311,6 @@ const useImageCommand: (opts: {
   return [reactTreeNode, onClick];
 };
 
-const Container = styled.div`
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
-
-  .active-image-component {
-    background-color: ${transparentize(0.5, "pink")};
-  }
-`;
-
 /**
  * Takes a string that includes a single HTML element and invokes the callback with the corresponding AST.
  */
@@ -434,84 +439,54 @@ const replaceRange = (
   return s.substring(0, start) + substitute + s.substring(end);
 };
 
-const SideMenu = styled.div`
-  padding: 16px;
-`;
+const ToolBarButton = ({
+  label,
+  className,
+  ...props
+}: React.ComponentProps<typeof Button> & { label: string }) => (
+  <Button
+    variant="ghost"
+    size="icon-sm"
+    aria-label={label}
+    title={label}
+    className={className}
+    {...props}
+  />
+);
 
-const SideMenuTitle = styled.div`
-  font-weight: bold;
-  margin-bottom: 12px;
-`;
+const ToolBarMenu = (props: {
+  label: string;
+  icon: React.ReactNode;
+  items: Array<{ label: string; onSelect: () => void }>;
+}) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="gap-0.5 px-1.5"
+        aria-label={props.label}
+        title={props.label}
+      >
+        {props.icon}
+        <ChevronDown className="size-3" />
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="start">
+      {props.items.map((item) => (
+        <DropdownMenuItem key={item.label} onSelect={item.onSelect}>
+          {item.label}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
-const SideMenuImage = styled.img`
-  max-width: 100%;
-  max-height: 150px;
-  display: block;
-  margin-left: auto;
-  margin-right: auto;
-  margin-bottom: 12px;
-`;
-
-const TextToolBar = styled.div`
-  display: flex;
-  padding-left: 16px;
-  padding-right: 16px;
-  padding-bottom: 8px;
-`;
-
-const ToolBarButton = styled.button`
-  border-color: white;
-  border-radius: 5px;
-  padding: 8px;
-  display: flex;
-  background: white;
-  cursor: pointer;
-  border: none;
-  &:hover > svg {
-    filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.3));
-  }
-`;
-
-const ToolBarButtonDropDown = styled.div`
-  display: inline-block;
-  position: relative;
-  background: white;
-
-  &:hover [data-menu] {
-    display: block;
-  }
-`;
-
-const DropDownMenu = styled.div`
-  display: none;
-  position: absolute;
-  top: 100%;
-  left: 0;
-  height: 50px;
-  z-index: 1;
-  padding: 0;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-  height: auto;
-`;
-
-const DropDownMenuInner = styled.div`
-  background-color: #fff;
-  min-width: 140px;
-`;
-
-const DropDownMenuItem = styled.button`
-  background: white;
-  border: none;
-  display: block;
-  width: 100%;
-  padding: 4px 8px;
-  font-size: 12px;
-  cursor: pointer;
-  text-align: left;
-  &:hover {
-    background-color: #e6e6e6;
-  }
-`;
+const SideMenuTitle = (props: { children: React.ReactNode }) => (
+  <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold">
+    <Link className="size-4" /> {props.children}
+  </h3>
+);
 
 const MarkdownEditor_NoteCreateMutation = graphql`
   mutation markdownEditor_noteCreateMutation($input: NoteCreateInput!) {
@@ -544,37 +519,38 @@ const NoLinkedNote = (props: {
       MarkdownEditor_NoteCreateMutation,
     );
   return (
-    <>
-      No Note selected.
-      <br />
-      <br />
-      <Button.Primary small onClick={props.linkNote}>
-        Link Note
-      </Button.Primary>{" "}
-      or{" "}
-      <Button.Primary
-        small
-        onClick={() => {
-          if (isCreatingNote) {
-            return;
-          }
-          createNote({
-            variables: {
-              input: {
-                title: "New Note",
-                content: "# New Note",
-                isEntryPoint: false,
+    <div className="flex flex-col gap-3 text-sm">
+      <p className="text-muted-foreground">No note linked.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={props.linkNote}>
+          Link Note
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={isCreatingNote}
+          onClick={() => {
+            if (isCreatingNote) {
+              return;
+            }
+            createNote({
+              variables: {
+                input: {
+                  title: "New Note",
+                  content: "# New Note",
+                  isEntryPoint: false,
+                },
               },
-            },
-            onCompleted: (result) => {
-              props.onSelect(result.noteCreate.note.documentId);
-            },
-          });
-        }}
-      >
-        Create Note
-      </Button.Primary>
-    </>
+              onCompleted: (result) => {
+                props.onSelect(result.noteCreate.note.documentId);
+              },
+            });
+          }}
+        >
+          Create Note
+        </Button>
+      </div>
+    </div>
   );
 };
 
@@ -596,29 +572,25 @@ const LinkedNote = (props: {
   }
 
   return (
-    <>
-      <div style={{ marginBottom: 8 }}>
-        <b>Title:</b> {asideNote.title}
-      </div>
-      <div style={{ marginBottom: 8 }}>{asideNote.contentPreview}</div>
-      <div>
-        <Button.Primary
-          small
-          style={{ marginRight: 8 }}
-          onClick={props.linkNote}
-        >
-          Change linked Note
-        </Button.Primary>
-        <Button.Primary
-          small
+    <div className="flex flex-col gap-3 text-sm">
+      <p className="font-medium">{asideNote.title}</p>
+      <p className="line-clamp-4 text-muted-foreground">
+        {asideNote.contentPreview}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={props.linkNote}>
+          Change
+        </Button>
+        <Button
+          size="sm"
           onClick={() => {
             actions.showNoteInWindow(props.noteId, windowId);
           }}
         >
           Open
-        </Button.Primary>
+        </Button>
       </div>
-    </>
+    </div>
   );
 };
 
@@ -631,10 +603,7 @@ const AsideSelectNote = (props: {
 
   return (
     <>
-      <SideMenuTitle>
-        <Icon.Link boxSize="16px" style={{ marginBottom: "-2px" }} /> Linked
-        Note
-      </SideMenuTitle>
+      <SideMenuTitle>Linked Note</SideMenuTitle>
       {props.noteId ? (
         <ErrorBoundary fallback={null}>
           <React.Suspense fallback={null}>
@@ -653,14 +622,17 @@ const AsideSelectNote = (props: {
   );
 };
 
-export const MarkdownEditor: React.FC<
-  React.PropsWithChildren<{
-    value: string;
-    onChange: (input: string) => void;
-    sideBarRef: React.RefObject<HTMLElement>;
-    editorOnResizeRef?: React.MutableRefObject<() => void>;
-  }>
-> = ({ value, onChange, sideBarRef, editorOnResizeRef }) => {
+export const MarkdownEditor = ({
+  value,
+  onChange,
+  sideBarRef,
+  editorOnResizeRef,
+}: {
+  value: string;
+  onChange: (input: string) => void;
+  sideBarRef: React.RefObject<HTMLElement>;
+  editorOnResizeRef?: React.MutableRefObject<() => void>;
+}): React.ReactElement => {
   const monaco = useMonaco();
   const uploadTaskRef = React.useRef<ISendRequestTask | null>(null);
   const accessToken = useAccessToken();
@@ -753,10 +725,14 @@ export const MarkdownEditor: React.FC<
     monacoRef.current = monaco;
   });
   return (
-    <Container>
-      <TextToolBar>
+    <div className="relative flex size-full flex-col overflow-hidden">
+      <div
+        role="toolbar"
+        aria-label="Formatting"
+        className="flex items-center gap-0.5 px-3 pb-2"
+      >
         <ToolBarButton
-          title="Heading"
+          label="Heading"
           onClick={() => {
             const editor = ref.current;
             const model = editor?.getModel();
@@ -791,10 +767,10 @@ export const MarkdownEditor: React.FC<
             ]);
           }}
         >
-          <Icon.Heading />
+          <Heading />
         </ToolBarButton>
         <ToolBarButton
-          title="Bold"
+          label="Bold"
           onClick={() => {
             const editor = ref.current;
             if (editor) {
@@ -806,10 +782,10 @@ export const MarkdownEditor: React.FC<
             }
           }}
         >
-          <Icon.Bold boxSize="16px" />
+          <Bold />
         </ToolBarButton>
         <ToolBarButton
-          title="Italicize"
+          label="Italicize"
           onClick={() => {
             const editor = ref.current;
             if (editor) {
@@ -821,10 +797,10 @@ export const MarkdownEditor: React.FC<
             }
           }}
         >
-          <Icon.Italic boxSize="16px" />
+          <Italic />
         </ToolBarButton>
         <ToolBarButton
-          title="Strikethrough"
+          label="Strikethrough"
           onClick={() => {
             const editor = ref.current;
             if (editor) {
@@ -836,10 +812,10 @@ export const MarkdownEditor: React.FC<
             }
           }}
         >
-          <Icon.Strikethrough />
+          <Strikethrough />
         </ToolBarButton>
         <ToolBarButton
-          title="Code"
+          label="Code"
           onClick={() => {
             const editor = ref.current;
             const model = editor?.getModel();
@@ -883,77 +859,54 @@ export const MarkdownEditor: React.FC<
             }
           }}
         >
-          <Icon.Code />
+          <Code />
         </ToolBarButton>
-        <ToolBarButtonDropDown>
-          <ToolBarButton
-            title="Insert List"
-            onClick={() => {
-              if (monaco && ref.current)
-                toggleMarkdownList(monaco, ref.current, listKinds.unordered);
-            }}
-          >
-            <Icon.List boxSize="16px" />
-          </ToolBarButton>
-          <DropDownMenu data-menu>
-            <DropDownMenuInner>
-              <DropDownMenuItem
-                onClick={() => {
-                  if (monaco && ref.current)
-                    toggleMarkdownList(
-                      monaco,
-                      ref.current,
-                      listKinds.unordered,
-                    );
-                }}
-              >
-                Unordered List
-              </DropDownMenuItem>
-              <DropDownMenuItem
-                onClick={() => {
-                  if (monaco && ref.current)
-                    toggleMarkdownList(monaco, ref.current, listKinds.ordered);
-                }}
-              >
-                Ordered List
-              </DropDownMenuItem>
-              <DropDownMenuItem
-                onClick={() => {
-                  if (monaco && ref.current)
-                    toggleMarkdownList(monaco, ref.current, listKinds.check);
-                }}
-              >
-                Check List
-              </DropDownMenuItem>
-            </DropDownMenuInner>
-          </DropDownMenu>
-        </ToolBarButtonDropDown>
+        <ToolBarMenu
+          label="Insert List"
+          icon={<List />}
+          items={[
+            {
+              label: "Unordered List",
+              onSelect: () => {
+                if (monaco && ref.current)
+                  toggleMarkdownList(monaco, ref.current, listKinds.unordered);
+              },
+            },
+            {
+              label: "Ordered List",
+              onSelect: () => {
+                if (monaco && ref.current)
+                  toggleMarkdownList(monaco, ref.current, listKinds.ordered);
+              },
+            },
+            {
+              label: "Check List",
+              onSelect: () => {
+                if (monaco && ref.current)
+                  toggleMarkdownList(monaco, ref.current, listKinds.check);
+              },
+            },
+          ]}
+        />
         <ToolBarButton
-          title="Quote"
+          label="Quote"
           onClick={() => {
             if (monaco && ref.current)
               toggleMarkdownList(monaco, ref.current, listKinds.quote);
           }}
         >
-          <Icon.Quote />
+          <Quote />
         </ToolBarButton>
-        <ToolBarButtonDropDown>
-          <ToolBarButton title="Insert Image" onClick={onClickImageButton}>
-            <Icon.Image boxSize="16px" />
-          </ToolBarButton>
-          <DropDownMenu data-menu>
-            <DropDownMenuInner>
-              <DropDownMenuItem onClick={onClickImageButton}>
-                Upload
-              </DropDownMenuItem>
-              <DropDownMenuItem onClick={selectImageFromLibrary}>
-                Select from Library
-              </DropDownMenuItem>
-            </DropDownMenuInner>
-          </DropDownMenu>
-        </ToolBarButtonDropDown>
+        <ToolBarMenu
+          label="Insert Image"
+          icon={<ImageIcon />}
+          items={[
+            { label: "Upload", onSelect: onClickImageButton },
+            { label: "Select from Library", onSelect: selectImageFromLibrary },
+          ]}
+        />
         <ToolBarButton
-          title="Insert Link"
+          label="Insert Link"
           onClick={() => {
             const editor = ref.current;
             if (editor) {
@@ -965,10 +918,10 @@ export const MarkdownEditor: React.FC<
             }
           }}
         >
-          <Icon.Link boxSize="16px" />
+          <Link />
         </ToolBarButton>
         <ToolBarButton
-          title="Dice macro"
+          label="Dice macro"
           onClick={() => {
             const editor = ref.current;
             const model = editor?.getModel();
@@ -992,10 +945,10 @@ export const MarkdownEditor: React.FC<
             );
           }}
         >
-          <Icon.Dice boxSize="16px" />
+          <Dices />
         </ToolBarButton>
         <ToolBarButton
-          title="Insert Table"
+          label="Insert Table"
           onClick={() => {
             const editor = ref.current;
             const model = editor?.getModel();
@@ -1014,24 +967,21 @@ export const MarkdownEditor: React.FC<
             ]);
           }}
         >
-          <Icon.Grid boxSize="16px" />
+          <Table />
         </ToolBarButton>
         <ToolBarButton
-          style={{ marginLeft: "auto" }}
-          title="Toggle Split Mode"
+          className="ml-auto"
+          label="Toggle Split Mode"
+          aria-pressed={isSplitView}
           onClick={() => {
             setIsSplitView((isSplitView) => !isSplitView);
           }}
         >
-          <Icon.Columns />
+          <Columns2 />
         </ToolBarButton>
-      </TextToolBar>
-      <Flex overflow="hidden" height="100%">
-        <Box
-          flex="1"
-          position="relative"
-          maxWidth={isSplitView ? "50%" : undefined}
-        >
+      </div>
+      <div className="flex h-full overflow-hidden">
+        <div className={cn("relative flex-1", isSplitView && "max-w-1/2")}>
           <MonacoEditor
             value={value}
             onChange={(value) => value !== undefined && onChange(value)}
@@ -1086,7 +1036,7 @@ export const MarkdownEditor: React.FC<
                         endPosition.lineNumber,
                         endPosition.column,
                       ),
-                      options: { inlineClassName: ".active-image-component" },
+                      options: { inlineClassName: "active-image-component" },
                     },
                   ],
                 );
@@ -1116,33 +1066,32 @@ export const MarkdownEditor: React.FC<
               });
             }}
           />
-        </Box>
+        </div>
         {isSplitView ? (
-          <Box flex="1" overflowY="scroll" padding="2">
+          <div className="flex-1 overflow-y-auto border-l p-2">
             <HtmlContainer markdown={value} />
-          </Box>
+          </div>
         ) : null}
-      </Flex>
+      </div>
       {uploadImageNode}
       {menu && sideBarRef.current
         ? ReactDom.createPortal(
-            <SideMenu>
+            <div className="p-4">
               {menu.type === "image" ? (
                 <>
-                  <SideMenuTitle>
-                    <Icon.Link
-                      boxSize="16px"
-                      style={{ marginBottom: "-2px" }}
-                    />{" "}
-                    Linked Image
-                  </SideMenuTitle>
-                  <SideMenuImage src={buildApiUrl(`/images/${menu.data.id}`)} />
-                  <Button.Primary
-                    small
+                  <SideMenuTitle>Linked Image</SideMenuTitle>
+                  <img
+                    src={buildApiUrl(`/images/${menu.data.id}`)}
+                    alt=""
+                    className="mx-auto mb-3 block max-h-36 max-w-full rounded-md"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() => setShowMediaLibrary(true)}
                   >
                     Change
-                  </Button.Primary>
+                  </Button>
                   {showMediaLibrary ? (
                     <SelectLibraryImageModal
                       close={() => setShowMediaLibrary(false)}
@@ -1197,7 +1146,7 @@ export const MarkdownEditor: React.FC<
                                   endPosition.column,
                                 ),
                                 options: {
-                                  inlineClassName: ".active-image-component",
+                                  inlineClassName: "active-image-component",
                                 },
                               },
                             ],
@@ -1263,7 +1212,7 @@ export const MarkdownEditor: React.FC<
                               endPosition.column,
                             ),
                             options: {
-                              inlineClassName: ".active-image-component",
+                              inlineClassName: "active-image-component",
                             },
                           },
                         ],
@@ -1271,7 +1220,7 @@ export const MarkdownEditor: React.FC<
                   }}
                 />
               ) : null}
-            </SideMenu>,
+            </div>,
             sideBarRef.current,
           )
         : null}
@@ -1287,6 +1236,6 @@ export const MarkdownEditor: React.FC<
           }}
         />
       ) : null}
-    </Container>
+    </div>
   );
 };

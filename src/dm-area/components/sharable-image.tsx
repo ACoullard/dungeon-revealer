@@ -1,90 +1,73 @@
-import React from "react";
-import styled from "@emotion/styled";
+import * as React from "react";
+import { Maximize2, MessageCircle, Share2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { buildApiUrl } from "../../public-url";
 import { useShareImageAction } from "../../hooks/use-share-image-action";
-import * as Icon from "../../feather-icons";
-import * as Button from "../../button";
 import { ImageLightBoxModal } from "../../image-lightbox-modal";
 import { useSplashShareImageAction } from "../../hooks/use-splash-share-image-action";
 import { useViewerRole } from "../../authenticated-app-shell";
 
-const Container = styled.span`
-  display: block;
-  position: relative;
-
-  &:hover [data-menu] {
-    display: block;
-  }
-`;
-
-const Image = styled.img`
-  display: inline-block;
-  max-width: 100%;
-`;
-
-const Menu = styled.span`
-  display: none;
-  position: absolute;
-  top: 0;
-  right: 0;
-  margin-top: 4px;
-  margin-right: 4px;
-  > * {
-    margin-left: 8px;
-  }
-`;
-
-export const SharableImage: React.FC<
-  React.PropsWithChildren<{ id: string }>
-> = (props) => {
+export const SharableImage = (props: { id: string }): React.ReactElement => {
   const [showLightboxImage, setShowLightBoxImage] = React.useState(false);
   const shareImage = useShareImageAction();
   const splashShareImage = useSplashShareImageAction();
   const role = useViewerRole();
+  const imageUrl = buildApiUrl(`/images/${props.id}`);
+
+  const actions = [
+    ...(role === "DM"
+      ? [
+          {
+            label: "Splash Share",
+            icon: <Share2 />,
+            onClick: () => splashShareImage(props.id),
+          },
+        ]
+      : []),
+    {
+      label: "Share to Chat",
+      icon: <MessageCircle />,
+      onClick: () => shareImage(props.id),
+    },
+    {
+      label: "Maximize",
+      icon: <Maximize2 />,
+      onClick: () => setShowLightBoxImage(true),
+    },
+  ];
 
   return (
-    <Container>
-      <Image
-        src={buildApiUrl(`/images/${props.id}`)}
+    <span className="group relative block">
+      <img
+        src={imageUrl}
+        alt=""
+        className="inline-block max-w-full"
         onDoubleClick={(ev) => {
           ev.preventDefault();
           setShowLightBoxImage(true);
         }}
       />
-      <Menu data-menu>
-        {role === "DM" ? (
-          <Button.Primary
-            small
-            title="Splash Share"
-            iconOnly
-            onClick={() => splashShareImage(props.id)}
+      <span className="absolute top-1 right-1 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+        {actions.map((action) => (
+          <Button
+            key={action.label}
+            size="icon-xs"
+            variant="secondary"
+            className="shadow-sm"
+            aria-label={action.label}
+            title={action.label}
+            onClick={action.onClick}
           >
-            <Icon.Share boxSize="16px" />
-          </Button.Primary>
-        ) : null}
-        <Button.Primary
-          small
-          title="Share to Chat"
-          iconOnly
-          onClick={() => shareImage(props.id)}
-        >
-          <Icon.MessageCircle boxSize="16px" />
-        </Button.Primary>
-        <Button.Primary
-          small
-          title="Maximize"
-          iconOnly
-          onClick={() => setShowLightBoxImage(true)}
-        >
-          <Icon.Maximize boxSize="16px" />
-        </Button.Primary>
-      </Menu>
+            {action.icon}
+          </Button>
+        ))}
+      </span>
       {showLightboxImage ? (
         <ImageLightBoxModal
-          src={buildApiUrl(`/images/${props.id}`)}
+          src={imageUrl}
           close={() => setShowLightBoxImage(false)}
         />
       ) : null}
-    </Container>
+    </span>
   );
 };

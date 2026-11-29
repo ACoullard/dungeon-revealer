@@ -1,25 +1,11 @@
 import * as React from "react";
 import { useNoteWindowActions } from "../token-info-aside";
 import { useWindowContext } from "../token-info-aside/token-info-aside";
-import styled from "@emotion/styled";
-import { lighten } from "polished";
 
-const LINK_COLOR = "#044e54";
-const LINK_COLOR_HOVER = lighten(0.1, LINK_COLOR);
-
-const StyledNoteLink = styled.button`
-  all: unset;
-  cursor: pointer;
-  color: #044e54;
-  text-decoration: underline;
-  &:hover {
-    color: ${LINK_COLOR_HOVER};
-  }
-`;
-
-export const NoteLink: React.FC<React.PropsWithChildren<{ id?: string }>> = (
-  props,
-) => {
+export const NoteLink = (props: {
+  id?: string;
+  children?: React.ReactNode;
+}): React.ReactElement => {
   const windowId = useWindowContext();
   const noteWindowActions = useNoteWindowActions();
   const id = props.id ?? null;
@@ -29,7 +15,9 @@ export const NoteLink: React.FC<React.PropsWithChildren<{ id?: string }>> = (
   }
 
   return (
-    <StyledNoteLink
+    <button
+      type="button"
+      className="cursor-pointer text-primary underline underline-offset-2 hover:text-primary/80"
       onClick={(ev) => {
         if (ev.ctrlKey || ev.metaKey) {
           noteWindowActions.showNoteInNewWindow(id);
@@ -39,6 +27,6 @@ export const NoteLink: React.FC<React.PropsWithChildren<{ id?: string }>> = (
       }}
     >
       {props.children ?? id}
-    </StyledNoteLink>
+    </button>
   );
 };

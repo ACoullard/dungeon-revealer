@@ -1,17 +1,7 @@
 import * as React from "react";
-import styled from "@emotion/styled";
 import { ShowdownExtension } from "showdown";
 import MarkdownView from "react-showdown";
-import {
-  Heading,
-  UnorderedList,
-  OrderedList,
-  ListItem,
-  Text,
-  TextProps,
-  Divider,
-  Checkbox,
-} from "@chakra-ui/react";
+import { Checkbox } from "@/components/ui/checkbox";
 import _sanitizeHtml from "sanitize-html";
 import { useStaticRef } from "../../hooks/use-static-ref";
 import {
@@ -25,23 +15,19 @@ import { randomHash } from "../../utilities/random-hash";
 import { processUserStyleSheet } from "../../utilities/process-user-style-sheet";
 import { useUserStyleSheetOrchestrator } from "../../user-style-sheet-orchestrator";
 
-const H1: React.FC<React.PropsWithChildren> = (props) => (
-  <Heading as="h1">{props.children}</Heading>
+/** Rendered for task list items (`- [x]`), which can't be toggled yet. */
+const ReadOnlyCheckbox = (props: { isChecked?: string }) => (
+  <Checkbox
+    checked={props.isChecked === "true"}
+    tabIndex={-1}
+    aria-readonly
+    className="pointer-events-none mr-1 inline-flex align-middle"
+  />
 );
-const H2: React.FC<React.PropsWithChildren> = (props) => (
-  <Heading as="h2" size="md">
-    {props.children}
-  </Heading>
-);
-const H3: React.FC<React.PropsWithChildren> = (props) => (
-  <Heading as="h3" size="sm">
-    {props.children}
-  </Heading>
-);
-const H4: React.FC<React.PropsWithChildren> = (props) => (
-  <Heading as="h4" size="xs">
-    {props.children}
-  </Heading>
+
+/** Paragraphs render as `div`, as notes may place block elements (macros, images) inside them. */
+const Paragraph = (props: { children?: React.ReactNode }) => (
+  <div className="note-paragraph">{props.children}</div>
 );
 
 const components = {
@@ -49,16 +35,8 @@ const components = {
   ChatMessage: ChatMessageButton,
   ChatMacro: ChatMessageButton,
   Link: NoteLink,
-  Checkbox: Checkbox,
-  h1: H1,
-  h2: H2,
-  h3: H3,
-  h4: H4,
-  ul: UnorderedList,
-  ol: OrderedList,
-  li: ListItem,
-  hr: Divider,
-  p: (props: TextProps) => <Text {...props} as="div" />,
+  Checkbox: ReadOnlyCheckbox,
+  p: Paragraph,
 };
 
 const allowedTags = [
@@ -181,7 +159,7 @@ const sanitizeHtml = (html: string) =>
       // alias for ChatMessage
       ChatMessage: ["message", "templateId", "var-*"],
       Link: ["id"],
-      Checkbox: ["isReadOnly", "isChecked", "verticalAlign", "spacing"],
+      Checkbox: ["isChecked"],
       div: ["style", "class"],
       span: ["style", "class"],
       a: ["target", "rel", "href", "id", "class"],
@@ -220,10 +198,6 @@ const sanitizeHtml = (html: string) =>
           return {
             tagName: "Checkbox",
             attribs: {
-              verticalAlign: "middle",
-              spacing: "0.2rem",
-              // TODO: remove read-only when the checkbox is togglable
-              isReadOnly: "true",
               isChecked: attribs.checked !== undefined ? "true" : "",
             } as { [key: string]: string },
           };
@@ -238,65 +212,6 @@ const sanitizeHtml = (html: string) =>
       },
     },
   });
-
-const HtmlContainerStyled = styled.div`
-  flex-grow: 1;
-  overflow-wrap: break-word;
-  min-height: 100%;
-  font-size: 12px;
-  line-height: 1.5;
-
-  > div > * {
-    margin-bottom: 6px;
-  }
-
-  blockquote {
-    padding: 0 1em;
-    background-color: rgba(0, 0, 0, 0.04);
-    border-left: 7px solid #bcccdc;
-  }
-
-  img {
-    max-width: 100%;
-  }
-
-  a {
-    color: blue;
-    text-decoration: underline;
-  }
-
-  p {
-    margin-top: 0;
-    margin-bottom: 4px;
-    max-width: 40em;
-  }
-
-  pre,
-  code {
-    border: 0.5px solid lightgray;
-    border-radius: 2px;
-    padding: 4px;
-    background: #f8f8f8;
-  }
-
-  table {
-    border-collapse: collapse;
-  }
-
-  td,
-  th {
-    border: 1px solid #999;
-    padding: 0.5rem;
-    text-align: left;
-  }
-
-  pre > code {
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    background: none;
-  }
-`;
 
 export const TemplateContext = React.createContext<TemplateMap>(new Map());
 
@@ -317,7 +232,7 @@ export const HtmlContainer = React.memo(
 
     return (
       <TemplateContext.Provider value={templateMap}>
-        <HtmlContainerStyled className={scope} data-css-scope-hash={scope}>
+        <div className={`note-content ${scope}`} data-css-scope-hash={scope}>
           <MarkdownView
             sanitizeHtml={sanitizeHtml}
             markdown={props.markdown}
@@ -336,7 +251,7 @@ export const HtmlContainer = React.memo(
               strikethrough: true,
             }}
           />
-        </HtmlContainerStyled>
+        </div>
       </TemplateContext.Provider>
     );
   },

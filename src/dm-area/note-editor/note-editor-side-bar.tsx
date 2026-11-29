@@ -2,8 +2,11 @@ import * as React from "react";
 import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
 import { ErrorBoundary } from "../../error-boundary";
 import type { noteEditorSideBar_notesFragment$key } from "./__generated__/noteEditorSideBar_notesFragment.graphql";
-import * as ScrollableList from "../components/scrollable-list";
-import { Input } from "../../input";
+import { Input } from "@/components/ui/input";
+import {
+  SelectableList,
+  SelectableListItem,
+} from "@/components/selectable-list";
 import { noteEditorSideBar_searchQuery } from "./__generated__/noteEditorSideBar_searchQuery.graphql";
 
 const NoteEditorSideBar_notesFragment = graphql`
@@ -26,13 +29,11 @@ const NoteEditorSideBar_notesFragment = graphql`
   }
 `;
 
-const NotesRenderer: React.FC<
-  React.PropsWithChildren<{
-    notesRef: noteEditorSideBar_notesFragment$key;
-    setActiveItem: (id: { id: string; documentId: string }) => void;
-    activeItemId: { id: string; documentId: string } | null;
-  }>
-> = (props) => {
+const NotesRenderer = (props: {
+  notesRef: noteEditorSideBar_notesFragment$key;
+  setActiveItem: (id: { id: string; documentId: string }) => void;
+  activeItemId: { id: string; documentId: string } | null;
+}): React.ReactElement => {
   const { data, isLoadingNext, hasNext, loadNext } = usePaginationFragment(
     NoteEditorSideBar_notesFragment,
     props.notesRef,
@@ -47,9 +48,8 @@ const NotesRenderer: React.FC<
   const elementRef = React.useRef<HTMLUListElement>(null);
 
   return (
-    <ScrollableList.List
+    <SelectableList
       ref={elementRef}
-      style={{ marginTop: 0 }}
       onScroll={() => {
         if (elementRef.current) {
           const htmlElement = elementRef.current;
@@ -63,18 +63,19 @@ const NotesRenderer: React.FC<
       }}
     >
       {data.notes.edges.map((edge) => (
-        <ScrollableList.ListItem key={edge.node.id}>
-          <ScrollableList.ListItemButton
-            isActive={props.activeItemId?.documentId === edge.node.documentId}
-            onClick={() => {
-              props.setActiveItem(edge.node);
-            }}
-          >
+        <SelectableListItem
+          key={edge.node.id}
+          isActive={props.activeItemId?.documentId === edge.node.documentId}
+          onClick={() => {
+            props.setActiveItem(edge.node);
+          }}
+        >
+          <span className="truncate">
             {edge.node.title || "<Untitled Note>"}
-          </ScrollableList.ListItemButton>
-        </ScrollableList.ListItem>
+          </span>
+        </SelectableListItem>
       ))}
-    </ScrollableList.List>
+    </SelectableList>
   );
 };
 
@@ -104,23 +105,24 @@ const NoteSearchResults = (props: {
     { fetchPolicy: "store-and-network" },
   );
   return (
-    <ScrollableList.List>
+    <SelectableList>
       {notesSearch.edges.map((edge) => (
-        <ScrollableList.ListItem key={edge.node.documentId}>
-          <ScrollableList.ListItemButton
-            isActive={props.activeNoteId?.documentId === edge.node.documentId}
-            onClick={() => {
-              props.setActiveNoteId({
-                id: edge.node.noteId,
-                documentId: edge.node.documentId,
-              });
-            }}
-          >
+        <SelectableListItem
+          key={edge.node.documentId}
+          isActive={props.activeNoteId?.documentId === edge.node.documentId}
+          onClick={() => {
+            props.setActiveNoteId({
+              id: edge.node.noteId,
+              documentId: edge.node.documentId,
+            });
+          }}
+        >
+          <span className="truncate">
             {edge.node.title || "<Untitled Note>"}
-          </ScrollableList.ListItemButton>
-        </ScrollableList.ListItem>
+          </span>
+        </SelectableListItem>
       ))}
-    </ScrollableList.List>
+    </SelectableList>
   );
 };
 
@@ -143,21 +145,14 @@ export const NoteEditorSideBar = (props: {
 
   return (
     <>
-      <div
-        style={{
-          paddingLeft: 12,
-          paddingRight: 12,
-          paddingTop: 10,
-          paddingBottom: 10,
-        }}
-      >
+      <div className="px-3 pt-3">
         <Input
-          tabIndex={1}
+          aria-label="Search notes"
           placeholder="Search"
           value={filter}
           onChange={(ev) => setFilter(ev.target.value)}
           onKeyDown={(ev) => {
-            if (ev.keyCode === 27 && filter !== "") {
+            if (ev.key === "Escape" && filter !== "") {
               ev.stopPropagation();
               setFilter("");
             }

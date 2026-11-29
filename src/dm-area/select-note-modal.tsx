@@ -1,7 +1,13 @@
 import * as React from "react";
-import { Modal } from "../modal";
-import * as Button from "../button";
-import styled from "@emotion/styled";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { HtmlContainer } from "./components/html-container";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import { ErrorBoundary } from "../error-boundary";
@@ -39,15 +45,6 @@ const NoteCreateMutation = graphql`
   }
 `;
 
-const OrSeperator = styled.span`
-  padding-left: 18px;
-  font-weight: bold;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: 0;
-`;
-
 export const useShowSelectNoteModal = () => {
   const [modalNode, setModalNode] = React.useState<React.ReactNode>(null);
   const close = () => setModalNode(null);
@@ -81,13 +78,7 @@ const ActiveNoteRenderer = (props: {
     return null;
   }
   return (
-    <div
-      style={{
-        paddingLeft: 16,
-        paddingRight: 16,
-        overflowY: "scroll",
-      }}
-    >
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
       <HtmlContainer markdown={note.content} />
     </div>
   );
@@ -144,20 +135,30 @@ const SelectNoteModalContent = (
   }, [activeNoteId]);
 
   return (
-    <Modal onPressEscape={props.onClose} onClickOutside={props.onClose}>
-      <Modal.Dialog>
-        <Modal.Header>
-          <Modal.Heading3>Attach Note</Modal.Heading3>
-        </Modal.Header>
-        <Modal.Body style={{ display: "flex", height: "70vh" }} noPadding>
-          <Modal.Aside>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          props.onClose();
+        }
+      }}
+    >
+      <DialogContent className="flex h-[80vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <DialogHeader className="border-b px-6 py-4">
+          <DialogTitle>Link Note</DialogTitle>
+          <DialogDescription>
+            Select an existing note or create a new one.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex min-h-0 flex-1">
+          <div className="flex w-72 shrink-0 flex-col border-r">
             <NoteEditorSideBar
               notesRef={sideBarData}
               setActiveNoteId={setActiveNoteId}
               activeNoteId={activeNoteId}
             />
-          </Modal.Aside>
-          <Modal.Content>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
             {activeNoteId ? (
               <ErrorBoundary fallback={null}>
                 <React.Suspense fallback={null}>
@@ -167,34 +168,25 @@ const SelectNoteModalContent = (
                   />
                 </React.Suspense>
               </ErrorBoundary>
-            ) : null}
-          </Modal.Content>
-        </Modal.Body>
-        <Modal.Footer>
-          <Modal.Actions>
-            <Modal.ActionGroup>
-              <div>
-                <Button.Tertiary onClick={props.onClose}>Abort</Button.Tertiary>
-              </div>
-              <div>
-                <Button.Primary tabIndex={1} onClick={attachNewNote}>
-                  Create new Note
-                </Button.Primary>
-              </div>
-              <OrSeperator>or</OrSeperator>
-              <div>
-                <Button.Primary
-                  tabIndex={1}
-                  onClick={attachExistingNote}
-                  disabled={activeNoteId === null}
-                >
-                  Link Note
-                </Button.Primary>
-              </div>
-            </Modal.ActionGroup>
-          </Modal.Actions>
-        </Modal.Footer>
-      </Modal.Dialog>
-    </Modal>
+            ) : (
+              <p className="m-auto text-sm text-muted-foreground">
+                Select a note to preview it.
+              </p>
+            )}
+          </div>
+        </div>
+        <DialogFooter className="border-t px-6 py-4">
+          <Button variant="outline" onClick={props.onClose}>
+            Cancel
+          </Button>
+          <Button variant="secondary" onClick={attachNewNote}>
+            Create New Note
+          </Button>
+          <Button onClick={attachExistingNote} disabled={activeNoteId === null}>
+            Link Note
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
