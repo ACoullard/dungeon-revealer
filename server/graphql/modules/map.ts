@@ -60,6 +60,31 @@ const GraphQLMapTokenUpdateManyInput = t.inputObjectType({
   }),
 });
 
+const GraphQLMapTokenMoveManyTokenInput = t.inputObjectType({
+  name: "MapTokenMoveManyTokenInput",
+  fields: () => ({
+    id: t.arg(t.NonNullInput(t.ID)),
+    x: t.arg(t.NonNullInput(t.Float)),
+    y: t.arg(t.NonNullInput(t.Float)),
+  }),
+});
+
+const GraphQLMapTokenMoveManyInput = t.inputObjectType({
+  name: "MapTokenMoveManyInput",
+  fields: () => ({
+    mapId: {
+      type: t.NonNullInput(t.ID),
+      description: "The id of the map the tokens belong to.",
+    },
+    tokens: {
+      type: t.NonNullInput(
+        t.ListInput(t.NonNullInput(GraphQLMapTokenMoveManyTokenInput)),
+      ),
+      description: "The tokens and their new positions.",
+    },
+  }),
+});
+
 const GraphQLMapTokenRemoveManyInput = t.inputObjectType({
   name: "MapTokenRemoveManyInput",
   fields: () => ({
@@ -287,6 +312,15 @@ export const mutationFields = [
           rotation: input.properties.rotation ?? undefined,
         },
       }),
+  }),
+  t.field({
+    name: "mapTokenMoveMany",
+    description: "Move several tokens of a map at once.",
+    type: t.Boolean,
+    args: {
+      input: t.arg(t.NonNullInput(GraphQLMapTokenMoveManyInput)),
+    },
+    resolve: (_, { input }, context) => lib.moveManyMapToken(context, input),
   }),
   t.field({
     name: "mapTokenRemoveMany",

@@ -134,6 +134,31 @@ describe("Maps", () => {
     expect(onTilesReady).not.toHaveBeenCalled();
   });
 
+  it("moves several tokens and stores their positions", async () => {
+    const goblin = "a98aa9e9-e014-44fc-b530-4ff035d6cc58";
+    const hidden = "e95842f3-741b-464e-9f76-3126431cf602";
+    const orc = "a66c13e5-e3de-43e8-89a3-01fa7eee0e5d";
+    const maps = createMaps();
+    const orcBefore = maps.get(mapA)!.tokens.find(({ id }) => id === orc);
+
+    await maps.moveTokens(mapA, [
+      { id: goblin, x: 10, y: 20 },
+      { id: hidden, x: 30, y: 40 },
+    ]);
+
+    const tokens = createMaps().get(mapA)!.tokens;
+    expect(tokens.find(({ id }) => id === goblin)).toMatchObject({
+      x: 10,
+      y: 20,
+      label: "Goblin",
+    });
+    expect(tokens.find(({ id }) => id === hidden)).toMatchObject({
+      x: 30,
+      y: 40,
+    });
+    expect(tokens.find(({ id }) => id === orc)).toEqual(orcBefore);
+  });
+
   it("reports unreadable map images", async () => {
     const maps = createMaps();
     fs.writeFileSync(

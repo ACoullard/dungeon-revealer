@@ -582,6 +582,26 @@ export class Maps {
     });
   }
 
+  async moveTokens(
+    mapId: string,
+    positions: ReadonlyArray<{ id: string; x: number; y: number }>,
+  ) {
+    return await this._processTask(`map:${mapId}`, async () => {
+      const map = this.get(mapId);
+      if (!map) {
+        throw new Error(`Map with id "${mapId}" not found.`);
+      }
+      const positionsById = new Map(
+        positions.map((position) => [position.id, position]),
+      );
+      const tokens = map.tokens.map((token) => {
+        const position = positionsById.get(token.id);
+        return position ? { ...token, x: position.x, y: position.y } : token;
+      });
+      await this._updateMapSettings(map, { tokens });
+    });
+  }
+
   async removeTokensById(mapId: string, tokenIds: Set<string>) {
     return await this._processTask<Set<string>>(`map:${mapId}`, async () => {
       const map = this.get(mapId);

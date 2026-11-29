@@ -38,6 +38,8 @@ export type TokenDisplayOptions = {
   labelSize: number;
 };
 
+export type TokenPosition = { id: string; x: number; y: number };
+
 export type TokenEvents = {
   onTokenSelect?: (id: string, toggle: boolean) => void;
   onTokenContextMenu?: (
@@ -45,7 +47,11 @@ export type TokenEvents = {
     clientPosition: Vector2D,
     imagePosition: Vector2D,
   ) => void;
-  onTokenMove?: (id: string, position: Vector2D) => void;
+  /**
+   * Called when tokens were dragged: the grabbed one, plus the other movable
+   * selected tokens if the grabbed one is selected.
+   */
+  onTokensMove?: (positions: ReadonlyArray<TokenPosition>) => void;
   /** Called when a token is pressed and held without moving. */
   onTokenHold?: (id: string, position: Vector2D) => void;
 };
@@ -65,7 +71,8 @@ type Press = {
   startScreen: Point;
   /** From the pointer to the token center, in image coordinates. */
   offset: Vector2D;
-  isDragging: boolean;
+  /** The tokens moving with the pointer, once the press became a drag. */
+  group: Array<TokenView> | null;
   cancelHold: () => void;
 };
 
@@ -144,6 +151,8 @@ class TokenView extends Container {
   private canMove = false;
   private labelSize = 12;
   press: Press | null = null;
+  /** Position when a drag of this token started; `null` unless it is being dragged. */
+  dragOrigin: Point | null = null;
 
   constructor(
     data: TokenData,
@@ -170,7 +179,7 @@ class TokenView extends Container {
     this.canMove =
       (options.isDungeonMaster || data.isMovableByPlayers) && !data.isLocked;
     this.labelSize = options.labelSize;
-    if (!this.press?.isDragging) {
+    if (!this.dragOrigin) {
       this.position.set(data.x, data.y);
     }
     if (data.imageUrl !== this.imageUrl) {
@@ -299,6 +308,7 @@ export class TokenLayer extends Container {
   private views = new Map<string, TokenView>();
   private images: TokenImageCache;
   private events: TokenEvents = {};
+  private selectedIds: ReadonlySet<string> = new Set();
   private resolution = 1;
   private onChange: () => void;
   private toImage: (point: Point) => Vector2D;
@@ -320,6 +330,7 @@ export class TokenLayer extends Container {
   }
 
   setTokens(tokens: ReadonlyArray<TokenData>, options: TokenDisplayOptions) {
+    this.selectedIds = options.selectedIds;
     const ids = new Set(tokens.map((token) => token.id));
     for (const [id, view] of this.views) {
       if (!ids.has(id)) {
@@ -397,7 +408,7 @@ export class TokenLayer extends Container {
       startedAt: performance.now(),
       startScreen: event.global.clone(),
       offset: [view.data.x - x, view.data.y - y],
-      isDragging: false,
+      group: null,
       cancelHold: () => clearTimeout(holdTimeout),
     };
   }
@@ -407,7 +418,7 @@ export class TokenLayer extends Container {
     if (!press || press.pointerId !== event.pointerId) {
       return;
     }
-    if (!press.isDragging) {
+    if (!press.group) {
       const distance = Math.hypot(
         event.global.x - press.startScreen.x,
         event.global.y - press.startScreen.y,
@@ -419,11 +430,35 @@ export class TokenLayer extends Container {
       if (press.button !== 0 || !view.isMovable) {
         return;
       }
-      press.isDragging = true;
+      press.group = this.dragGroup(view);
+      for (const member of press.group) {
+        member.dragOrigin = member.position.clone();
+      }
     }
     const [x, y] = this.toImage(event.global);
-    view.position.set(x + press.offset[0], y + press.offset[1]);
+    const origin = view.dragOrigin!;
+    const deltaX = x + press.offset[0] - origin.x;
+    const deltaY = y + press.offset[1] - origin.y;
+    for (const member of press.group) {
+      if (member.destroyed) {
+        continue;
+      }
+      member.position.set(
+        member.dragOrigin!.x + deltaX,
+        member.dragOrigin!.y + deltaY,
+      );
+    }
     this.onChange();
+  }
+
+  /** Dragging a selected token moves all movable selected tokens. */
+  private dragGroup(view: TokenView) {
+    if (!this.selectedIds.has(view.data.id)) {
+      return [view];
+    }
+    return Array.from(this.views.values()).filter(
+      (member) => member.isMovable && this.selectedIds.has(member.data.id),
+    );
   }
 
   private onPointerUp(view: TokenView, event: FederatedPointerEvent) {
@@ -433,8 +468,18 @@ export class TokenLayer extends Container {
     }
     view.press = null;
     press.cancelHold();
-    if (press.isDragging) {
-      this.events.onTokenMove?.(view.data.id, [view.x, view.y]);
+    if (press.group) {
+      const group = press.group.filter((member) => !member.destroyed);
+      for (const member of group) {
+        member.dragOrigin = null;
+      }
+      this.events.onTokensMove?.(
+        group.map((member) => ({
+          id: member.data.id,
+          x: member.x,
+          y: member.y,
+        })),
+      );
       return;
     }
     if (performance.now() - press.startedAt > MAXIMUM_CLICK_DURATION) {

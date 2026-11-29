@@ -405,6 +405,11 @@ type Mutation {
   ): RequestImageTokenUploadResult!
   tokenImageCreate(input: TokenImageCreateInput!): TokenImageCreateResult!
   mapTokenUpdateMany(input: MapTokenUpdateManyInput!): Boolean
+
+  """
+  Move several tokens of a map at once.
+  """
+  mapTokenMoveMany(input: MapTokenMoveManyInput!): Boolean
   mapTokenRemoveMany(input: MapTokenRemoveManyInput!): Boolean
 
   """
@@ -637,6 +642,24 @@ input MapTokenUpdateManyPropertiesInput {
   Rotation to be updated. Will not be updated if null is provided.
   """
   rotation: Float
+}
+
+input MapTokenMoveManyInput {
+  """
+  The id of the map the tokens belong to.
+  """
+  mapId: ID!
+
+  """
+  The tokens and their new positions.
+  """
+  tokens: [MapTokenMoveManyTokenInput!]!
+}
+
+input MapTokenMoveManyTokenInput {
+  id: ID!
+  x: Float!
+  y: Float!
 }
 
 input MapTokenRemoveManyInput {

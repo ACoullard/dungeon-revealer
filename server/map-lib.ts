@@ -32,6 +32,19 @@ export const updateManyMapToken = async (
   return null;
 };
 
+export const moveManyMapToken = async (
+  deps: MapWriteDependencies,
+  params: {
+    mapId: string;
+    tokens: ReadonlyArray<{ id: string; x: number; y: number }>;
+  },
+) => {
+  auth.requireAdmin(deps);
+  await deps.maps.moveTokens(params.mapId, params.tokens);
+  await deps.liveQueryStore.invalidate([`Map:${params.mapId}`]);
+  return null;
+};
+
 export const removeManyMapToken = async (
   deps: MapWriteDependencies,
   params: { mapId: string; tokenIds: Set<string> },

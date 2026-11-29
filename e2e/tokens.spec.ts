@@ -188,3 +188,70 @@ test("the DM selects tokens by dragging a box around them", async ({
   await clickOnMap(page, image, [400, 940]);
   await expect(singleTokenPanel).toBeVisible();
 });
+
+test("the DM drags a selection of tokens as a group", async ({
+  page,
+  request,
+}) => {
+  const title = uniqueTitle("token-group-drag");
+  await openDm(page);
+  await uploadMapViaLibrary(page, image.filePath, title);
+  const { id: mapId } = await findMapByTitle(request, title);
+  const tokens = async () => (await getMap(request, mapId)).tokens;
+
+  await selectDmTool(page, "Token");
+  const centers: Array<ImagePoint> = [
+    [300, 300],
+    [600, 300],
+    [400, 900],
+  ];
+  for (const [index, center] of centers.entries()) {
+    await clickOnMap(page, image, center);
+    await expect.poll(async () => (await tokens()).length).toBe(index + 1);
+  }
+  const [first, second, locked] = await tokens();
+
+  await selectDmTool(page, "Move");
+  await clickOnMap(page, image, [400, 940]);
+  await page
+    .getByRole("region", { name: "Token Properties" })
+    .getByLabel("Position locked")
+    .click();
+  await expect
+    .poll(async () => (await tokens()).find(({ id }) => id === locked.id))
+    .toMatchObject({ isLocked: true });
+
+  await page.keyboard.down("Shift");
+  await dragOnMap(page, image, [150, 150], [800, 1100]);
+  await page.keyboard.up("Shift");
+  await expect(page.getByText("3 Tokens selected")).toBeVisible();
+
+  // The other tokens follow during the drag, not only on release.
+  const secondTarget = await imageToScreen(page, image, [800, 600]);
+  const [before] = await readPixels(page, [secondTarget]);
+  await page.mouse.move(...(await imageToScreen(page, image, [300, 340])));
+  await page.mouse.down();
+  await page.mouse.move(...(await imageToScreen(page, image, [500, 640])), {
+    steps: 8,
+  });
+  const [during] = await readPixels(page, [secondTarget]);
+  expect(during, "the second token moves with the first").not.toEqual(before);
+  await page.mouse.up();
+
+  await expect
+    .poll(async () => (await tokens()).find(({ id }) => id === first.id)?.y)
+    .toBeGreaterThan(550);
+  const moved = await tokens();
+  const byId = (id: string) => moved.find((token) => token.id === id)!;
+  expectNear(byId(first.id), [500, 600]);
+  expect(byId(second.id).x - byId(first.id).x).toBeCloseTo(second.x - first.x);
+  expect(byId(second.id).y - byId(first.id).y).toBeCloseTo(second.y - first.y);
+  expect(byId(locked.id)).toMatchObject({ x: locked.x, y: locked.y });
+
+  await page.reload();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.keyboard.down("Shift");
+  await dragOnMap(page, image, [420, 420], [900, 750]);
+  await page.keyboard.up("Shift");
+  await expect(page.getByText("2 Tokens selected")).toBeVisible();
+});

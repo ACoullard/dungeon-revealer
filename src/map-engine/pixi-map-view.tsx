@@ -40,6 +40,7 @@ import type { TokenData } from "./token-layer";
 import type { EngineTool } from "./tools";
 import type { pixiMapView_MapFragment$key } from "./__generated__/pixiMapView_MapFragment.graphql";
 import type { pixiMapViewMapTokenAddManyMutation } from "./__generated__/pixiMapViewMapTokenAddManyMutation.graphql";
+import type { pixiMapViewMapTokenMoveManyMutation } from "./__generated__/pixiMapViewMapTokenMoveManyMutation.graphql";
 import type { pixiMapViewMapPingSubscription } from "./__generated__/pixiMapViewMapPingSubscription.graphql";
 
 const PixiMapViewFragment = graphql`
@@ -91,6 +92,12 @@ const PixiMapViewFragment = graphql`
 const MapTokenAddManyMutation = graphql`
   mutation pixiMapViewMapTokenAddManyMutation($input: MapTokenAddManyInput!) {
     mapTokenAddMany(input: $input)
+  }
+`;
+
+const MapTokenMoveManyMutation = graphql`
+  mutation pixiMapViewMapTokenMoveManyMutation($input: MapTokenMoveManyInput!) {
+    mapTokenMoveMany(input: $input)
   }
 `;
 
@@ -320,6 +327,9 @@ export const PixiMapView = (props: {
   const showContextMenu = useShowContextMenu();
   const updateToken = React.useContext(UpdateTokenContext);
   const applyTokenChangesLocally = useApplyTokenChangesLocally();
+  const [moveTokens] = useMutation<pixiMapViewMapTokenMoveManyMutation>(
+    MapTokenMoveManyMutation,
+  );
   const { onFogChange } = props;
   React.useEffect(() => {
     if (!engine) {
@@ -347,9 +357,19 @@ export const PixiMapView = (props: {
           imagePosition: toPosition(image),
           target: { type: "token", id },
         }),
-      onTokenMove: (id, [x, y]) => {
-        applyTokenChangesLocally(id, { x, y });
-        updateToken(id, { x, y });
+      onTokensMove: (positions) => {
+        for (const { id, x, y } of positions) {
+          applyTokenChangesLocally(id, { x, y });
+        }
+        // Players only drag single tokens, and only the DM may batch moves.
+        if (positions.length === 1) {
+          const [{ id, x, y }] = positions;
+          updateToken(id, { x, y });
+        } else {
+          moveTokens({
+            variables: { input: { mapId: map.id, tokens: positions } },
+          });
+        }
       },
       // Everyone can mark a token by holding it; players can also mark the map.
       onTokenHold: (_, position) => onMarkArea?.(position),
@@ -365,6 +385,8 @@ export const PixiMapView = (props: {
     showContextMenu,
     updateToken,
     applyTokenChangesLocally,
+    moveTokens,
+    map.id,
     onMarkArea,
     isDungeonMaster,
   ]);
