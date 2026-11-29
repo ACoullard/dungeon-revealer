@@ -12,10 +12,10 @@ This document covers setting up the project for development. To run dungeon-reve
 
 ```bash
 npm ci
-node scripts/prebuild.js                  # server/version.ts and .env
-node scripts/copy-monaco-editor-files.js  # public/monaco-editor
-npm run relay-compiler                    # src/**/__generated__ (rerun after changing graphql`` tags)
+npm run setup  # generated files: server/version.ts, .env, public/monaco-editor, src/**/__generated__
 ```
+
+Rerun `npm run relay-compiler` after changing graphql`` tags.
 
 ## Running in development mode
 
@@ -27,6 +27,17 @@ npm run start:frontend:dev  # frontend on :4000
 ```
 
 Visit `http://localhost:4000/dm` (DM) and `http://localhost:4000` (players).
+
+To change the ports or data directory, create a `.env.local` (gitignored):
+
+```bash
+PORT=3010            # backend
+FRONTEND_PORT=4010   # frontend, proxies to PORT
+E2E_PORT=3110        # e2e servers use E2E_PORT and E2E_PORT + 1
+DATA_DIRECTORY=../data-worktree2
+```
+
+This lets several checkouts (e.g. git worktrees) run their servers and e2e tests at the same time.
 
 ## Building
 

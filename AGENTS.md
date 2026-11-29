@@ -18,11 +18,11 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 
 ```bash
 npm ci
-node scripts/prebuild.js                  # server/version.ts + .env
-node scripts/copy-monaco-editor-files.js  # public/monaco-editor
-npm run relay-compiler                    # src/**/__generated__ (rerun after changing graphql`` tags)
-npm run build:frontend                    # only needed for :3000 / e2e; dev uses Vite on :4000
+npm run setup           # server/version.ts, .env, public/monaco-editor, src/**/__generated__
+npm run build:frontend  # only needed for :3000 / e2e; dev uses Vite on :4000
 ```
+
+Rerun `npm run relay-compiler` after changing graphql`` tags.
 
 ## Run
 
@@ -35,6 +35,7 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 - The first load after starting Vite may re-optimize dependencies and reload the page; reload once if it stays blank.
 - `:3000` serves the last `vite build` (production bundle). It's useful for perf comparisons; dev serves hundreds of unbundled modules.
 - Use a scratch `DATA_DIRECTORY` for testing so `./data` isn't polluted.
+- `.env.local` (gitignored, optional) configures this checkout: `PORT` (backend, default 3000), `FRONTEND_PORT` (Vite, default 4000; proxies to `PORT`), `DATA_DIRECTORY`, passwords. `start:server:dev`, `npm start` and Vite read it.
 
 ## Checks
 
@@ -48,10 +49,14 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 
 ## E2E suite
 
-- `e2e/start-server.js` serves `build/` from a backend on a temp copy of `e2e/fixtures/data` (created with 1.17.1: two maps with fog, tokens, grid, a token image, a note). Servers: `:3100` open, `:3101` with `DM_PASSWORD=dm-secret` / `PC_PASSWORD=pc-secret`. `e2e/support/fixture.ts` documents ids and sample points.
+- `e2e/start-server.js` serves `build/` from a backend on a temp copy of `e2e/fixtures/data` (created with 1.17.1: two maps with fog, tokens, grid, a token image, a note). Servers: `E2E_PORT` (environment or `.env.local`, default 3100) open, `E2E_PORT + 1` with `DM_PASSWORD=dm-secret` / `PC_PASSWORD=pc-secret`. `e2e/support/fixture.ts` documents ids and sample points.
 - Map assertions sample screenshot pixels at image coordinates (`imageToScreen` assumes the initial fitted view: map centered in 95% of the canvas). Don't pan or zoom in tests.
 - Tests that change data create their own map via the Map Library; tests reading fixture maps reset the active map first.
 - On Windows the config forces GPU WebGL (D3D11); without it headless Chromium uses SwiftShader and each screenshot takes ~3.5s (as in CI).
+
+## Worktrees
+
+Each worktree needs `npm ci` and `npm run setup` (plus `npm run build:frontend` for e2e). To run servers in several worktrees at once, give each a `.env.local` with distinct ports, e.g. `PORT=3010`, `FRONTEND_PORT=4010`, `E2E_PORT=3110`. Unit tests don't bind ports and can always run in parallel.
 
 ## Browser testing (Playwright MCP)
 
