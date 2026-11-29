@@ -6,6 +6,7 @@ import * as path from "path";
 import { expect, Page, test } from "@playwright/test";
 import { PROTECTED_SERVER_URL } from "./support/servers";
 import {
+  assetPath,
   goblinLairNote,
   mapA,
   tokens,
@@ -13,6 +14,7 @@ import {
 } from "./support/fixture";
 import {
   clickOnMap,
+  dropFileForImport,
   openDmMap,
   openPlayerMap,
   selectDmTool,
@@ -80,6 +82,29 @@ test.describe("dm", () => {
       .setInputFiles(uploadMapImage.filePath);
     await expect(library.locator("img").first()).toBeVisible();
     await capture(page, "dm-media-library");
+  });
+
+  test("import image", async ({ page }) => {
+    await dropFileForImport(
+      page,
+      uploadMapImage.filePath,
+      "upload-map.png",
+      "image/png",
+    );
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await capture(page, "dm-import-image");
+  });
+
+  test("import notes", async ({ page }) => {
+    await dropFileForImport(
+      page,
+      assetPath("notes-import.zip"),
+      "notes-import.zip",
+      "application/zip",
+    );
+    await page.getByRole("button", { name: "Start Import" }).click();
+    await page.getByRole("button", { name: "Show logs" }).click();
+    await capture(page, "dm-import-notes");
   });
 
   test("notes", async ({ page }) => {

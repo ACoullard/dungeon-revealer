@@ -1,7 +1,5 @@
 import * as React from "react";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
-import styled from "@emotion/styled";
-import { Box, Center } from "@chakra-ui/react";
 import { commitMutation } from "relay-runtime";
 
 import { graphql, useLazyLoadQuery, useRelayEnvironment } from "react-relay";
@@ -80,16 +78,6 @@ const createInitialMode = (): Mode => ({
 });
 
 type TokenPartial = Omit<Partial<MapTokenEntity>, "id">;
-
-const LoadedMapDiv = styled.div`
-  display: flex;
-  height: 100vh;
-  background-color: black;
-  /* Mobile Chrome 100vh issue with address bar */
-  @media screen and (max-width: 580px) and (-webkit-min-device-pixel-ratio: 0) {
-    height: calc(100vh - 56px);
-  }
-`;
 
 const DmAreaTokenAddManyMutation = graphql`
   mutation dmAreaTokenAddManyMutation($input: MapTokenAddManyInput!) {
@@ -307,7 +295,8 @@ const Content = ({
         />
       ) : null}
       {data.map != null ? (
-        <LoadedMapDiv
+        <div
+          className="flex h-dvh bg-black"
           onDragEnter={(ev) => {
             if (isFileDrag(ev) === false) {
               return;
@@ -381,13 +370,7 @@ const Content = ({
         >
           {cropperNode}
           {isDraggingFile ? (
-            <Center
-              position="absolute"
-              top="0"
-              width="100%"
-              zIndex={99999999}
-              justifyContent="center"
-            >
+            <div className="absolute inset-x-0 top-3 z-50 flex justify-center">
               <DropZone
                 onDragEnter={(ev) => {
                   if (isFileDrag(ev) === false) {
@@ -430,7 +413,7 @@ const Content = ({
               >
                 Import Map or Media Library Item
               </DropZone>
-            </Center>
+            </div>
           ) : null}
           <div
             style={{
@@ -457,7 +440,7 @@ const Content = ({
               updateToken={updateToken}
             />
           </div>
-        </LoadedMapDiv>
+        </div>
       ) : null}
       {importModalFile ? (
         <ImportFileModal
@@ -542,24 +525,18 @@ export const DmArea = () => {
 type DropZoneProps = {
   children: React.ReactNode;
 } & Pick<
-  React.ComponentProps<typeof Box>,
+  React.ComponentProps<"div">,
   "onDragEnter" | "onDragOver" | "onDragLeave" | "onDrop"
 >;
 
-const DropZone = (props: DropZoneProps): React.ReactElement => {
-  return (
-    <Box
-      padding="2"
-      background="white"
-      borderRadius="10px"
-      outline="2px dashed black"
-      outlineOffset="-10px"
-      onDragEnter={props.onDragEnter}
-      onDragOver={props.onDragOver}
-      onDragLeave={props.onDragLeave}
-      onDrop={props.onDrop}
-    >
-      <Box padding="2">{props.children}</Box>
-    </Box>
-  );
-};
+const DropZone = ({
+  children,
+  ...props
+}: DropZoneProps): React.ReactElement => (
+  <div
+    className="rounded-xl border-2 border-dashed border-primary bg-background px-8 py-6 text-sm font-medium shadow-lg"
+    {...props}
+  >
+    {children}
+  </div>
+);

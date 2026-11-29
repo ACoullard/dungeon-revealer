@@ -1,3 +1,4 @@
+import * as fs from "fs";
 import { expect, Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import type { ImagePoint } from "./fixture";
@@ -156,4 +157,28 @@ export const loadMapViaLibrary = async (page: Page, title: string) => {
   await page.getByText(title, { exact: true }).first().click();
   await page.getByRole("button", { name: "Load Map", exact: true }).click();
   await expect(page.getByText("Load Map", { exact: true })).toBeHidden();
+};
+
+/** Drags a file over the DM map and drops it on the import drop zone. */
+export const dropFileForImport = async (
+  page: Page,
+  filePath: string,
+  fileName: string,
+  type: string,
+) => {
+  const dataTransfer = await page.evaluateHandle(
+    ({ base64, fileName, type }) => {
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([bytes], fileName, { type }));
+      return dataTransfer;
+    },
+    { base64: fs.readFileSync(filePath).toString("base64"), fileName, type },
+  );
+  await page.locator("canvas").first().dispatchEvent("dragenter", {
+    dataTransfer,
+  });
+  await page
+    .getByText("Import Map or Media Library Item")
+    .dispatchEvent("drop", { dataTransfer });
 };
