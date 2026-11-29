@@ -1,17 +1,32 @@
 import * as React from "react";
-import { Modal, ModalDialogSize } from "../../modal";
-import * as Icon from "../../feather-icons";
-import * as Button from "../../button";
+import {
+  ImageIcon,
+  Maximize2,
+  MessageCircle,
+  Pencil,
+  Share2,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ISendRequestTask, sendRequest } from "../../http-request";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
 import { buildApiUrl } from "../../public-url";
 import { useGetIsMounted } from "../../hooks/use-get-is-mounted";
 import { useInvokeOnScrollEnd } from "../../hooks/use-invoke-on-scroll-end";
-import styled from "@emotion/styled";
 import { ImageLightBoxModal } from "../../image-lightbox-modal";
 import { useShareImageAction } from "../../hooks/use-share-image-action";
 import { useSplashShareImageAction } from "../../hooks/use-splash-share-image-action";
-import { InputGroup } from "../../input";
 import { useSelectFileDialog } from "../../hooks/use-select-file-dialog";
 import { useAccessToken } from "../../hooks/use-access-token";
 
@@ -128,9 +143,9 @@ const initialState: MediaLibraryState = {
   selectedFileId: null,
 };
 
-export const MediaLibrary: React.FC<
-  React.PropsWithChildren<MediaLibraryProps>
-> = ({ onClose }) => {
+export const MediaLibrary = ({
+  onClose,
+}: MediaLibraryProps): React.ReactElement => {
   const [state, dispatch] = React.useReducer(stateReducer, initialState);
   const getIsMounted = useGetIsMounted();
   const accessToken = useAccessToken();
@@ -277,116 +292,119 @@ export const MediaLibrary: React.FC<
   );
 
   return (
-    <Modal onClickOutside={onClose} onPressEscape={onClose}>
-      <Content
-        onClick={(ev) => ev.stopPropagation()}
-        tabIndex={1}
-        style={{ maxWidth: 1600 }}
-      >
-        <Modal.Header>
-          <Modal.Heading2>
-            <Icon.Image boxSize="28px" /> Media Library
-          </Modal.Heading2>
-          <div style={{ flex: 1, textAlign: "right" }}>
-            <Button.Tertiary
-              tabIndex={1}
-              style={{ marginLeft: 8 }}
-              onClick={onClose}
-            >
-              Close
-            </Button.Tertiary>
-          </div>
-        </Modal.Header>
-        <Modal.Body
-          style={{ flex: 1, overflowY: "scroll" }}
-          onScroll={onScroll}
-        >
-          <Grid>
-            {state.mode === "LOADING"
-              ? null
-              : state.items.map((item) => (
-                  <Item
-                    item={item}
-                    key={item.id}
-                    deleteItem={() => deleteImageAction(item.id)}
-                    updateItem={(opts) => updateImageAction(item.id, opts)}
-                  />
-                ))}
-          </Grid>
-        </Modal.Body>
-        <Modal.Footer>
-          <Modal.Actions>
-            <Modal.ActionGroup>
-              <div>
-                <Button.Primary onClick={showSelectFileDialog} role="button">
-                  <Icon.Plus boxSize="24px" />
-                  <span>Upload new File</span>
-                </Button.Primary>
-              </div>
-            </Modal.ActionGroup>
-          </Modal.Actions>
-        </Modal.Footer>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
+      <DialogContent className="flex h-[90vh] w-[90vw] max-w-[1600px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1600px]">
+        <DialogHeader className="border-b px-6 py-4">
+          <DialogTitle className="flex items-center gap-2 text-xl">
+            <ImageIcon className="size-5" /> Media Library
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Images you can share with the players.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto p-6" onScroll={onScroll}>
+          {state.mode !== "LOADING" && state.items.length === 0 ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">
+              No images yet. Upload one to share it with your players.
+            </p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {state.mode === "LOADING"
+                ? null
+                : state.items.map((item) => (
+                    <Item
+                      item={item}
+                      key={item.id}
+                      deleteItem={() => deleteImageAction(item.id)}
+                      updateItem={(opts) => updateImageAction(item.id, opts)}
+                    />
+                  ))}
+            </ul>
+          )}
+        </div>
+        <DialogFooter className="border-t px-6 py-4">
+          <Button onClick={showSelectFileDialog}>
+            <Upload /> Upload Image
+          </Button>
+        </DialogFooter>
         {reactTreeNode}
-      </Content>
-    </Modal>
+      </DialogContent>
+    </Dialog>
   );
 };
 
-const Item: React.FC<
-  React.PropsWithChildren<{
-    item: MediaLibraryItem;
-    deleteItem: () => void;
-    updateItem: (opts: { title: string }) => void;
-  }>
-> = ({ item, deleteItem, updateItem }) => {
+const Item = (props: {
+  item: MediaLibraryItem;
+  deleteItem: () => void;
+  updateItem: (opts: { title: string }) => void;
+}): React.ReactElement => {
+  const { item } = props;
   const [showLightboxImage, setShowLightBoxImage] = React.useState(false);
   const [showEditModal, setShowEditModal] = React.useState(false);
   const shareImage = useShareImageAction();
   const splashShareImage = useSplashShareImageAction();
+  const imageUrl = buildApiUrl(`/images/${item.id}`);
+
+  const actions = [
+    { label: "Edit", icon: <Pencil />, onClick: () => setShowEditModal(true) },
+    {
+      label: "Splash Share",
+      icon: <Share2 />,
+      onClick: () => splashShareImage(item.id),
+    },
+    {
+      label: "Share To Chat",
+      icon: <MessageCircle />,
+      onClick: () => shareImage(item.id),
+    },
+    {
+      label: "Maximize",
+      icon: <Maximize2 />,
+      onClick: () => setShowLightBoxImage(true),
+    },
+  ];
 
   return (
-    <ListItem>
-      <ListItemImageContainer onClick={() => setShowLightBoxImage(true)}>
-        <ListItemImage src={buildApiUrl(`/images/${item.id}`)} />
-      </ListItemImageContainer>
-      <ListItemTitle>{item.title}</ListItemTitle>
-      <Menu data-menu>
-        <Button.Primary
-          small
-          title="Edit"
-          iconOnly
-          onClick={() => setShowEditModal(true)}
-        >
-          <Icon.Edit boxSize="16px" />
-        </Button.Primary>
-        <Button.Primary
-          small
-          title="Splash Share"
-          iconOnly
-          onClick={() => splashShareImage(item.id)}
-        >
-          <Icon.Share boxSize="16px" />
-        </Button.Primary>
-        <Button.Primary
-          small
-          title="Share To Chat"
-          iconOnly
-          onClick={() => shareImage(item.id)}
-        >
-          <Icon.MessageCircle boxSize="16px" />
-        </Button.Primary>
-        <Button.Primary
-          small
-          title="Maximize"
-          iconOnly
-          onClick={() => setShowLightBoxImage(true)}
-        >
-          <Icon.Maximize boxSize="16px" />
-        </Button.Primary>
-      </Menu>
+    <li className="group relative flex flex-col gap-2">
+      <button
+        type="button"
+        className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        onClick={() => setShowLightBoxImage(true)}
+      >
+        <img
+          src={imageUrl}
+          alt={item.title}
+          loading="lazy"
+          className="max-h-full max-w-full object-contain"
+        />
+      </button>
+      <span className="truncate text-center text-sm">{item.title}</span>
+      <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+        {actions.map((action) => (
+          <Button
+            key={action.label}
+            size="icon-sm"
+            variant="secondary"
+            className="shadow-sm"
+            aria-label={action.label}
+            title={action.label}
+            onClick={action.onClick}
+          >
+            {action.icon}
+          </Button>
+        ))}
+      </div>
       {showLightboxImage ? (
         <ImageLightBoxModal
-          src={buildApiUrl(`/images/${item.id}`)}
+          src={imageUrl}
+          title={item.title}
           close={() => setShowLightBoxImage(false)}
         />
       ) : null}
@@ -394,143 +412,76 @@ const Item: React.FC<
         <EditImageModal
           title={item.title}
           onClose={() => setShowEditModal(false)}
-          onDelete={deleteItem}
-          onConfirm={({ title }) => {
-            updateItem({ title });
-          }}
+          onDelete={props.deleteItem}
+          onConfirm={props.updateItem}
         />
       ) : null}
-    </ListItem>
+    </li>
   );
 };
 
-const EditImageModal: React.FC<
-  React.PropsWithChildren<{
-    title: string;
-    onClose: () => void;
-    onDelete: () => void;
-    onConfirm: (opts: { title: string }) => void;
-  }>
-> = ({ title, onClose, onConfirm, onDelete }) => {
-  const [inputValue, setInputValue] = React.useState(title);
-
-  const onChangeInputValue = React.useCallback(
-    (ev: React.ChangeEvent<HTMLInputElement>) => {
-      setInputValue(ev.target.value);
-    },
-    [setInputValue],
-  );
+const EditImageModal = (props: {
+  title: string;
+  onClose: () => void;
+  onDelete: () => void;
+  onConfirm: (opts: { title: string }) => void;
+}): React.ReactElement => {
+  const [title, setTitle] = React.useState(props.title);
 
   return (
-    <Modal onClickOutside={onClose} onPressEscape={onClose}>
-      <Modal.Dialog size={ModalDialogSize.SMALL}>
-        <Modal.Header>
-          <Modal.Heading3>Edit Image</Modal.Heading3>
-        </Modal.Header>
-        <Modal.Body>
-          <InputGroup
-            autoFocus
-            placeholder="Map title"
-            value={inputValue}
-            onChange={onChangeInputValue}
-            error={null}
-          />
-        </Modal.Body>
-        <Modal.Footer>
-          <Modal.Actions>
-            <Modal.ActionGroup left>
-              <div>
-                <Button.Tertiary onClick={onDelete} type="button" danger>
-                  <Icon.Trash boxSize="18px" />
-                  <span>Delete</span>
-                </Button.Tertiary>
-              </div>
-            </Modal.ActionGroup>
-            <Modal.ActionGroup>
-              <div>
-                <Button.Tertiary onClick={onClose} type="button">
-                  <span>Close</span>
-                </Button.Tertiary>
-              </div>
-              <div>
-                <Button.Primary
-                  type="submit"
-                  onClick={() => {
-                    onClose();
-                    onConfirm({ title: inputValue });
-                  }}
-                >
-                  <span>Save</span>
-                </Button.Primary>
-              </div>
-            </Modal.ActionGroup>
-          </Modal.Actions>
-        </Modal.Footer>
-      </Modal.Dialog>
-    </Modal>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          props.onClose();
+        }
+      }}
+    >
+      <DialogContent>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            props.onClose();
+            props.onConfirm({ title });
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Edit Image</DialogTitle>
+            <DialogDescription className="sr-only">
+              Rename or delete the image.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="image-title">Title</Label>
+            <Input
+              id="image-title"
+              autoFocus
+              value={title}
+              onChange={(ev) => setTitle(ev.target.value)}
+            />
+          </div>
+          <DialogFooter className="sm:justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              onClick={() => {
+                props.onClose();
+                props.onDelete();
+              }}
+            >
+              <Trash2 /> Delete
+            </Button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button type="button" variant="outline" onClick={props.onClose}>
+                Cancel
+              </Button>
+              <Button type="submit">Save</Button>
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 };
-
-const Menu = styled.span`
-  display: none;
-  position: absolute;
-  top: 0;
-  right: 0;
-  margin-top: 4px;
-  margin-right: 4px;
-  > * {
-    margin-left: 8px;
-  }
-`;
-
-const Content = styled.div`
-  width: 90vw;
-  height: 90vh;
-  background-color: #fff;
-  border-radius: 5px;
-  display: flex;
-  flex-direction: column;
-`;
-
-const Grid = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-`;
-
-const ListItem = styled.div`
-  position: relative;
-  border: none;
-  display: block;
-  width: calc(100% / 4);
-  padding: 16px;
-  text-align: center;
-  margin-bottom: 16px;
-
-  background-color: #fff;
-
-  &:hover [data-menu] {
-    display: block;
-  }
-`;
-
-const ListItemImageContainer = styled.button`
-  display: block;
-  border: none;
-  background-color: transparent;
-  height: 150px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-left: auto;
-  margin-right: auto;
-  cursor: pointer;
-`;
-
-const ListItemImage = styled.img`
-  max-width: 100%;
-  max-height: 150px;
-`;
-
-const ListItemTitle = styled.div`
-  padding-top: 8px;
-`;

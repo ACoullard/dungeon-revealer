@@ -5,7 +5,12 @@
 import * as path from "path";
 import { expect, Page, test } from "@playwright/test";
 import { PROTECTED_SERVER_URL } from "./support/servers";
-import { goblinLairNote, mapA, tokens } from "./support/fixture";
+import {
+  goblinLairNote,
+  mapA,
+  tokens,
+  uploadMapImage,
+} from "./support/fixture";
 import {
   clickOnMap,
   openDmMap,
@@ -69,6 +74,11 @@ test.describe("dm", () => {
 
   test("media library", async ({ page }) => {
     await page.getByText("Media Library", { exact: true }).click();
+    const library = page.getByRole("dialog");
+    await library
+      .locator('input[type="file"]')
+      .setInputFiles(uploadMapImage.filePath);
+    await expect(library.locator("img").first()).toBeVisible();
     await capture(page, "dm-media-library");
   });
 
