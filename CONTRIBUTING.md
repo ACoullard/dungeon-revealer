@@ -1,78 +1,52 @@
 # Contributing
 
-This document will help you setting up this project on your machine for development. If you just want to use dungeon-revealer we recommend using the docker images or prebuilt binaries. [See the release section for more information](https://github.com/dungeon-revealer/dungeon-revealer/releases).
+This document covers setting up the project for development. To run dungeon-revealer, use the Docker image (see the [README](README.md)).
+
+[AGENTS.md](AGENTS.md) describes the code layout, conventions and test setup in more detail.
 
 ## Required Software
 
-Make sure you have the following software installed:
-
-- Node.js 16 (verify with `node --version`)
-- npm 7 (verify with `npm --version`)
+- Node.js 24 (see `.nvmrc`; verify with `node --version`)
 
 ## Setting up the project
 
-These are the most important commands for getting the dev server up and running.
-
-### Install dependencies
-
 ```bash
-npm install
+npm ci
+node scripts/prebuild.js                  # server/version.ts and .env
+node scripts/copy-monaco-editor-files.js  # public/monaco-editor
+npm run relay-compiler                    # src/**/__generated__ (rerun after changing graphql`` tags)
 ```
 
-### Build backend and frontend
+## Running in development mode
+
+The server restarts and the frontend reloads when the code changes.
 
 ```bash
-npm run build
+npm run start:server:dev    # backend on :3000, data in ./data (set DATA_DIRECTORY to change it)
+npm run start:frontend:dev  # frontend on :4000
 ```
 
-### Run built application
+Visit `http://localhost:4000/dm` (DM) and `http://localhost:4000` (players).
+
+## Building
 
 ```bash
-npm run start
+npm run build  # frontend into build/, server into server-build/
+npm start      # serves the build on :3000
 ```
 
-### Run application in dev mode
+`docker build .` builds the production image.
 
-The server and frontend will be reloaded/restarted once the code has been modified.
+## Checks
 
-Run the backend server:
+Run these before committing (a pre-commit hook runs ESLint and Prettier on staged files):
 
 ```bash
-npm run start:server:dev
+npx tsc --noEmit -p .        # frontend types
+npx tsc --noEmit -p server   # server types
+npm run lint
+npm test                     # unit and server route tests
+npm run test:e2e             # Playwright end-to-end tests (builds the frontend first; run `npx playwright install chromium` once)
 ```
 
-Run the react development server:
-
-```bash
-npm run start:frontend:dev
-```
-
-visit `http://localhost:4000`
-
-## Compile executables for distribution
-
-We use caxa for bundling the built project as a binary. The built binaries can be found in the `bin` folder.
-
-### Unix and darwin
-
-```bash
-npm run compile
-```
-
-### Windows
-
-```bash
-npm run compile:win
-```
-
-The executables are located in the bin folder.
-
-## TypeScript Migration
-
-We are currently in the process of migrating the code base to TypeScript.
-All new files under `src` and `server` should be written in TypeScript.
-
-All new features should be built using TypeScript.
-Existing features can be ported over to TypeScript by adding changing the file extension from `.js` to `.ts`/`.tsx`.
-
-In case you want to help porting features over to TypeScript, feel free to open an issue or pull request.
+After changing the GraphQL schema on the server, run `npm run write-schema` and `npm run relay-compiler`.

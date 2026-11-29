@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war maps to players. A rewrite is underway; the UI is on shadcn/ui and the map renderer on PixiJS.
+Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war maps to players. The UI is built on shadcn/ui and the map renderer on PixiJS.
 
 ## Layout
 
-- `server/`: Express + Socket.IO + GraphQL (gqtx, live queries) backend, TypeScript. Data in SQLite + files under `DATA_DIRECTORY` (default `./data`).
+- `server/`: Express + Socket.IO + GraphQL (gqtx, live queries) backend, TypeScript. Data in SQLite (`node:sqlite`, synchronous) + files under `DATA_DIRECTORY` (default `./data`). Library functions (`*-lib.ts`, `*-db.ts`) take their dependencies as the first argument (resolvers pass the GraphQL context) and throw on failure; rows, cursors and stored JSON are decoded with zod. `node:sqlite` rejects unknown named parameters and double-quoted string literals, so bind only the parameters a query uses.
 - Relay conventions: queries use `useLazyLoadQuery` under a `React.Suspense` + `ErrorBoundary` (`src/error-boundary.tsx`). Live (`@live`) and search queries use `fetchPolicy: "store-and-network"`; search inputs go through `useDeferredValue` so old results stay visible. To skip a query, render it conditionally or use `fetchPolicy: "store-only"`. `useAsyncMutation` (`src/relay-utilities.ts`) returns a promise.
 - Map tiles: `server/map-tiles.ts` generates DeepZoom pyramids (sharp) in the background into `maps/<id>/tiles/<content-hash>/`, exposed as `Map.mapImage.tiles`. Delete a `tiles/` folder to force regeneration.
 - Token selection (`src/shared-token-state.tsx`) holds token ids; `src/shared-token-menu.tsx` builds the property panel from Relay data and applies edits to the Relay store immediately (`useApplyTokenChangesLocally`).
@@ -44,6 +44,7 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 - `npm run test:e2e`: builds the frontend, then runs Playwright (`e2e/`). Rerun without rebuilding via `npx playwright test --project=e2e` when only tests changed. ~3 min.
 - `npm run test:perf`: map load / fog save timings for 2048² and 12000² maps. Log notable changes in `e2e/PERF.md`.
 - `npm run test:screens`: screenshots of each screen into `.screens/<SCREENS_LABEL or "current">/` for visual review; compare runs with different labels.
+- `docker build .`: production image (amd64/arm64 published to ghcr.io by `.github/workflows/build-docker.yml` on pushes to master and `v*` tags).
 
 ## E2E suite
 
