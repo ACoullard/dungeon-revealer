@@ -1013,7 +1013,7 @@ describe("note search", () => {
 
     const matches = getRight(await lib.findPublicNotes("Lair")(deps)());
 
-    expect(matches[0].preview).toContain("!Lair!");
+    expect(matches[0].preview).toContain("\u0002Lair\u0003");
     await db.close();
     fs.removeSync(directory);
   });

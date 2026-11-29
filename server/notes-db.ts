@@ -322,7 +322,7 @@ export const searchNotes =
           SELECT
             "id" as "note_id",
             "title",
-            snippet("notes_search", 2, '!', '!', "...", 16) as "preview"
+            snippet("notes_search", 2, char(2), char(3), "...", 16) as "preview"
           FROM "notes_search"
           WHERE
             "notes_search" MATCH $query

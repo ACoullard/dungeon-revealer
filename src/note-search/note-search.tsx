@@ -1,65 +1,15 @@
 import * as React from "react";
-import styled from "@emotion/styled";
 import { graphql, useLazyLoadQuery } from "react-relay";
+import { Search } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ErrorBoundary } from "../error-boundary";
 import { noteSearch_SearchQuery } from "./__generated__/noteSearch_SearchQuery.graphql";
 import { useNoteWindowActions } from "../dm-area/token-info-aside";
-import * as Icon from "../feather-icons";
-import { darken } from "polished";
-import { useOnClickOutside } from "../hooks/use-on-click-outside";
-
-const Container = styled.div`
-  position: absolute;
-  left: 50%;
-  top: 10%;
-  padding-top: 12px;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  width: 100%;
-  padding-left: 24px;
-  padding-right: 24px;
-  z-index: 200;
-`;
-
-const InputLabel = styled.label`
-  display: flex;
-  font-size: 24px;
-  margin-bottom: 12px;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-  max-width: 600px;
-  width: 100%;
-  margin-left: auto;
-  margin-right: auto;
-  justify-content: stretch;
-`;
-
-const IconContainer = styled.div`
-  border-top-left-radius: 5px;
-  border-bottom-left-radius: 5px;
-  background-color: white;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 12px;
-  pointer-events: default;
-  font-size: inherit;
-  height: 50px;
-`;
-
-const NoteSearchInput = styled.input`
-  font-size: inherit;
-  padding: 12px;
-  border-top-right-radius: 5px;
-  border-bottom-right-radius: 5px;
-  border-bottom-left-radius: 0;
-  border-top-left-radius: 0;
-  border: none;
-  width: 100%;
-  height: 50px;
-  background-color: white;
-`;
 
 const NoteSearch_SearchQuery = graphql`
   query noteSearch_SearchQuery($query: String!) {
@@ -75,52 +25,23 @@ const NoteSearch_SearchQuery = graphql`
   }
 `;
 
-const ResultContainer = styled.div`
-  max-width: 600px;
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  margin-left: auto;
-  margin-right: auto;
-  background-color: #fff;
-`;
+/** Renders a search preview, whose matches are wrapped in U+0002 and U+0003. */
+// eslint-disable-next-line no-control-regex -- the match markers are control characters.
+const MATCH = /\u0002(.*?)\u0003/s;
 
-const Result = styled.button`
-  display: block;
-  text-align: left;
-  cursor: pointer;
-  background-color: #fff;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-  padding: 0;
-  border: 0;
-  padding-bottom: 4px;
-  padding-top: 4px;
-  border-bottom: 1px solid lightgray;
-  width: 100%;
-  padding-left: 12px;
-  padding-right: 12px;
-
-  &:hover,
-  &:focus {
-    background-color: ${darken(0.1, "#fff")};
-  }
-
-  &:first-of-type {
-    border-top-left-radius: 4px;
-    border-top-right-radius: 4px;
-  }
-
-  &:last-child {
-    border-bottom-left-radius: 4px;
-    border-bottom-right-radius: 4px;
-  }
-`;
-
-const ResultTitle = styled.div`
-  font-weight: bold;
-`;
-
-const ResultContent = styled.div``;
+const Preview = (props: { text: string }): React.ReactElement => (
+  <>
+    {props.text.split(MATCH).map((part, index) =>
+      index % 2 === 1 ? (
+        <mark key={index} className="rounded-sm bg-amber-200 px-0.5">
+          {part}
+        </mark>
+      ) : (
+        part
+      ),
+    )}
+  </>
+);
 
 const NoteSearchResults = (props: {
   query: string;
@@ -131,18 +52,30 @@ const NoteSearchResults = (props: {
     { query: props.query },
     { fetchPolicy: "store-and-network" },
   );
+  if (props.query !== "" && notesSearch.edges.length === 0) {
+    return (
+      <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+        No notes found.
+      </p>
+    );
+  }
   return (
-    <>
+    <ul className="flex flex-col p-1">
       {notesSearch.edges.map((edge) => (
-        <Result
-          key={edge.node.documentId}
-          onClick={() => props.onSelect(edge.node.documentId)}
-        >
-          <ResultTitle>{edge.node.title}</ResultTitle>
-          <ResultContent>{edge.node.preview}</ResultContent>
-        </Result>
+        <li key={edge.node.documentId}>
+          <button
+            type="button"
+            className="flex w-full flex-col gap-0.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            onClick={() => props.onSelect(edge.node.documentId)}
+          >
+            <span className="text-sm font-medium">{edge.node.title}</span>
+            <span className="line-clamp-2 text-xs text-muted-foreground">
+              <Preview text={edge.node.preview} />
+            </span>
+          </button>
+        </li>
       ))}
-    </>
+    </ul>
   );
 };
 
@@ -150,47 +83,54 @@ export const NoteSearch = (props: {
   close: () => void;
 }): React.ReactElement => {
   const [query, setQuery] = React.useState("");
-  const ref = React.useRef<null | HTMLDivElement>(null);
-  useOnClickOutside<HTMLDivElement>(ref, props.close);
   const noteWindowActions = useNoteWindowActions();
 
   // Previous results stay visible while new ones load.
   const searchedQuery = React.useDeferredValue(query);
 
   return (
-    <Container
-      onContextMenu={(ev) => ev.stopPropagation()}
-      onKeyDown={(ev) => {
-        if (ev.key === "Escape") {
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
           props.close();
         }
       }}
-      ref={ref}
     >
-      <InputLabel>
-        <IconContainer>
-          <Icon.Search boxSize="25px" />
-        </IconContainer>
-        <NoteSearchInput
-          autoFocus
-          onChange={(ev) => setQuery(ev.target.value)}
-          value={query}
-          placeholder="What are you looking for?"
-        />
-      </InputLabel>
-      <ResultContainer>
-        <ErrorBoundary fallback={null}>
-          <React.Suspense fallback={null}>
-            <NoteSearchResults
-              query={searchedQuery}
-              onSelect={(documentId) => {
-                noteWindowActions.focusOrShowNoteInNewWindow(documentId);
-                props.close();
-              }}
-            />
-          </React.Suspense>
-        </ErrorBoundary>
-      </ResultContainer>
-    </Container>
+      <DialogContent
+        showCloseButton={false}
+        className="top-[10%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl"
+        onContextMenu={(ev) => ev.stopPropagation()}
+      >
+        <DialogTitle className="sr-only">Search notes</DialogTitle>
+        <DialogDescription className="sr-only">
+          Search the titles and contents of all notes.
+        </DialogDescription>
+        <div className="flex items-center gap-3 border-b px-4">
+          <Search className="size-5 shrink-0 text-muted-foreground" />
+          <input
+            autoFocus
+            aria-label="Search notes"
+            className="h-14 w-full bg-transparent text-lg outline-none placeholder:text-muted-foreground"
+            onChange={(ev) => setQuery(ev.target.value)}
+            value={query}
+            placeholder="What are you looking for?"
+          />
+        </div>
+        <div className="max-h-[60vh] overflow-y-auto">
+          <ErrorBoundary fallback={null}>
+            <React.Suspense fallback={null}>
+              <NoteSearchResults
+                query={searchedQuery}
+                onSelect={(documentId) => {
+                  noteWindowActions.focusOrShowNoteInNewWindow(documentId);
+                  props.close();
+                }}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 };

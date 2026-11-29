@@ -243,6 +243,10 @@ type NoteSearchResultType {
   noteId: ID!
   documentId: ID!
   title: String!
+
+  """
+  Excerpt of the matching content. Each match is wrapped in U+0002 (start) and U+0003 (end).
+  """
   preview: String!
 }
 

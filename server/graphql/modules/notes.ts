@@ -204,6 +204,8 @@ const GraphQLNoteSearchResultType = t.objectType<notes.NoteSearchMatchType>({
     }),
     t.field({
       name: "preview",
+      description:
+        "Excerpt of the matching content. Each match is wrapped in U+0002 (start) and U+0003 (end).",
       type: t.NonNull(t.String),
       resolve: (obj) => obj.preview,
     }),
