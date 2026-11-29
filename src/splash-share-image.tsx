@@ -2,8 +2,6 @@ import * as React from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { useSplashShareImageAction } from "./hooks/use-splash-share-image-action";
 import type { splashShareImageSharedSplashImageQuery } from "./__generated__/splashShareImageSharedSplashImageQuery.graphql";
-import { StyledModalBackdrop } from "./modal";
-import styled from "@emotion/styled";
 import { buildApiUrl } from "./public-url";
 import { toast } from "sonner";
 import { useViewerRole } from "./authenticated-app-shell";
@@ -15,11 +13,6 @@ const SplashShareImage_SplashShareImageQuery = graphql`
       url
     }
   }
-`;
-const LightBoxImage = styled.img`
-  max-width: 90vw;
-  max-height: 90vh;
-  overflow: scroll;
 `;
 
 export const SplashShareImage = (): React.ReactElement | null => {
@@ -34,7 +27,8 @@ export const SplashShareImage = (): React.ReactElement | null => {
 
   if (sharedSplashImage) {
     return (
-      <StyledModalBackdrop
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
         onClick={() => {
           if (role === "Player") {
             toast.info("Only a DM can dismiss this view.");
@@ -43,11 +37,13 @@ export const SplashShareImage = (): React.ReactElement | null => {
           }
         }}
       >
-        <LightBoxImage
+        <img
           src={buildApiUrl(sharedSplashImage.url)}
+          alt="Shared by the DM"
+          className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
           onClick={(ev) => ev.stopPropagation()}
         />
-      </StyledModalBackdrop>
+      </div>
     );
   }
 

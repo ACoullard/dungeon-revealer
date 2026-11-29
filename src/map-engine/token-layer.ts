@@ -1,5 +1,6 @@
 import {
   Circle,
+  Color,
   Container,
   FederatedPointerEvent,
   Graphics,
@@ -9,7 +10,7 @@ import {
   Text,
   Texture,
 } from "pixi.js";
-import { darken, lighten } from "polished";
+import { adjustLightness, Rgb } from "./color";
 import type { Vector2D } from "./fog-operations";
 import { loadImageBitmap } from "./load-image-bitmap";
 
@@ -221,10 +222,12 @@ class TokenView extends Container {
   private redraw() {
     const { radius, rotation, label, isVisibleForPlayers } = this.data;
     const alpha = isVisibleForPlayers ? 1 : 0.5;
+    const [r, g, b] = new Color(this.data.color).toRgbArray();
+    const baseColor: Rgb = [r, g, b];
     const color =
       this.isHovered && this.canMove
-        ? lighten(0.1, this.data.color)
-        : this.data.color;
+        ? adjustLightness(baseColor, 0.1)
+        : baseColor;
     const hasImage = this.image !== null;
 
     this.hitArea = new Circle(0, 0, radius);
@@ -236,7 +239,11 @@ class TokenView extends Container {
         .circle(0, 0, radius)
         .fill({ color, alpha })
         .circle(0, 0, radius * 0.975)
-        .stroke({ width: radius * 0.05, color: darken(0.1, color), alpha });
+        .stroke({
+          width: radius * 0.05,
+          color: adjustLightness(color, -0.1),
+          alpha,
+        });
     }
 
     // Unless it masks an image, the mask would be drawn.

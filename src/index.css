@@ -96,10 +96,6 @@
     user-select: none !important;
   }
 
-  .no-focus-outline *:focus {
-    outline: none !important;
-  }
-
   .react-colorful__pointer {
     width: 20px;
     height: 20px;

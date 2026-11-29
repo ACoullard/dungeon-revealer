@@ -160,11 +160,6 @@
       "count": 1
     }
   },
-  "src/hooks/use-on-click-outside.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/hooks/use-persisted-state.ts": {
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -176,20 +171,6 @@
     }
   },
   "src/hooks/use-window-dimensions.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/modal.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     }
@@ -218,11 +199,6 @@
     }
   },
   "src/user-content-components.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/user-style-sheet-orchestrator.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }

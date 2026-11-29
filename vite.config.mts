@@ -9,9 +9,8 @@ export default defineConfig({
   plugins: [
     babel({
       include: /[\\/]src[\\/].*\.[jt]sx?$/,
-      // relay compiles graphql`` tags (configured via relay.config.js),
-      // emotion enables component selectors and readable class names.
-      plugins: ["relay", "@emotion"],
+      // relay compiles graphql`` tags (configured via relay.config.js).
+      plugins: ["relay"],
     }),
     react(),
     tailwindcss(),
