@@ -103,7 +103,7 @@ import { dmMap_GridConfigurator_MapFragment$key } from "./__generated__/dmMap_Gr
 import { dmMap_MapPingMutation } from "./__generated__/dmMap_MapPingMutation.graphql";
 import { UpdateTokenContext } from "../update-token-context";
 import { IsDungeonMasterContext } from "../is-dungeon-master-context";
-import { LazyLoadedMapView } from "../lazy-loaded-map-view";
+import { PixiMapView } from "../map-engine/pixi-map-view";
 import { ChatPositionContext } from "../authenticated-app-shell";
 
 type ToolMapRecord = {
@@ -736,15 +736,13 @@ export const DmMap = (props: {
         >,
       ]}
     >
-      <React.Suspense fallback={null}>
-        <LazyLoadedMapView
-          map={map}
-          activeTool={activeTool}
-          controlRef={controlRef}
-          fogOpacity={0.5}
-          onFogChange={props.saveFogProgress}
-        />
-      </React.Suspense>
+      <PixiMapView
+        map={map}
+        activeTool={activeTool}
+        controlRef={controlRef}
+        fogOpacity={0.5}
+        onFogChange={props.saveFogProgress}
+      />
 
       {toolOverride !== ConfigureGridMapTool ? (
         <>

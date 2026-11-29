@@ -62,7 +62,10 @@ const measure = async (
   // The empty canvas is black; the map (fogged from earlier runs or not) is not.
   const center = [map.width / 2, map.height / 2] as const;
   await expect
-    .poll(() => readMapBrightness(page, map, center), { timeout: 120_000 })
+    .poll(() => readMapBrightness(page, map, center), {
+      timeout: 120_000,
+      intervals: [50],
+    })
     .toBeGreaterThan(15);
   const mapVisibleMs = Date.now() - start;
   await page.waitForTimeout(3_000);

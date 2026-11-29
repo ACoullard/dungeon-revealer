@@ -95,3 +95,21 @@ generated (3.4 s); the median reflects the runs with tiles.
 | ------ | ----------- | ------------ | ------------ | ---------------- |
 | 2048²  | 710 ms      | 67 ms        | 67 ms        | 0 ms             |
 | 12000² | 807 ms      | 69 ms        | 69 ms        | 0 ms             |
+
+## shadcn/ui and React 19 (2026-11-29)
+
+Same machine. From here on the test polls for the visible map every 50 ms instead of
+Playwright's default (100, 250, 500, then 1000 ms), so earlier "map visible" values are
+coarser. Measured the same way, the commit before this stage (React 18, Chakra) took
+875 ms (2048²) and 1125 ms (12000²).
+
+React 19 throttles revealing Suspense content. With the map view behind its own
+`React.lazy` boundary, that added about 700 ms to "map visible"; the map view is now
+loaded with the DM and player chunks instead.
+
+| Map    | Map visible | Load longest | Load blocked | Fog save longest |
+| ------ | ----------- | ------------ | ------------ | ---------------- |
+| 2048²  | 793 ms      | 76 ms        | 130 ms       | 0 ms             |
+| 12000² | 994 ms      | 88 ms        | 174 ms       | 0 ms             |
+
+Production JavaScript: 2.40 MB (CSS 66 KB).

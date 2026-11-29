@@ -28,7 +28,7 @@ import { useNoteWindowActions } from "./dm-area/token-info-aside";
 import { playerArea_PlayerMap_ActiveMapQuery } from "./__generated__/playerArea_PlayerMap_ActiveMapQuery.graphql";
 import { playerArea_MapPingMutation } from "./__generated__/playerArea_MapPingMutation.graphql";
 import { TokenChanges, UpdateTokenContext } from "./update-token-context";
-import { LazyLoadedMapView } from "./lazy-loaded-map-view";
+import { PixiMapView } from "./map-engine/pixi-map-view";
 
 const TOOLBAR_MARGIN = 12;
 
@@ -207,14 +207,12 @@ const PlayerMap = ({
           ]}
         >
           {activeMap ? (
-            <React.Suspense fallback={null}>
-              <LazyLoadedMapView
-                map={activeMap}
-                activeTool={null}
-                controlRef={controlRef}
-                fogOpacity={1}
-              />
-            </React.Suspense>
+            <PixiMapView
+              map={activeMap}
+              activeTool={null}
+              controlRef={controlRef}
+              fogOpacity={1}
+            />
           ) : null}
         </FlatContextProvider>
       </div>
