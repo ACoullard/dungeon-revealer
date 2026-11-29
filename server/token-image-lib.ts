@@ -63,12 +63,12 @@ const createTokenImageUploadRequestUrl = (
   return `${deps.publicUrl}/files/token-image/${params.sha256}.${params.extension}`;
 };
 
-export const requestTokenImageUpload = async (
+export const requestTokenImageUpload = (
   deps: Dependencies & TokenImageUploadRegisterDependency,
   params: { sha256: string; extension: string },
-): Promise<RequestTokenImageUploadResult> => {
+): RequestTokenImageUploadResult => {
   auth.requireAdmin(deps);
-  const tokenImage = await db.getTokenImageBySHA256(deps, params.sha256);
+  const tokenImage = db.getTokenImageBySHA256(deps, params.sha256);
   if (tokenImage) {
     return { type: "Duplicate", tokenImage };
   }
@@ -109,7 +109,7 @@ export const createTokenImage = async (
   if (!exists) {
     return { type: "Failure" };
   }
-  const tokenImageId = await db.createTokenImage(deps, {
+  const tokenImageId = db.createTokenImage(deps, {
     title: params.title,
     sha256: params.sha256,
     sourceSha256: params.sourceSha256,

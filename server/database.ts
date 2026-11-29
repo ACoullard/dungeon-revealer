@@ -1,5 +1,4 @@
-import * as sqlite3 from "sqlite3";
-import * as sqlite from "sqlite";
+import { DatabaseSync } from "node:sqlite";
 import * as path from "path";
 import * as migration0 from "./migrations/0";
 import * as migration1 from "./migrations/1";
@@ -7,45 +6,34 @@ import * as migration2 from "./migrations/2";
 import * as migration3 from "./migrations/3";
 import * as migration4 from "./migrations/4";
 
-const loadDatabase = ({ databasePath }: { databasePath: string }) =>
-  sqlite.open({
-    filename: databasePath,
-    driver: sqlite3.Database,
-  });
-
-const runMigrations = async (
-  db: sqlite.Database,
+const runMigrations = (
+  db: DatabaseSync,
   { dataPath }: { dataPath: string },
 ) => {
-  const result = await db.get(`PRAGMA "user_version";`);
-  let userVersion = null;
-  if (result) {
-    userVersion = result.user_version || 0;
-  }
+  const result = db.prepare(`PRAGMA "user_version";`).get();
+  const userVersion = Number(result?.user_version ?? 0);
 
   switch (userVersion) {
     case 0: {
-      await migration0.migrate({ db });
+      migration0.migrate({ db });
     }
     // falls through
     case 1: {
-      await migration1.migrate({ db, dataPath });
+      migration1.migrate({ db, dataPath });
     }
     // falls through
     case 2: {
-      await migration2.migrate({ db });
+      migration2.migrate({ db });
     }
     // falls through
     case 3: {
-      await migration3.migrate({ db });
+      migration3.migrate({ db });
     }
     // falls through
     case 4: {
-      await migration4.migrate({ db });
+      migration4.migrate({ db });
     }
   }
-
-  return db;
 };
 
 export const initialize = ({
@@ -54,7 +42,8 @@ export const initialize = ({
 }: {
   dataPath: string;
   databasePath?: string;
-}) =>
-  Promise.resolve()
-    .then(() => loadDatabase({ databasePath }))
-    .then((db) => runMigrations(db, { dataPath }));
+}) => {
+  const db = new DatabaseSync(databasePath);
+  runMigrations(db, { dataPath });
+  return db;
+};

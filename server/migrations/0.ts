@@ -1,7 +1,7 @@
-import * as sqlite from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 
-export const migrate = async ({ db }: { db: sqlite.Database }) => {
-  await db.exec(/* SQL */ `
+export const migrate = ({ db }: { db: DatabaseSync }) => {
+  db.exec(/* SQL */ `
     BEGIN;
     PRAGMA "user_version" = 1;
     CREATE TABLE "file_uploads" (

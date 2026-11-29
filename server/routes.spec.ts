@@ -13,7 +13,7 @@ import * as path from "path";
 import request from "supertest";
 import type { Server } from "http";
 import type { Server as SocketIOServer } from "socket.io";
-import type { Database } from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import { bootstrapServer } from "./server";
 import type { Maps } from "./maps";
 import { getEnv } from "./env";
@@ -29,7 +29,7 @@ const png = fs.readFileSync(
 type TestServer = {
   httpServer: Server;
   io: SocketIOServer;
-  db: Database;
+  db: DatabaseSync;
   maps: Maps;
   directory: string;
 };
@@ -66,7 +66,7 @@ const startServer = async (
 
 const stopServer = async ({ io, db, directory }: TestServer) => {
   await new Promise<void>((resolve) => io.close(() => resolve()));
-  await db.close();
+  db.close();
   fs.removeSync(directory);
 };
 
@@ -264,9 +264,11 @@ describe("note import", () => {
       amountOfImportedRecords: 2,
       amountOfFailedRecords: 1,
     });
-    const titles = await server.db.all<Array<{ title: string }>>(
-      `SELECT "title" FROM "notes" WHERE "id" IN ('imported-first', 'imported-second') ORDER BY "title"`,
-    );
+    const titles = server.db
+      .prepare(
+        `SELECT "title" FROM "notes" WHERE "id" IN ('imported-first', 'imported-second') ORDER BY "title"`,
+      )
+      .all();
     expect(titles.map((row) => row.title)).toEqual([
       "Imported First",
       "Imported Second",

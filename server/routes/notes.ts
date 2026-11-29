@@ -1,7 +1,7 @@
 import * as express from "express";
 import * as fs from "fs-extra";
 import * as unzipper from "unzipper";
-import type { Database } from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import * as notes from "../notes-lib";
 import * as util from "../util";
 
@@ -16,7 +16,7 @@ type ImportNoteResult =
   | { data: { message: string }; error: null };
 
 const importNoteWithReport = async (
-  deps: { db: Database },
+  deps: { db: DatabaseSync },
   name: string,
   content: string,
 ): Promise<ImportNoteResult> => {
@@ -35,7 +35,7 @@ const importNoteWithReport = async (
 };
 
 type Dependencies = {
-  db: Database;
+  db: DatabaseSync;
   roleMiddleware: util.RoleMiddleware;
 };
 

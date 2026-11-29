@@ -234,18 +234,12 @@ const GraphQLSharedResourceChatMessageType =
       t.field({
         name: "resource",
         type: GraphQLSharedResourceEnumType,
-        resolve: (
-          input,
-          args,
-          context,
-        ): Promise<NotesModule.NoteModelType | ImageModule.ImageModelType> => {
+        resolve: (input, _, context) => {
           switch (input.resource.type) {
             case "NOTE":
               return NotesModule.resolveNote(context, input.resource.id);
             case "IMAGE":
-              return Promise.resolve(
-                ImageModule.resolveImage(input.resource.id),
-              );
+              return ImageModule.resolveImage(input.resource.id);
           }
         },
       }),

@@ -7,7 +7,7 @@ import { createPubSub, map } from "@graphql-yoga/subscription";
 import { schema, GraphQLContextType, PubSubConfig } from "../graphql";
 import { createChat } from "../chat";
 import { createUser } from "../user";
-import type { Database } from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import type {
   SocketSessionStore,
   SocketSessionRecord,
@@ -32,7 +32,7 @@ type MaybePromise<T> = Promise<T> | T;
 type Dependencies = {
   roleMiddleware: any;
   socketSessionStore: SocketSessionStore;
-  db: Database;
+  db: DatabaseSync;
   socketServer: IOServer;
   fileStoragePath: string;
   publicUrl: string;

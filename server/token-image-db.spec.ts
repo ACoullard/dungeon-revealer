@@ -7,22 +7,22 @@ export const prepareDB = () =>
   initialize({ dataPath: os.tmpdir(), databasePath: ":memory:" });
 
 test("can create and query a token record", async () => {
-  const db = await prepareDB();
+  const db = prepareDB();
   const deps = { db };
-  const tokenId = await lib.createTokenImage(deps, {
+  const tokenId = lib.createTokenImage(deps, {
     title: "a",
     sha256: "69",
     sourceSha256: "187",
     fileExtension: "jpeg",
   });
-  await lib.createTokenImage(deps, {
+  lib.createTokenImage(deps, {
     title: "b",
     sha256: "31",
     sourceSha256: "666",
     fileExtension: "jpeg",
   });
   expect(tokenId).toEqual(1);
-  let record = await lib.getTokenById(deps, 1);
+  let record = lib.getTokenById(deps, 1);
   expect(record).toMatchObject({
     id: 1,
     title: "a",
@@ -30,7 +30,7 @@ test("can create and query a token record", async () => {
     extension: "jpeg",
     createdAt: expect.any(Number),
   });
-  record = (await lib.getTokenImageBySHA256({ db }, "69"))!;
+  record = lib.getTokenImageBySHA256({ db }, "69")!;
   expect(record).toMatchObject({
     id: 1,
     title: "a",
@@ -39,7 +39,7 @@ test("can create and query a token record", async () => {
     createdAt: expect.any(Number),
   });
 
-  let records = await lib.getPaginatedTokenImages(deps, {
+  let records = lib.getPaginatedTokenImages(deps, {
     first: 1,
     cursor: null,
     sourceSha256: null,
@@ -47,7 +47,7 @@ test("can create and query a token record", async () => {
   });
   expect(records).toHaveLength(1);
   expect(records[0].id).toEqual(2);
-  records = await lib.getPaginatedTokenImages(deps, {
+  records = lib.getPaginatedTokenImages(deps, {
     first: 1,
     cursor: {
       lastId: records[0].id,
@@ -58,7 +58,7 @@ test("can create and query a token record", async () => {
   });
   expect(records).toHaveLength(1);
   expect(records[0].id).toEqual(1);
-  records = await lib.getPaginatedTokenImages(deps, {
+  records = lib.getPaginatedTokenImages(deps, {
     first: 10,
     cursor: null,
     sourceSha256: "187",

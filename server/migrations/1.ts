@@ -1,15 +1,15 @@
-import * as sqlite from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import * as fs from "fs-extra";
 import * as path from "path";
 
-export const migrate = async ({
+export const migrate = ({
   db,
   dataPath,
 }: {
-  db: sqlite.Database;
+  db: DatabaseSync;
   dataPath: string;
 }) => {
-  await db.exec(/* SQL */ `
+  db.exec(/* SQL */ `
     BEGIN;
     PRAGMA "user_version" = 2;
     CREATE TABLE "notes" (
@@ -21,7 +21,7 @@ export const migrate = async ({
     );
   `);
 
-  const recordInsertQuery = /* SQL */ `
+  const insertRecord = db.prepare(/* SQL */ `
     INSERT INTO "notes" (
       "id",
       "title",
@@ -29,7 +29,7 @@ export const migrate = async ({
       "created_at",
       "updated_at"
     ) VALUES (?, ?, ?, ?, ?);
-  `;
+  `);
 
   const legacyNoteDirectory = path.join(dataPath, "notes");
   if (fs.existsSync(legacyNoteDirectory)) {
@@ -41,8 +41,7 @@ export const migrate = async ({
         path.join(legacyNoteDirectory, noteFileName),
       );
       const content = `# ${record.title}\n\n${record.content}`;
-      await db.run(
-        recordInsertQuery,
+      insertRecord.run(
         record.id,
         record.title,
         content,
@@ -52,5 +51,5 @@ export const migrate = async ({
     }
   }
 
-  await db.run(/* SQL */ `COMMIT;`);
+  db.exec(/* SQL */ `COMMIT;`);
 };

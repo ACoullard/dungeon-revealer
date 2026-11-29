@@ -1095,7 +1095,7 @@ describe("subscribeToNotesUpdates", () => {
 
 describe("note search", () => {
   it("matches text on the first line of a note", async () => {
-    const db = await initialize({
+    const db = initialize({
       dataPath: os.tmpdir(),
       databasePath: ":memory:",
     });
@@ -1113,7 +1113,7 @@ describe("note search", () => {
     const matches = await lib.findPublicNotes(deps, "innkeeper");
 
     expect(matches.map((match) => match.title)).toEqual(["Tavern"]);
-    await db.close();
+    db.close();
   });
 
   it("re-indexes the first line of existing notes", async () => {
@@ -1123,7 +1123,7 @@ describe("note search", () => {
       path.join(__dirname, "..", "e2e", "fixtures", "data", "db.sqlite"),
       databasePath,
     );
-    const db = await initialize({ dataPath: directory, databasePath });
+    const db = initialize({ dataPath: directory, databasePath });
     const deps = {
       db,
       session: createSession("admin"),
@@ -1133,7 +1133,7 @@ describe("note search", () => {
     const matches = await lib.findPublicNotes(deps, "Lair");
 
     expect(matches[0].preview).toContain("\u0002Lair\u0003");
-    await db.close();
+    db.close();
     fs.removeSync(directory);
   });
 });

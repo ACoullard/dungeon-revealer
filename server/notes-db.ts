@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Database } from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import * as sql from "./sql";
 
 export const NoteAccessTypeModel = z.enum(["admin", "public"]);
@@ -37,7 +37,7 @@ const NoteRow = z
   }));
 
 type Dependencies = {
-  db: Database;
+  db: DatabaseSync;
 };
 
 const getTimestamp = () => new Date().getTime();
@@ -56,13 +56,13 @@ const selectNoteById = /* SQL */ `
     "id" = ?;
 `;
 
-export const getNoteById = async ({ db }: Dependencies, id: string) =>
-  NoteRow.parse(await db.get(selectNoteById, id));
+export const getNoteById = ({ db }: Dependencies, id: string) =>
+  NoteRow.parse(db.prepare(selectNoteById).get(id));
 
-export const getMaybeNoteById = async ({ db }: Dependencies, id: string) =>
-  NoteRow.nullable().parse((await db.get(selectNoteById, id)) ?? null);
+export const getMaybeNoteById = ({ db }: Dependencies, id: string) =>
+  NoteRow.nullable().parse(db.prepare(selectNoteById).get(id) ?? null);
 
-export const getPaginatedNotes = async (
+export const getPaginatedNotes = (
   { db }: Dependencies,
   params: {
     /* amount of items to fetch */
@@ -81,8 +81,9 @@ export const getPaginatedNotes = async (
   },
 ) =>
   z.array(NoteRow).parse(
-    await db.all(
-      /* SQL */ `
+    db
+      .prepare(
+        /* SQL */ `
         SELECT
           "id",
           "title",
@@ -105,25 +106,25 @@ export const getPaginatedNotes = async (
         LIMIT $first
         ;
       `,
-      {
-        $last_created_at: params.cursor?.lastCreatedAt,
-        $last_id: params.cursor?.lastId,
+      )
+      .all({
         $first: params.first,
-      },
-    ),
+        ...(params.cursor && {
+          $last_created_at: params.cursor.lastCreatedAt,
+          $last_id: params.cursor.lastId,
+        }),
+      }),
   );
 
-export const deleteNote = async ({ db }: Dependencies, noteId: string) => {
-  await db.run(/* SQL */ `DELETE FROM "notes" WHERE "id" = $id;`, {
-    $id: noteId,
-  });
-  await db.run(/* SQL */ `DELETE FROM "notes_search" WHERE "id" = $id;`, {
-    $id: noteId,
-  });
+export const deleteNote = ({ db }: Dependencies, noteId: string) => {
+  db.prepare(/* SQL */ `DELETE FROM "notes" WHERE "id" = ?;`).run(noteId);
+  db.prepare(/* SQL */ `DELETE FROM "notes_search" WHERE "id" = ?;`).run(
+    noteId,
+  );
   return noteId;
 };
 
-export const updateOrInsertNote = async (
+export const updateOrInsertNote = (
   { db }: Dependencies,
   record: {
     id: string;
@@ -134,7 +135,7 @@ export const updateOrInsertNote = async (
     isEntryPoint: boolean;
   },
 ) => {
-  await db.run(
+  db.prepare(
     /* SQL */ `
       INSERT OR REPLACE INTO "notes" (
         "id",
@@ -154,18 +155,17 @@ export const updateOrInsertNote = async (
         $updated_at
       );
     `,
-    {
-      $id: record.id,
-      $title: record.title,
-      $content: record.content,
-      $type: record.access,
-      $is_entry_point: record.isEntryPoint ? 1 : 0,
-      $created_at: getTimestamp(),
-      $updated_at: getTimestamp(),
-    },
-  );
+  ).run({
+    $id: record.id,
+    $title: record.title,
+    $content: record.content,
+    $type: record.access,
+    $is_entry_point: record.isEntryPoint ? 1 : 0,
+    $created_at: getTimestamp(),
+    $updated_at: getTimestamp(),
+  });
 
-  await db.run(
+  db.prepare(
     /* SQL */ `
       INSERT OR REPLACE INTO "notes_search" (
         "rowid",
@@ -181,13 +181,12 @@ export const updateOrInsertNote = async (
         $access
       );
     `,
-    {
-      $id: record.id,
-      $title: record.title,
-      $sanitized_content: record.sanitizedContent,
-      $access: record.access,
-    },
-  );
+  ).run({
+    $id: record.id,
+    $title: record.title,
+    $sanitized_content: record.sanitizedContent,
+    $access: record.access,
+  });
   return record.id;
 };
 
@@ -205,18 +204,19 @@ const NoteSearchMatchRow = z
 
 export type NoteSearchMatchType = z.infer<typeof NoteSearchMatchRow>;
 
-export const searchNotes = async (
+export const searchNotes = (
   { db }: Dependencies,
   query: string,
   onlyPublic: boolean,
 ) =>
   z.array(NoteSearchMatchRow).parse(
-    await db.all(
-      /* SQL */ `
+    db
+      .prepare(
+        /* SQL */ `
         SELECT
           "id" as "note_id",
           "title",
-          snippet("notes_search", 2, char(2), char(3), "...", 16) as "preview"
+          snippet("notes_search", 2, char(2), char(3), '...', 16) as "preview"
         FROM "notes_search"
         WHERE
           "notes_search" MATCH $query
@@ -225,10 +225,10 @@ export const searchNotes = async (
         LIMIT 10
         ;
       `,
-      {
+      )
+      .all({
         $query: `(title:"${query}" OR (title:"${query}"* OR content:"${query}"*))${
           onlyPublic ? ` AND access:"public"` : ""
         }`,
-      },
-    ),
+      }),
   );

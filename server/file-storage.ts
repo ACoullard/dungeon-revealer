@@ -1,78 +1,67 @@
 import * as path from "path";
 import * as fs from "fs-extra";
 import { randomUUID } from "crypto";
-import type { Database } from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
 
-type FileUploadRow = {
-  id: string;
-  title: string;
-  path: string;
-  created_at: number;
-};
+const FileUploadRow = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    path: z.string(),
+    created_at: z.number(),
+  })
+  .transform((row) => ({
+    id: row.id,
+    title: row.title,
+    path: row.path,
+    createdAt: row.created_at,
+  }));
 
-export type FileUploadRecord = {
-  id: string;
-  title: string;
-  path: string;
-  createdAt: number;
-};
+export type FileUploadRecord = z.infer<typeof FileUploadRow>;
 
-const createDatabaseInterface = (db: Database) => {
-  const transformRecord = ({
-    id,
-    title,
-    created_at: createdAt,
-    path,
-  }: FileUploadRow): FileUploadRecord => ({
-    id,
-    title,
-    createdAt,
-    path,
-  });
-
+const createDatabaseInterface = (db: DatabaseSync) => {
   const createFileUploadRecord = ({
     id,
     title,
     path,
     createdAt,
   }: FileUploadRecord) =>
-    db.run(
-      `INSERT INTO "file_uploads" ("id", "title", "path", "created_at") VALUES (?, ?, ?, ?);`,
-      id,
-      title,
-      path,
-      createdAt,
+    db
+      .prepare(
+        `INSERT INTO "file_uploads" ("id", "title", "path", "created_at") VALUES (?, ?, ?, ?);`,
+      )
+      .run(id, title, path, createdAt);
+
+  const selectManyOffset = ({ offset = 0 }: { offset?: number }) =>
+    z
+      .array(FileUploadRow)
+      .parse(
+        db
+          .prepare(
+            `SELECT "id", "title", "path", "created_at" FROM "file_uploads" ORDER BY "created_at" DESC LIMIT 20 OFFSET ?;`,
+          )
+          .all(offset),
+      );
+
+  const selectRecordById = (id: string) =>
+    FileUploadRow.nullable().parse(
+      db
+        .prepare(
+          `SELECT "id", "title", "path", "created_at" FROM "file_uploads" WHERE "id" = ?;`,
+        )
+        .get(id) ?? null,
     );
 
-  const selectManyOffset = async ({ offset = 0 }: { offset?: number }) => {
-    const records = await db.all<Array<FileUploadRow>>(
-      `SELECT "id", "title", "path", "created_at" FROM "file_uploads" ORDER BY "created_at" DESC LIMIT 20 OFFSET ?;`,
-      offset,
-    );
-    return records.map(transformRecord);
-  };
-
-  const selectPath = async (id: string) => {
-    const record = await db.get<Pick<FileUploadRow, "path">>(
-      `SELECT "path" FROM "file_uploads" WHERE "id" = ?;`,
-      id,
-    );
-    return record ? record.path : null;
-  };
-
-  const selectRecordById = async (id: string) => {
-    const record = await db.get<FileUploadRow>(
-      `SELECT "id", "title", "path", "created_at" FROM "file_uploads" WHERE "id" = ?;`,
-      id,
-    );
-    return record ? transformRecord(record) : null;
-  };
+  const selectPath = (id: string) => selectRecordById(id)?.path ?? null;
 
   const deleteRecordById = (id: string) =>
-    db.run(`DELETE FROM "file_uploads" WHERE "id" = ?;`, id);
+    db.prepare(`DELETE FROM "file_uploads" WHERE "id" = ?;`).run(id);
 
   const updateTitleWhereId = (id: string, title: string) =>
-    db.run(`UPDATE "file_uploads" SET "title" = ? WHERE "id" = ?;`, title, id);
+    db
+      .prepare(`UPDATE "file_uploads" SET "title" = ? WHERE "id" = ?;`)
+      .run(title, id);
 
   return {
     createFileUploadRecord,
@@ -92,7 +81,13 @@ export class FileStorage {
   private _storageDirectoryPath: string;
   private _db: ReturnType<typeof createDatabaseInterface>;
 
-  constructor({ dataDirectory, db }: { dataDirectory: string; db: Database }) {
+  constructor({
+    dataDirectory,
+    db,
+  }: {
+    dataDirectory: string;
+    db: DatabaseSync;
+  }) {
     this._storageDirectoryPath = path.join(dataDirectory, "files");
     this._db = createDatabaseInterface(db);
     fs.mkdirpSync(this._storageDirectoryPath);
@@ -116,7 +111,7 @@ export class FileStorage {
     );
 
     await fs.move(filePath, destinationPath);
-    await this._db.createFileUploadRecord({
+    this._db.createFileUploadRecord({
       id,
       title: originalFileName,
       path: relativeDestinationPath,
@@ -135,23 +130,23 @@ export class FileStorage {
   }
 
   async deleteById(id: string) {
-    const file = await this.getById(id);
+    const file = this.getById(id);
     if (!file) return;
     await fs.unlink(
       path.resolve(path.join(this._storageDirectoryPath, file.path)),
     );
-    await this._db.deleteRecordById(id);
+    this._db.deleteRecordById(id);
   }
 
-  async updateById(id: string, { title }: { title?: string }) {
+  updateById(id: string, { title }: { title?: string }) {
     if (title !== undefined) {
-      await this._db.updateTitleWhereId(id, title);
+      this._db.updateTitleWhereId(id, title);
     }
     return this.getById(id);
   }
 
-  async resolvePath(fileId: string): Promise<ResolvedFilePath> {
-    const filePath = await this._db.selectPath(fileId);
+  resolvePath(fileId: string): ResolvedFilePath {
+    const filePath = this._db.selectPath(fileId);
 
     if (!filePath) {
       return {

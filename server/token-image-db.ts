@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Buffer } from "buffer";
-import type { Database } from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import * as sql from "./sql";
 
 const getTimestamp = () => new Date().getTime();
@@ -8,7 +8,7 @@ const getTimestamp = () => new Date().getTime();
 export const TokenImageModel = z.object({
   id: z.number(),
   title: z.string(),
-  sha256: z.instanceof(Buffer),
+  sha256: z.instanceof(Uint8Array).transform((value) => Buffer.from(value)),
   extension: z.string(),
   createdAt: z.number(),
 });
@@ -16,7 +16,7 @@ export const TokenImageModel = z.object({
 export type TokenImageType = z.infer<typeof TokenImageModel>;
 
 export type Dependencies = {
-  db: Database;
+  db: DatabaseSync;
 };
 
 const selectTokenImages = /* SQL */ `
@@ -30,22 +30,19 @@ const selectTokenImages = /* SQL */ `
     "tokenImages"
 `;
 
-export const getTokenImageBySHA256 = async (
-  { db }: Dependencies,
-  sha256: string,
-) =>
+export const getTokenImageBySHA256 = ({ db }: Dependencies, sha256: string) =>
   TokenImageModel.nullable().parse(
-    (await db.get(`${selectTokenImages} WHERE "sha256" = $sha256`, {
-      $sha256: Buffer.from(sha256, "hex"),
-    })) ?? null,
+    db
+      .prepare(`${selectTokenImages} WHERE "sha256" = ?`)
+      .get(Buffer.from(sha256, "hex")) ?? null,
   );
 
-export const getTokenById = async ({ db }: Dependencies, id: number) =>
+export const getTokenById = ({ db }: Dependencies, id: number) =>
   TokenImageModel.parse(
-    await db.get(`${selectTokenImages} WHERE "id" = $id`, { $id: id }),
+    db.prepare(`${selectTokenImages} WHERE "id" = ?`).get(id),
   );
 
-export const createTokenImage = async (
+export const createTokenImage = (
   { db }: Dependencies,
   params: {
     title: string;
@@ -54,8 +51,9 @@ export const createTokenImage = async (
     fileExtension: string;
   },
 ) => {
-  const result = await db.run(
-    /* SQL */ `
+  const result = db
+    .prepare(
+      /* SQL */ `
       INSERT INTO "tokenImages" (
         "title",
         "sha256",
@@ -72,7 +70,8 @@ export const createTokenImage = async (
         $createdAt
       )
     `,
-    {
+    )
+    .run({
       $title: params.title,
       $sha256: Buffer.from(params.sha256, "hex"),
       $sourceSha256:
@@ -81,9 +80,8 @@ export const createTokenImage = async (
           : Buffer.from(params.sourceSha256, "hex"),
       $extension: params.fileExtension,
       $createdAt: getTimestamp(),
-    },
-  );
-  return z.number().parse(result.lastID);
+    });
+  return Number(result.lastInsertRowid);
 };
 
 export type GetPaginatedTokenImagesParameter = {
@@ -96,13 +94,14 @@ export type GetPaginatedTokenImagesParameter = {
   } | null;
 };
 
-export const getPaginatedTokenImages = async (
+export const getPaginatedTokenImages = (
   { db }: Dependencies,
   params: GetPaginatedTokenImagesParameter,
 ) =>
   z.array(TokenImageModel).parse(
-    await db.all(
-      /* SQL */ `
+    db
+      .prepare(
+        /* SQL */ `
         ${selectTokenImages}
         ${sql.whereAnd(
           params.sourceSha256 ? `"sourceSha256" = $sourceSha256` : null,
@@ -116,16 +115,18 @@ export const getPaginatedTokenImages = async (
           "id" DESC
         LIMIT $first
       `,
-      {
+      )
+      .all({
         $first: params.first,
-        $sourceSha256: params.sourceSha256
-          ? Buffer.from(params.sourceSha256, "hex")
-          : undefined,
-        $titleFilter: params.titleFilter
-          ? `%${params.titleFilter}%`
-          : undefined,
-        $lastCreatedAt: params.cursor?.lastCreatedAt,
-        $lastId: params.cursor?.lastId,
-      },
-    ),
+        ...(params.sourceSha256 && {
+          $sourceSha256: Buffer.from(params.sourceSha256, "hex"),
+        }),
+        ...(params.titleFilter && {
+          $titleFilter: `%${params.titleFilter}%`,
+        }),
+        ...(params.cursor && {
+          $lastCreatedAt: params.cursor.lastCreatedAt,
+          $lastId: params.cursor.lastId,
+        }),
+      }),
   );

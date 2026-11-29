@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import type { PubSub } from "@graphql-yoga/subscription";
 import { map, filter, pipe } from "@graphql-yoga/subscription";
 import type { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store";
-import type { Database } from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import * as db from "./notes-db";
 import * as noteImport from "./note-import";
 import * as auth from "./auth";
@@ -13,7 +13,7 @@ export const NoteModel = db.NoteModel;
 
 export type NoteSearchMatchType = db.NoteSearchMatchType;
 
-type DatabaseDependency = { db: Database };
+type DatabaseDependency = { db: DatabaseSync };
 type NotesUpdatesDependency = { pubSub: PubSub<NotesPubSubConfig> };
 type ReadDependencies = DatabaseDependency & auth.SessionDependency;
 type WriteDependencies = ReadDependencies & NotesUpdatesDependency;
@@ -28,18 +28,18 @@ const applyNoteVisibility = (
   return note;
 };
 
-export const getNoteById = async (deps: ReadDependencies, id: string) => {
+export const getNoteById = (deps: ReadDependencies, id: string) => {
   auth.requireAuth(deps);
-  return applyNoteVisibility(deps, await db.getNoteById(deps, id));
+  return applyNoteVisibility(deps, db.getNoteById(deps, id));
 };
 
-export const getMaybeNoteById = async (deps: ReadDependencies, id: string) => {
+export const getMaybeNoteById = (deps: ReadDependencies, id: string) => {
   auth.requireAuth(deps);
-  const note = await db.getMaybeNoteById(deps, id);
+  const note = db.getMaybeNoteById(deps, id);
   return note ? applyNoteVisibility(deps, note) : null;
 };
 
-export const getPaginatedNotes = async (
+export const getPaginatedNotes = (
   deps: ReadDependencies,
   params: {
     /* amount of items to fetch */
@@ -67,12 +67,12 @@ const publishNotesUpdate = (
   payload: NotesUpdatesPayload,
 ) => deps.pubSub.publish("notesUpdates", payload);
 
-export const createNote = async (
+export const createNote = (
   deps: WriteDependencies,
   params: { title: string; content: string; isEntryPoint: boolean },
 ) => {
   auth.requireAdmin(deps);
-  const noteId = await db.updateOrInsertNote(deps, {
+  const noteId = db.updateOrInsertNote(deps, {
     id: randomUUID(),
     title: params.title,
     content: params.content,
@@ -80,7 +80,7 @@ export const createNote = async (
     sanitizedContent: markdownToPlainText(params.content),
     isEntryPoint: params.isEntryPoint,
   });
-  const note = await getNoteById(deps, noteId);
+  const note = getNoteById(deps, noteId);
   publishNotesUpdate(deps, {
     type: "NOTE_CREATED",
     noteId: note.id,
@@ -92,7 +92,7 @@ export const createNote = async (
 };
 
 /** Updates some fields of a note and returns the previous version. */
-const updateNote = async (
+const updateNote = (
   deps: ReadDependencies,
   id: string,
   update: Partial<
@@ -100,9 +100,9 @@ const updateNote = async (
   >,
 ) => {
   auth.requireAdmin(deps);
-  const note = await db.getNoteById(deps, id);
+  const note = db.getNoteById(deps, id);
   const content = update.content ?? note.content;
-  await db.updateOrInsertNote(deps, {
+  db.updateOrInsertNote(deps, {
     id,
     title: update.title ?? note.title,
     content,
@@ -113,11 +113,11 @@ const updateNote = async (
   return note;
 };
 
-export const updateNoteContent = async (
+export const updateNoteContent = (
   deps: ReadDependencies,
   params: { id: string; content: string },
 ) => {
-  await updateNote(deps, params.id, { content: params.content });
+  updateNote(deps, params.id, { content: params.content });
   return params.id;
 };
 
@@ -127,7 +127,7 @@ export const updateNoteAccess = async (
 ) => {
   auth.requireAdmin(deps);
   const access = db.NoteAccessTypeModel.parse(params.access);
-  const note = await updateNote(deps, params.id, { type: access });
+  const note = updateNote(deps, params.id, { type: access });
   if (note.type !== access) {
     publishNotesUpdate(deps, {
       type: "NOTE_CHANGE_ACCESS",
@@ -141,11 +141,11 @@ export const updateNoteAccess = async (
   return note.id;
 };
 
-export const updateNoteIsEntryPoint = async (
+export const updateNoteIsEntryPoint = (
   deps: WriteDependencies,
   params: { id: string; isEntryPoint: boolean },
 ) => {
-  const note = await updateNote(deps, params.id, {
+  const note = updateNote(deps, params.id, {
     isEntryPoint: params.isEntryPoint,
   });
   if (note.isEntryPoint !== params.isEntryPoint) {
@@ -160,11 +160,11 @@ export const updateNoteIsEntryPoint = async (
   return note.id;
 };
 
-export const updateNoteTitle = async (
+export const updateNoteTitle = (
   deps: WriteDependencies,
   params: { id: string; title: string },
 ) => {
-  const note = await updateNote(deps, params.id, { title: params.title });
+  const note = updateNote(deps, params.id, { title: params.title });
   if (note.title !== params.title) {
     publishNotesUpdate(deps, {
       type: "NOTE_CHANGE_TITLE",
@@ -177,9 +177,9 @@ export const updateNoteTitle = async (
   return note.id;
 };
 
-export const deleteNote = async (deps: WriteDependencies, noteId: string) => {
+export const deleteNote = (deps: WriteDependencies, noteId: string) => {
   auth.requireAdmin(deps);
-  const note = await db.getNoteById(deps, noteId);
+  const note = db.getNoteById(deps, noteId);
   publishNotesUpdate(deps, {
     type: "NOTE_DELETED",
     noteId: note.id,
@@ -190,10 +190,7 @@ export const deleteNote = async (deps: WriteDependencies, noteId: string) => {
   return db.deleteNote(deps, note.id);
 };
 
-export const findPublicNotes = async (
-  deps: ReadDependencies,
-  query: string,
-) => {
+export const findPublicNotes = (deps: ReadDependencies, query: string) => {
   auth.requireAuth(deps);
   return db.searchNotes(deps, query, deps.session.role === "user");
 };

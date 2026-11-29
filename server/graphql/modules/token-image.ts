@@ -156,11 +156,11 @@ export const queryFields = [
       sourceImageSha256: t.arg(t.String),
       titleFilter: t.arg(t.String),
     },
-    resolve: async (_, args, context) => {
+    resolve: (_, args, context) => {
       const cursor = tokenImagesCursor.decode(args.after);
       const first = Relay.decodeFirst(50)(args.first);
       return Relay.buildConnectionObject({
-        listData: await lib.getPaginatedTokenImages(context, {
+        listData: lib.getPaginatedTokenImages(context, {
           first: first + 1,
           cursor,
           sourceSha256: args.sourceImageSha256 ?? null,

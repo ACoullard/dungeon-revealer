@@ -1,7 +1,7 @@
-import * as sqlite from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 
-export const migrate = async (deps: { db: sqlite.Database }) => {
-  await deps.db.exec(/* SQL */ `
+export const migrate = (deps: { db: DatabaseSync }) => {
+  deps.db.exec(/* SQL */ `
     BEGIN;
     PRAGMA "user_version" = 4;
     CREATE TABLE "tokenImages" (

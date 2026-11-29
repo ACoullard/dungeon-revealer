@@ -31,32 +31,27 @@ export default ({
   });
 
   router.get("/images/:id", (req, res) => {
-    fileStorage
-      .resolvePath(req.params.id)
-      .then((result) => {
-        if (result.error) {
-          res.status(404).send("404 - Not found.");
-          return;
-        }
-        res.sendFile(result.data.filePath);
-      })
-      .catch(handleUnexpectedError(res));
+    try {
+      const result = fileStorage.resolvePath(req.params.id);
+      if (result.error) {
+        res.status(404).send("404 - Not found.");
+        return;
+      }
+      res.sendFile(result.data.filePath);
+    } catch (error) {
+      handleUnexpectedError(res)(error);
+    }
   });
 
   router.patch("/images/:id", roleMiddleware.dm, (req, res) => {
     const id = routeParam(req, "id");
 
-    fileStorage
-      .updateById(id, req.body)
-      .then((record) => {
-        res.json({
-          error: null,
-          data: {
-            image: record,
-          },
-        });
-      })
-      .catch(handleUnexpectedError(res));
+    try {
+      const record = fileStorage.updateById(id, req.body);
+      res.json({ error: null, data: { image: record } });
+    } catch (error) {
+      handleUnexpectedError(res)(error);
+    }
   });
 
   router.delete("/images/:id", roleMiddleware.dm, (req, res) => {
@@ -83,17 +78,11 @@ export default ({
       offset = 0;
     }
 
-    fileStorage
-      .list(offset)
-      .then((list) => {
-        res.json({
-          error: null,
-          data: {
-            list,
-          },
-        });
-      })
-      .catch(handleUnexpectedError(res));
+    try {
+      res.json({ error: null, data: { list: fileStorage.list(offset) } });
+    } catch (error) {
+      handleUnexpectedError(res)(error);
+    }
   });
 
   return { router };

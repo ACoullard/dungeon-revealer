@@ -7,7 +7,7 @@ import type { TokenImageUploadRegister } from "../token-image-lib";
 import type { MapImageUploadRegister, MapPubSubConfig } from "../map-lib";
 import type { NotesPubSubConfig } from "../notes-lib";
 import type { SocketSessionRecord } from "../socket-session-store";
-import type { Database } from "sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import type { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store";
 import type { SplashImageState } from "../splash-image-state";
 import type { Maps } from "../maps";
@@ -21,7 +21,7 @@ export type PubSubConfig = MapPubSubConfig &
 export type GraphQLContextType = {
   chat: ReturnType<typeof createChat>;
   user: ReturnType<typeof createUser>;
-  db: Database;
+  db: DatabaseSync;
   session: SocketSessionRecord;
   liveQueryStore: InMemoryLiveQueryStore;
   splashImageState: SplashImageState;

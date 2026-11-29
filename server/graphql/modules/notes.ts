@@ -225,11 +225,11 @@ export const queryFields = [
       after: t.arg(t.String),
       filter: t.arg(GraphQLNotesFilterEnum),
     },
-    resolve: async (_, args, context) => {
+    resolve: (_, args, context) => {
       const cursor = notesConnectionCursor.decode(args.after);
       const first = Relay.decodeFirst(50, 10)(args.first);
       return Relay.buildConnectionObject({
-        listData: await notes.getPaginatedNotes(context, {
+        listData: notes.getPaginatedNotes(context, {
           first: first + 1,
           onlyEntryPoints: args.filter === "entrypoint",
           cursor,
@@ -247,8 +247,8 @@ export const queryFields = [
       after: t.arg(t.String),
       query: t.arg(t.String),
     },
-    resolve: async (_, args, context) => ({
-      edges: await notes.findPublicNotes(context, args.query || ""),
+    resolve: (_, args, context) => ({
+      edges: notes.findPublicNotes(context, args.query || ""),
     }),
   }),
   t.field({
@@ -369,8 +369,8 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteCreateInput)),
     },
-    resolve: async (_, { input }, context) => ({
-      note: await notes.createNote(context, input),
+    resolve: (_, { input }, context) => ({
+      note: notes.createNote(context, input),
     }),
   }),
   t.field({
@@ -379,9 +379,9 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteDeleteInputType)),
     },
-    resolve: async (_, { input }, context) => ({
+    resolve: (_, { input }, context) => ({
       deletedNoteId: encodeNoteId(
-        await notes.deleteNote(context, decodeNoteId(input.noteId)),
+        notes.deleteNote(context, decodeNoteId(input.noteId)),
       ),
     }),
   }),
@@ -391,10 +391,10 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteUpdateContentInputType)),
     },
-    resolve: async (_, { input }, context) => ({
-      note: await notes.getNoteById(
+    resolve: (_, { input }, context) => ({
+      note: notes.getNoteById(
         context,
-        await notes.updateNoteContent(context, {
+        notes.updateNoteContent(context, {
           ...input,
           id: decodeNoteId(input.id),
         }),
@@ -407,10 +407,10 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteUpdateTitleInputType)),
     },
-    resolve: async (_, { input }, context) => ({
-      note: await notes.getNoteById(
+    resolve: (_, { input }, context) => ({
+      note: notes.getNoteById(
         context,
-        await notes.updateNoteTitle(context, {
+        notes.updateNoteTitle(context, {
           ...input,
           id: decodeNoteId(input.id),
         }),
@@ -424,7 +424,7 @@ export const mutationFields = [
       input: t.arg(t.NonNullInput(GraphQLNoteUpdateAccessInputType)),
     },
     resolve: async (_, { input }, context) => ({
-      note: await notes.getNoteById(
+      note: notes.getNoteById(
         context,
         await notes.updateNoteAccess(context, {
           ...input,
@@ -439,10 +439,10 @@ export const mutationFields = [
     args: {
       input: t.arg(t.NonNullInput(GraphQLNoteUpdateIsEntryPointInputType)),
     },
-    resolve: async (_, { input }, context) => ({
-      note: await notes.getNoteById(
+    resolve: (_, { input }, context) => ({
+      note: notes.getNoteById(
         context,
-        await notes.updateNoteIsEntryPoint(context, {
+        notes.updateNoteIsEntryPoint(context, {
           ...input,
           id: decodeNoteId(input.id),
         }),
@@ -494,10 +494,10 @@ const GraphQLNotesUpdatesType = t.objectType<{
       name: "addedNode",
       type: GraphQLNotesConnectionEdgeInsertionUpdateType,
       description: "A node that was added to the connection.",
-      resolve: async (obj, _, context) => {
+      resolve: (obj, _, context) => {
         if (!obj.addedNodeId) return null;
-        const note = await notes.getNoteById(context, obj.addedNodeId);
-        const [previousNote] = await notes.getPaginatedNotes(context, {
+        const note = notes.getNoteById(context, obj.addedNodeId);
+        const [previousNote] = notes.getPaginatedNotes(context, {
           first: 10,
           onlyEntryPoints: obj.mode === "entrypoint",
           cursor: { lastCreatedAt: note.createdAt, lastId: note.id },

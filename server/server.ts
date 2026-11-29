@@ -30,7 +30,7 @@ type ErrorWithStatus = Error & { status: number };
 export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
   fs.mkdirpSync(env.DATA_DIRECTORY);
 
-  const db = await initialize({
+  const db = initialize({
     dataPath: env.DATA_DIRECTORY,
     databasePath: path.join(env.DATA_DIRECTORY, `db.sqlite`),
   });
