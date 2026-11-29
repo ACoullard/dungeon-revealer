@@ -1,7 +1,7 @@
 import express from "express";
 import * as path from "path";
 import type { EventEmitter } from "events";
-import type { MapEntity, Maps } from "../maps";
+import type { Maps } from "../maps";
 import type { Settings } from "../settings";
 import { resolveTilePath } from "../map-tiles";
 import {
@@ -114,19 +114,6 @@ export default ({
     return res.sendFile(path.join(maps.getBasePath(map), map.fogLivePath));
   });
 
-  router.post("/map/:id/map", roleMiddleware.dm, (req, res) => {
-    receiveFileUpload(req)
-      .then(async (upload) => {
-        if (upload === null) return respondNoFileSent(res);
-        const map = await maps.updateMapImage(routeParam(req, "id"), {
-          filePath: upload.filePath,
-          fileExtension: upload.fileExtension,
-        });
-        res.status(200).json({ error: null, data: map });
-      })
-      .catch(handleUnexpectedError(res));
-  });
-
   router.post("/map/:id/fog", roleMiddleware.dm, (req, res) => {
     receiveFileUpload(req)
       .then(async (upload) => {
@@ -175,45 +162,6 @@ export default ({
     return res.status(200).json({
       data: map,
     });
-  });
-
-  router.patch("/map/:id", roleMiddleware.dm, (req, res) => {
-    const map = maps.get(routeParam(req, "id"));
-    if (!map) {
-      return respondMapDoesNotExist(res, routeParam(req, "id"));
-    }
-    const updates: Partial<MapEntity> & { gridColor?: string } = {};
-
-    if (req.body.title) {
-      updates.title = req.body.title;
-    }
-    if (req.body.grid) {
-      updates.grid = req.body.grid;
-      updates.showGrid = true;
-    }
-    if (Object.prototype.hasOwnProperty.call(req.body, "showGrid")) {
-      updates.showGrid = req.body.showGrid;
-    }
-    if (Object.prototype.hasOwnProperty.call(req.body, "showGridToPlayers")) {
-      updates.showGridToPlayers = req.body.showGridToPlayers;
-    }
-    if (Object.prototype.hasOwnProperty.call(req.body, "gridColor")) {
-      updates.gridColor = req.body.gridColor;
-    }
-
-    (Object.keys(updates).length > 0
-      ? maps.updateMapSettings(map.id, updates)
-      : Promise.resolve(map)
-    )
-      .then((map) => {
-        res.json({
-          error: null,
-          data: {
-            map,
-          },
-        });
-      })
-      .catch(handleUnexpectedError(res));
   });
 
   router.patch("/map/:id/token/:tokenId", roleMiddleware.pc, (req, res) => {

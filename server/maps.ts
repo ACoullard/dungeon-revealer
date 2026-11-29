@@ -336,35 +336,6 @@ export class Maps {
     });
   }
 
-  async updateMapImage(
-    id: string,
-    {
-      filePath,
-      fileExtension,
-    }: { filePath: string; fileExtension: string | null },
-  ) {
-    return await this._processTask<MapEntity>(`map:${id}`, async () => {
-      const map = this._maps.find((map) => map.id === id);
-      if (!map) {
-        throw new Error(`Map with id "${id}" not found.`);
-      }
-      await this._tiles.discard(map.id, this._buildMapFolderPath(map.id));
-      if (map.mapPath) {
-        await fs.remove(
-          path.join(this._buildMapFolderPath(map.id), map.mapPath),
-        );
-      }
-
-      const fileName = `map${fileExtension ? `.${fileExtension}` : ``}`;
-      const destination = path.join(this._buildMapFolderPath(map.id), fileName);
-      await fs.move(filePath, destination);
-
-      const result = await this._updateMapSettings(map, { mapPath: fileName });
-      void this.getMapImage(result);
-      return result;
-    });
-  }
-
   async addTokens(
     mapId: string,
     tokens: Array<{

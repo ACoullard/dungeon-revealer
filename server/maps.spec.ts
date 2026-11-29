@@ -27,9 +27,9 @@ const createMaps = (onTilesReady: (mapId: string) => void = () => {}) =>
   });
 
 /** Copies a file to a temporary location, since storing moves the file. */
-const stageUpload = (extension: string, source = uploadImage) => {
-  const filePath = path.join(dataDirectory, `upload.${extension}`);
-  fs.copyFileSync(source, filePath);
+const stageUpload = () => {
+  const filePath = path.join(dataDirectory, "upload.png");
+  fs.copyFileSync(uploadImage, filePath);
   return filePath;
 };
 
@@ -69,7 +69,7 @@ describe("Maps", () => {
     const maps = createMaps();
     const map = await maps.createMap({
       title: "New map",
-      filePath: stageUpload("png"),
+      filePath: stageUpload(),
       fileExtension: "png",
     });
 
@@ -82,23 +82,8 @@ describe("Maps", () => {
     expect(createMaps().get(map.id)).toMatchObject({ title: "New map" });
   });
 
-  it("replaces the map image and removes the previous one", async () => {
-    const maps = createMaps();
-    const folder = path.join(dataDirectory, "maps", mapA);
-    expect(fs.existsSync(path.join(folder, "map.png"))).toBe(true);
-
-    const map = await maps.updateMapImage(mapA, {
-      filePath: stageUpload("jpg"),
-      fileExtension: "jpg",
-    });
-
-    expect(map.mapPath).toBe("map.jpg");
-    expect(fs.existsSync(path.join(folder, "map.jpg"))).toBe(true);
-    expect(fs.existsSync(path.join(folder, "map.png"))).toBe(false);
-  });
-
-  it("generates tiles for map images and replaces them with the image", async () => {
-    let tilesReady = Promise.withResolvers<string>();
+  it("generates tiles for map images", async () => {
+    const tilesReady = Promise.withResolvers<string>();
     const maps = createMaps((mapId) => tilesReady.resolve(mapId));
     const folder = path.join(dataDirectory, "maps", mapA);
 
@@ -128,30 +113,6 @@ describe("Maps", () => {
     expect(
       fs.existsSync(path.join(tileFolder, "image_files", "0", "1_0.webp")),
     ).toBe(false);
-
-    tilesReady = Promise.withResolvers<string>();
-    await maps.updateMapImage(mapA, {
-      filePath: stageUpload(
-        "png",
-        path.join(
-          __dirname,
-          "..",
-          "e2e",
-          "fixtures",
-          "assets",
-          "map-small-2048.png",
-        ),
-      ),
-      fileExtension: "png",
-    });
-    expect(fs.existsSync(tileFolder)).toBe(false);
-    await tilesReady.promise;
-    const replaced = await maps.getMapImage(maps.get(mapA)!);
-    expect(replaced).toMatchObject({ width: 2048, height: 2048 });
-    expect(replaced?.version).not.toBe(original!.version);
-    expect(fs.readdirSync(path.join(folder, "tiles"))).toEqual([
-      replaced!.version,
-    ]);
   });
 
   it("reuses tiles generated earlier", async () => {
