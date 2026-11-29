@@ -2,6 +2,7 @@
  * Captures each screen for visual review (`npm run test:screens`). Nothing is asserted
  * beyond reaching the screen. Output: `.screens/<SCREENS_LABEL or "current">/<name>.png`.
  */
+import * as fs from "fs";
 import * as path from "path";
 import { expect, Page, test } from "@playwright/test";
 import { PROTECTED_SERVER_URL } from "./support/servers";
@@ -15,6 +16,7 @@ import {
 import {
   clickOnMap,
   dropFileForImport,
+  imageToScreen,
   openDmMap,
   openPlayerMap,
   selectDmTool,
@@ -105,6 +107,24 @@ test.describe("dm", () => {
     await page.getByRole("button", { name: "Start Import" }).click();
     await page.getByRole("button", { name: "Show logs" }).click();
     await capture(page, "dm-import-notes");
+  });
+
+  test("token image cropper", async ({ page }) => {
+    const [clientX, clientY] = await imageToScreen(page, mapA, emptyMapPoint);
+    const dataTransfer = await page.evaluateHandle((base64) => {
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(
+        new File([bytes], "portrait.png", { type: "image/png" }),
+      );
+      return dataTransfer;
+    }, fs.readFileSync(uploadMapImage.filePath).toString("base64"));
+    await page
+      .locator("canvas")
+      .first()
+      .dispatchEvent("drop", { dataTransfer, clientX, clientY });
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await capture(page, "dm-token-image-cropper");
   });
 
   test("notes", async ({ page }) => {

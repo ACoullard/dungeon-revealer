@@ -135,11 +135,6 @@
       "count": 2
     }
   },
-  "src/dm-area/token-image-cropper.tsx": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    }
-  },
   "src/dm-area/token-info-aside/index.tsx": {
     "@typescript-eslint/no-empty-object-type": {
       "count": 1

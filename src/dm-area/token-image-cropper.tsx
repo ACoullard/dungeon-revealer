@@ -1,27 +1,22 @@
 import * as React from "react";
 import type { Area } from "react-easy-crop/types";
+import type CropperType from "react-easy-crop";
 import useMeasure from "react-use-measure";
-import {
-  Button,
-  FormControl,
-  Slider,
-  SliderFilledTrack,
-  SliderThumb,
-  SliderTrack,
-  Stack,
-  Text,
-  FormLabel,
-  Input,
-  Image,
-  Grid,
-  GridItem,
-  Heading,
-} from "@chakra-ui/react";
 import { graphql, useLazyLoadQuery } from "react-relay";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import { loadImage } from "../util";
 import { tokenImageCropper_TokenLibraryImagesQuery } from "./__generated__/tokenImageCropper_TokenLibraryImagesQuery.graphql";
-import { useWindowDimensions } from "../hooks/use-window-dimensions";
-import type CropperType from "react-easy-crop";
 
 const TokenLibraryImagesQuery = graphql`
   query tokenImageCropper_TokenLibraryImagesQuery($sourceImageSha256: String!) {
@@ -36,6 +31,32 @@ const TokenLibraryImagesQuery = graphql`
     }
   }
 `;
+
+type CropSize = {
+  width: number;
+  height: number;
+  minZoom: number;
+  maxZoom: number;
+};
+
+/** A square crop that fits the container, with zoom limits relative to the image. */
+const computeCropSize = (
+  image: { width: number; height: number },
+  bounds: { width: number; height: number },
+): CropSize => {
+  const minBoundSide = Math.min(bounds.width - 30, bounds.height - 30);
+  const sideLength = Math.min(
+    minBoundSide,
+    image.width > image.height ? image.height : image.width,
+  );
+  return {
+    width: sideLength,
+    height: sideLength,
+    minZoom:
+      sideLength / (image.width > image.height ? image.height : image.width),
+    maxZoom: (image.width * 4) / sideLength,
+  };
+};
 
 export const TokenImageCropper = (props: {
   imageUrl: string;
@@ -68,268 +89,162 @@ export const TokenImageCropper = (props: {
       { sourceImageSha256: props.sourceImageHash },
     );
 
-  const windowDimensions = useWindowDimensions();
   const [imageDimensions, setImageDimensions] = React.useState<{
     width: number;
     height: number;
   } | null>(null);
-
   const [ref, bounds] = useMeasure();
   const cropperRef = React.useRef<CropperType | null>();
 
-  const [cropSize, setCropSize] = React.useState<null | {
-    width: number;
-    height: number;
-    minZoom: number;
-    maxZoom: number;
-  }>(null);
+  const cropSize = React.useMemo(() => {
+    const image = cropperRef.current?.imageRef;
+    if (!imageDimensions || !image || bounds.height === 0) {
+      return null;
+    }
+    return computeCropSize(
+      { width: image.width, height: image.height },
+      bounds,
+    );
+  }, [imageDimensions, bounds]);
 
   React.useEffect(() => {
-    if (!cropperRef.current?.imageRef || bounds.height === 0) {
-      return;
+    if (cropSize) {
+      setZoom((zoom) =>
+        Math.min(Math.max(zoom, cropSize.minZoom), cropSize.maxZoom),
+      );
     }
+  }, [cropSize]);
 
-    const imageDimensions = {
-      width: cropperRef.current.imageRef.width,
-      height: cropperRef.current.imageRef.height,
-    };
-
-    const ratio = imageDimensions.width / imageDimensions.height;
-    const width = imageDimensions.width;
-    const height = imageDimensions.height;
-
-    const minBoundSide = Math.min(bounds.width - 30, bounds.height - 30);
-
-    let sideLength = Math.min(minBoundSide, width);
-
-    let minZoom = sideLength / imageDimensions.width;
-
-    if (ratio > 1) {
-      sideLength = Math.min(minBoundSide, height);
-      minZoom = sideLength / imageDimensions.height;
-    }
-
-    const maxZoom = (imageDimensions.width * 4) / sideLength;
-    setCropSize({ height: sideLength, width: sideLength, minZoom, maxZoom });
-    setZoom((zoom) => {
-      if (zoom < minZoom) {
-        return minZoom;
-      }
-      if (zoom > maxZoom) {
-        return maxZoom;
-      }
-      return zoom;
-    });
-  }, [windowDimensions, imageDimensions, bounds]);
+  const existingImages = tokenImages?.edges ?? [];
 
   return (
-    <>
-      <Grid
-        position="absolute"
-        h="100vh"
-        width="100%"
-        templateRows="repeat(4, 1fr)"
-        templateColumns="repeat(5, 1fr)"
-        gap={4}
-        zIndex={1}
-        padding={4}
-      >
-        <GridItem
-          rowSpan={{ base: 1, xl: 4 }}
-          colSpan={{ base: 5, xl: 1 }}
-          display="flex"
-          alignItems="center"
-        >
-          {tokenImages?.edges.length ? (
-            <Stack
-              spacing={2}
-              padding={3}
-              borderRadius={3}
-              background="white"
-              maxHeight={500}
-              zIndex={10}
-              width="100%"
-              maxWidth={{ base: undefined, xl: "300px" }}
-            >
-              <Heading size="xs">Token Images from this Source</Heading>
-              <Stack direction={{ base: "row", xl: "column" }}>
-                {tokenImages.edges.map((edge) => (
-                  <Grid
-                    templateRows="repeat(3, 1fr)"
-                    templateColumns="repeat(5, 1fr)"
-                    gap={2}
-                    height={75}
-                  >
-                    <GridItem colSpan={2} rowSpan={3}>
-                      <Image
-                        src={edge.node.url}
-                        key={edge.node.id}
-                        height={75}
-                        width={75}
-                      />
-                    </GridItem>
-                    <GridItem colSpan={3} rowSpan={1}>
-                      <Text
-                        paddingTop={3}
-                        width="100%"
-                        backgroundColor="white"
-                        fontSize="xs"
-                        maxWidth={100}
-                        whiteSpace="nowrap"
-                        textOverflow="ellipsis"
-                        overflow="hidden"
-                      >
-                        {edge.node.title}
-                      </Text>
-                    </GridItem>
-                    <GridItem colSpan={3} rowSpan={2}>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          props.onConfirm({
-                            type: "TokenImage",
-                            tokenImageId: edge.node.id,
-                          });
-                        }}
-                      >
-                        Use this image.
-                      </Button>
-                    </GridItem>
-                  </Grid>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          props.onClose();
+        }
+      }}
+    >
+      <DialogContent className="flex h-[90vh] w-[95vw] max-w-6xl flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl md:flex-row">
+        <div ref={ref} className="relative min-h-64 flex-1 bg-neutral-900">
+          <React.Suspense fallback={null}>
+            <Cropper
+              // @ts-expect-error: react-easy-crop's class type has no ref in its props.
+              ref={cropperRef}
+              image={props.imageUrl}
+              crop={crop}
+              rotation={rotation}
+              minZoom={cropSize?.minZoom ?? 1}
+              maxZoom={cropSize?.maxZoom ?? 1}
+              zoom={zoom}
+              onRotationChange={setRotation}
+              onCropChange={setCrop}
+              onCropComplete={(_: Area, croppedAreaPixels: Area) => {
+                setCroppedAreaPixels(croppedAreaPixels);
+              }}
+              onZoomChange={setZoom}
+              onMediaLoaded={(size: { width: number; height: number }) => {
+                setImageDimensions(size);
+              }}
+              cropSize={cropSize ?? undefined}
+            />
+          </React.Suspense>
+        </div>
+        <div className="flex w-full flex-col gap-5 overflow-y-auto border-l p-6 md:w-80">
+          <DialogHeader>
+            <DialogTitle>Token Image</DialogTitle>
+            <DialogDescription>
+              Choose the square part of the image to use for the token.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <Label htmlFor="token-image-zoom">Zoom</Label>
+            <Slider
+              id="token-image-zoom"
+              min={cropSize?.minZoom ?? 1}
+              max={cropSize?.maxZoom ?? 1}
+              step={0.01}
+              value={[zoom]}
+              onValueChange={([zoom]) => setZoom(zoom)}
+            />
+          </div>
+          <div className="flex flex-col gap-3">
+            <Label htmlFor="token-image-rotation">Rotation</Label>
+            <Slider
+              id="token-image-rotation"
+              min={0}
+              max={360}
+              step={1}
+              value={[rotation]}
+              onValueChange={([rotation]) => setRotation(rotation)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="token-image-title">Title</Label>
+            <Input
+              id="token-image-title"
+              value={title}
+              onChange={(ev) => setTitle(ev.target.value)}
+            />
+          </div>
+          {existingImages.length ? (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-sm font-medium">
+                Token images from this source
+              </h3>
+              <ul className="flex flex-col gap-2">
+                {existingImages.map((edge) => (
+                  <li key={edge.node.id} className="flex items-center gap-3">
+                    <img
+                      src={edge.node.url}
+                      alt=""
+                      className="size-12 shrink-0 rounded-full border object-cover"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {edge.node.title}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        props.onConfirm({
+                          type: "TokenImage",
+                          tokenImageId: edge.node.id,
+                        });
+                      }}
+                    >
+                      Use
+                    </Button>
+                  </li>
                 ))}
-              </Stack>
-            </Stack>
+              </ul>
+            </section>
           ) : null}
-        </GridItem>
-        <GridItem
-          colSpan={{ base: 5, xl: 4 }}
-          rowSpan={{ base: 3, xl: 3 }}
-          ref={ref}
-          position="relative"
-        >
-          <Cropper
-            // @ts-ignore
-            ref={cropperRef}
-            image={props.imageUrl}
-            crop={crop}
-            rotation={rotation}
-            minZoom={cropSize?.minZoom ?? 1}
-            maxZoom={cropSize?.maxZoom ?? 1}
-            zoom={zoom}
-            onRotationChange={(rotation) => {
-              setRotation(rotation);
-            }}
-            onCropChange={setCrop}
-            onCropComplete={(_, croppedAreaPixels) => {
-              setCroppedAreaPixels(croppedAreaPixels);
-            }}
-            onZoomChange={setZoom}
-            onMediaLoaded={({ width, height }) => {
-              setImageDimensions({ width, height });
-            }}
-            cropSize={cropSize ?? undefined}
-            style={{
-              containerStyle: {
-                height: bounds.height,
-                width: bounds.width,
-                overflow: "visible",
-              },
-            }}
-          />
-        </GridItem>
-        <GridItem
-          colSpan={{ base: 5, xl: 4 }}
-          rowSpan={{ base: 2, xl: 1 }}
-          display="flex"
-          justifyContent="center"
-        >
-          <Stack
-            background="white"
-            padding={5}
-            borderRadius={3}
-            maxWidth={600}
-            spacing={4}
-            zIndex={100}
-            height="fit-content"
-            alignSelf="flex-end"
-          >
-            <Text fontSize="small">
-              Please select a rectangular part from the image that will be used
-              as the token image.
-            </Text>
-            <FormControl id="slider">
-              <FormLabel fontSize="small">Zoom</FormLabel>
-              <Slider
-                aria-label="slider-zoom"
-                min={cropSize?.minZoom}
-                max={cropSize?.maxZoom}
-                step={0.01}
-                value={zoom}
-                onChange={(zoom) => setZoom(zoom)}
-                size="sm"
-              >
-                <SliderTrack>
-                  <SliderFilledTrack />
-                </SliderTrack>
-                <SliderThumb />
-              </Slider>
-            </FormControl>
-            <FormControl id="rotation">
-              <FormLabel fontSize="small">Rotation</FormLabel>
-              <Slider
-                aria-label="slider-rotation"
-                min={0}
-                max={360}
-                step={0.01}
-                value={rotation}
-                onChange={(rotation) => setRotation(rotation)}
-                size="sm"
-              >
-                <SliderTrack>
-                  <SliderFilledTrack />
-                </SliderTrack>
-                <SliderThumb />
-              </Slider>
-            </FormControl>
-            <FormControl id="token-title">
-              <FormLabel fontSize="small">Title</FormLabel>
-              <Input
-                value={title}
-                onChange={(ev) => setTitle(ev.target.value)}
-                size="sm"
-              />
-            </FormControl>
-            <Stack
-              spacing={4}
-              direction="row"
-              align="center"
-              alignSelf="flex-end"
+          <DialogFooter className="mt-auto">
+            <Button variant="outline" onClick={props.onClose}>
+              Cancel
+            </Button>
+            <Button
+              disabled={croppedAreaPixels === null}
+              onClick={async () => {
+                if (!croppedAreaPixels) {
+                  return;
+                }
+                const file = await cropImage(
+                  props.imageUrl,
+                  croppedAreaPixels,
+                  rotation,
+                );
+                props.onConfirm({ type: "File", file, title });
+              }}
             >
-              <Button onClick={props.onClose} variant="ghost">
-                Abort
-              </Button>
-              <Button
-                colorScheme="teal"
-                isDisabled={croppedAreaPixels === null}
-                onClick={async () => {
-                  if (!croppedAreaPixels) {
-                    return;
-                  }
-                  const file = await cropImage(
-                    props.imageUrl,
-                    croppedAreaPixels,
-                    rotation,
-                  );
-                  props.onConfirm({ type: "File", file, title });
-                }}
-              >
-                Confirm
-              </Button>
-            </Stack>
-          </Stack>
-        </GridItem>
-      </Grid>
-    </>
+              Confirm
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 
