@@ -34,6 +34,9 @@ const prepareToken = (token: { [key: string]: unknown }) => {
   if (typeof token.notes !== "string") {
     token.notes = "";
   }
+  if (typeof token.monsterId !== "string") {
+    token.monsterId = null;
+  }
 
   return token;
 };
@@ -64,6 +67,8 @@ export type MapTokenEntity = {
   tokenImageId: string | null;
   /** Free text only the DM can see. */
   notes: string;
+  /** Uid of the linked compendium monster; only the DM can see it. */
+  monsterId: string | null;
 };
 
 const prepareGrid = (
@@ -119,12 +124,12 @@ export type MapEntity = {
   fogProgressRevision: string;
 };
 
-/** The map as players may see it: without hidden tokens and DM notes. */
+/** The map as players may see it: without hidden tokens and DM-only token fields. */
 export const toPlayerMap = (map: MapEntity): MapEntity => ({
   ...map,
   tokens: map.tokens
     .filter((token) => token.isVisibleForPlayers)
-    .map(({ notes: _notes, ...token }) => token),
+    .map(({ notes: _notes, monsterId: _monsterId, ...token }) => token),
 });
 
 export class Maps {
@@ -364,6 +369,7 @@ export class Maps {
       tokenImageId?: null | string;
       rotation?: number | null;
       notes?: string | null;
+      monsterId?: string | null;
     }>,
   ) {
     return await this._processTask<{ tokens: Array<any> }>(
@@ -390,6 +396,7 @@ export class Maps {
             tokenImageId: props.tokenImageId ?? null,
             rotation: props.rotation ?? 0,
             notes: props.notes ?? "",
+            monsterId: props.monsterId ?? null,
           };
 
           newTokens.push(token);
@@ -426,6 +433,7 @@ export class Maps {
       tokenImageId,
       rotation,
       notes,
+      monsterId,
     }: {
       type?: string;
       x?: number;
@@ -448,6 +456,7 @@ export class Maps {
       tokenImageId?: null | string;
       rotation?: number;
       notes?: string;
+      monsterId?: string | null;
     },
   ) {
     return await this._processTask<{ map: MapEntity; token: unknown }>(
@@ -517,6 +526,9 @@ export class Maps {
         if (notes !== undefined) {
           token.notes = notes;
         }
+        if (monsterId !== undefined) {
+          token.monsterId = monsterId;
+        }
 
         const updatedMap = await this._updateMapSettings(map, {
           tokens: map.tokens,
@@ -539,6 +551,9 @@ export class Maps {
       isMovableByPlayers: boolean | undefined;
       tokenImageId: string | null | undefined;
       rotation: number | undefined;
+      label: string | undefined;
+      radius: number | undefined;
+      monsterId: string | null | undefined;
     },
   ) {
     return await this._processTask(`map:${mapId}`, async () => {
@@ -574,6 +589,15 @@ export class Maps {
         }
         if (props.rotation !== undefined) {
           token.rotation = props.rotation;
+        }
+        if (props.label !== undefined) {
+          token.label = props.label;
+        }
+        if (props.radius !== undefined) {
+          token.radius = props.radius;
+        }
+        if (props.monsterId !== undefined) {
+          token.monsterId = props.monsterId;
         }
       }
 

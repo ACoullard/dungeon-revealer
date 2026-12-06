@@ -32,6 +32,7 @@ export type GraphQLContextType = {
   tokenImageUploadRegister: TokenImageUploadRegister;
   mapImageUploadRegister: MapImageUploadRegister;
   fileStoragePath: string;
+  compendiumPath: string;
   maps: Maps;
   settings: Settings;
 };

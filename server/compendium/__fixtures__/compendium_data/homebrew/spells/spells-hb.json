@@ -1,0 +1,10 @@
+{
+  "spell": [
+    {
+      "name": "Brute Force",
+      "source": "HB",
+      "level": 1,
+      "entries": ["You hit things harder."]
+    }
+  ]
+}

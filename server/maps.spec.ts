@@ -207,13 +207,63 @@ describe("Maps", () => {
   });
 });
 
+describe("Token monster links", () => {
+  it("default to no monster", () => {
+    expect(
+      createMaps()
+        .get(mapA)!
+        .tokens.every((token) => token.monsterId === null),
+    ).toBe(true);
+  });
+
+  it("are stored for single, added and several tokens", async () => {
+    const maps = createMaps();
+    await maps.updateToken(mapA, goblinToken, { monsterId: "goblin|mm" });
+    await maps.addTokens(mapA, [{ label: "Copy", monsterId: "orc|mm" }]);
+    await maps.updateManyTokens(mapA, new Set([hiddenToken]), {
+      color: undefined,
+      isVisibleForPlayers: undefined,
+      isMovableByPlayers: undefined,
+      tokenImageId: undefined,
+      rotation: undefined,
+      label: "Ogre",
+      radius: 45,
+      monsterId: "ogre|mm",
+    });
+    const tokens = createMaps().get(mapA)!.tokens;
+    const find = (id: string) => tokens.find((token) => token.id === id);
+    expect(find(goblinToken).monsterId).toBe("goblin|mm");
+    expect(tokens.find((token) => token.label === "Copy")?.monsterId).toBe(
+      "orc|mm",
+    );
+    expect(find(hiddenToken)).toMatchObject({
+      label: "Ogre",
+      radius: 45,
+      monsterId: "ogre|mm",
+    });
+  });
+
+  it("are removed from the player view of a map", async () => {
+    const maps = createMaps();
+    await maps.updateToken(mapA, goblinToken, { monsterId: "goblin|mm" });
+    expect(
+      toPlayerMap(maps.get(mapA)!).tokens.every(
+        (token) => !("monsterId" in token),
+      ),
+    ).toBe(true);
+  });
+});
+
 describe("MapToken.notes", () => {
   const queryTokenNotes = async (role: ViewerRole) => {
     const maps = createMaps();
-    await maps.updateToken(mapA, goblinToken, { notes: "HP 7/12" });
+    await maps.updateToken(mapA, goblinToken, {
+      notes: "HP 7/12",
+      monsterId: "goblin|mm",
+    });
     const result = await graphql({
       schema,
-      source: `{ activeMap { tokens { id notes } } }`,
+      source: `{ activeMap { tokens { id notes monsterId } } }`,
       contextValue: {
         session: { id: "test", role },
         maps,
@@ -223,17 +273,30 @@ describe("MapToken.notes", () => {
     expect(result.errors).toBeUndefined();
     const { tokens } = (
       result.data as {
-        activeMap: { tokens: Array<{ id: string; notes: string | null }> };
+        activeMap: {
+          tokens: Array<{
+            id: string;
+            notes: string | null;
+            monsterId: string | null;
+          }>;
+        };
       }
     ).activeMap;
-    return tokens.find((token) => token.id === goblinToken)?.notes;
+    const token = tokens.find((token) => token.id === goblinToken);
+    return { notes: token?.notes, monsterId: token?.monsterId };
   };
 
-  it("are visible to the DM", async () => {
-    expect(await queryTokenNotes("admin")).toBe("HP 7/12");
+  it("are visible to the DM, with the monster link", async () => {
+    expect(await queryTokenNotes("admin")).toEqual({
+      notes: "HP 7/12",
+      monsterId: "goblin|mm",
+    });
   });
 
-  it("are hidden from players", async () => {
-    expect(await queryTokenNotes("user")).toBe(null);
+  it("are hidden from players, with the monster link", async () => {
+    expect(await queryTokenNotes("user")).toEqual({
+      notes: null,
+      monsterId: null,
+    });
   });
 });

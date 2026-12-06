@@ -1,0 +1,10 @@
+{
+  "legendaryGroup": [
+    {
+      "name": "Brute Lair",
+      "source": "HB",
+      "lairActions": ["The brute's lair rumbles."],
+      "regionalEffects": ["Birds avoid the area."]
+    }
+  ]
+}

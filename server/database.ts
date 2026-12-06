@@ -5,6 +5,7 @@ import * as migration1 from "./migrations/1";
 import * as migration2 from "./migrations/2";
 import * as migration3 from "./migrations/3";
 import * as migration4 from "./migrations/4";
+import * as migration5 from "./migrations/5";
 
 const runMigrations = (
   db: DatabaseSync,
@@ -32,6 +33,10 @@ const runMigrations = (
     // falls through
     case 4: {
       migration4.migrate({ db });
+    }
+    // falls through
+    case 5: {
+      migration5.migrate({ db });
     }
   }
 };

@@ -9,6 +9,7 @@ import * as UserModule from "./modules/user";
 import * as NotesModule from "./modules/notes";
 import * as TokenImageModule from "./modules/token-image";
 import * as MapModule from "./modules/map";
+import * as CompendiumModule from "./modules/compendium";
 
 const nodeField = t.field({
   name: "node",
@@ -38,6 +39,7 @@ const Query = t.queryType({
     ...NotesModule.queryFields,
     ...TokenImageModule.queryFields,
     ...MapModule.queryFields,
+    ...CompendiumModule.queryFields,
     nodeField,
   ],
 });
@@ -59,6 +61,7 @@ const Mutation = t.mutationType({
     ...NotesModule.mutationFields,
     ...TokenImageModule.mutationFields,
     ...MapModule.mutationFields,
+    ...CompendiumModule.mutationFields,
   ],
 });
 

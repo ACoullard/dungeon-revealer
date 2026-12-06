@@ -169,6 +169,14 @@ type Query {
   Get a map by id.
   """
   map(id: ID!): Map
+  compendiumDatasets: [CompendiumDataset!]!
+  compendiumMonsters(
+    first: Int
+    after: String
+    filter: CompendiumMonsterFilter
+  ): CompendiumMonsterConnection!
+  compendiumMonster(uid: String!): CompendiumMonster
+  compendiumMonsterFilterOptions: CompendiumMonsterFilterOptions!
   node(id: ID!): Node
 }
 
@@ -385,6 +393,115 @@ type MapToken {
   Free text only visible to the DM. Is 'null' for players.
   """
   notes: String
+
+  """
+  Uid of the linked compendium monster. Is 'null' for players.
+  """
+  monsterId: String
+
+  """
+  The linked compendium monster, if it is imported. Is 'null' for players.
+  """
+  monster: CompendiumMonster
+}
+
+"""
+A resolved 5etools monster stat block.
+"""
+type CompendiumMonster {
+  id: ID!
+
+  """
+  The 5etools uid ('name|source', lower case) that tokens link to.
+  """
+  uid: String!
+  dataset: String!
+  name: String!
+  source: String!
+  cr: String
+  type: String
+  size: String
+  tokenUrl: String
+
+  """
+  The first artwork of the monster's fluff.
+  """
+  imageUrl: String
+
+  """
+  The resolved 5etools monster as JSON.
+  """
+  data: String!
+
+  """
+  The resolved 5etools monster fluff as JSON.
+  """
+  fluff: String
+
+  """
+  The resolved 5etools legendary group (lair actions, regional effects) as JSON.
+  """
+  legendaryGroup: String
+}
+
+"""
+A folder of 5etools-format data in the compendium directory, and its import status.
+"""
+type CompendiumDataset {
+  id: ID!
+  name: String!
+
+  """
+  False once the folder was removed after importing it.
+  """
+  folderExists: Boolean!
+
+  """
+  Milliseconds since epoch; null if never imported.
+  """
+  importedAt: Float
+  entityCount: Int!
+  monsterCount: Int!
+  warningCount: Int!
+
+  """
+  Problems found during the last import (capped).
+  """
+  warnings: [String!]!
+}
+
+type CompendiumMonsterConnection {
+  edges: [CompendiumMonsterEdge!]!
+  pageInfo: PageInfo!
+}
+
+type CompendiumMonsterEdge {
+  cursor: String!
+  node: CompendiumMonster!
+}
+
+input CompendiumMonsterFilter {
+  """
+  Substring of the monster name.
+  """
+  name: String
+  crMin: Float
+  crMax: Float
+
+  """
+  Creature type, e.g. 'humanoid'.
+  """
+  type: String
+
+  """
+  Source abbreviation, e.g. 'MM'.
+  """
+  source: String
+}
+
+type CompendiumMonsterFilterOptions {
+  types: [String!]!
+  sources: [String!]!
 }
 
 type Mutation {
@@ -448,6 +565,25 @@ type Mutation {
   Ping a point on the map.
   """
   mapPing(input: MapPingInput!): Boolean
+
+  """
+  Imports (or re-imports) a folder of the compendium directory, replacing its previous data.
+  """
+  compendiumDatasetImport(input: CompendiumDatasetInput!): CompendiumDataset!
+
+  """
+  Removes the imported data of a dataset; its folder is kept.
+  """
+  compendiumDatasetRemove(
+    input: CompendiumDatasetInput!
+  ): CompendiumDatasetRemoveResult!
+
+  """
+  Downloads the monster's token art into the token image library.
+  """
+  compendiumMonsterTokenImageCreate(
+    input: CompendiumMonsterTokenImageCreateInput!
+  ): TokenImage!
 }
 
 type LogInResult {
@@ -642,6 +778,21 @@ input MapTokenUpdateManyPropertiesInput {
   Rotation to be updated. Will not be updated if null is provided.
   """
   rotation: Float
+
+  """
+  Label to be updated. Will not be updated if null is provided.
+  """
+  label: String
+
+  """
+  Radius to be updated. Will not be updated if null is provided.
+  """
+  radius: Float
+
+  """
+  Uid of the compendium monster to link. Will be unlinked if null is provided.
+  """
+  monsterId: String
 }
 
 input MapTokenMoveManyInput {
@@ -691,6 +842,7 @@ input MapTokenAddManyTokenInput {
   isLocked: Boolean
   tokenImageId: ID
   notes: String
+  monsterId: String
 }
 
 type MapImageRequestUploadResult {
@@ -777,6 +929,26 @@ input MapPingInput {
   mapId: ID!
   x: Float!
   y: Float!
+}
+
+input CompendiumDatasetInput {
+  """
+  The folder name inside the compendium directory.
+  """
+  name: String!
+}
+
+type CompendiumDatasetRemoveResult {
+  removedDatasetId: ID!
+
+  """
+  The dataset, if its folder still exists.
+  """
+  dataset: CompendiumDataset
+}
+
+input CompendiumMonsterTokenImageCreateInput {
+  monsterUid: String!
 }
 
 type Subscription {

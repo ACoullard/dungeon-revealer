@@ -23,6 +23,9 @@ export const updateManyMapToken = async (
       isMovableByPlayers: boolean | undefined;
       tokenImageId: string | null | undefined;
       rotation: number | undefined;
+      label: string | undefined;
+      radius: number | undefined;
+      monsterId: string | null | undefined;
     };
   },
 ) => {
@@ -71,6 +74,7 @@ export const addManyMapToken = async (
       isMovableByPlayers?: boolean | null;
       tokenImageId?: null | string;
       notes?: null | string;
+      monsterId?: null | string;
     }>;
   },
 ) => {

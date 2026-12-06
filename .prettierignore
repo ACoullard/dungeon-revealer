@@ -11,3 +11,4 @@ e2e/fixtures/data
 test-results
 playwright-report
 .playwright-mcp
+server/compendium/__fixtures__/compendium_data/homebrew/broken.json

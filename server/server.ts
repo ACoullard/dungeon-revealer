@@ -20,6 +20,7 @@ import { EventEmitter } from "events";
 import type { getEnv } from "./env";
 import createGraphQLRouter from "./routes/graphql";
 import createNotesRouter from "./routes/notes";
+import { COMPENDIUM_DIRECTORY_NAME } from "./compendium/compendium-folder";
 import type {
   ErrorRequestHandler,
   RequestHandler,
@@ -215,6 +216,7 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
     roleMiddleware,
     db,
     fileStoragePath: path.join(env.DATA_DIRECTORY, "files"),
+    compendiumPath: path.join(env.DATA_DIRECTORY, COMPENDIUM_DIRECTORY_NAME),
     publicUrl: env.PUBLIC_URL,
     maps,
     settings,

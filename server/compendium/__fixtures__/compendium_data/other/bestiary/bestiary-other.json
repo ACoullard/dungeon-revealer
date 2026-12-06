@@ -1,0 +1,17 @@
+{
+  "monster": [
+    {
+      "name": "Test Brute",
+      "source": "HB",
+      "size": ["S"],
+      "cr": "1"
+    },
+    {
+      "name": "Other Creature",
+      "source": "OTH",
+      "size": ["T"],
+      "type": "beast",
+      "cr": "1/8"
+    }
+  ]
+}

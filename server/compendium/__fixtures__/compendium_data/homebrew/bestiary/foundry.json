@@ -1,0 +1,9 @@
+{
+  "monster": [
+    {
+      "name": "Test Brute",
+      "source": "HB",
+      "system": { "attributes": {} }
+    }
+  ]
+}

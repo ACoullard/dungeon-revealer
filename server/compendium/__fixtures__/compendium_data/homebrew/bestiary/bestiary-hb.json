@@ -1,0 +1,104 @@
+{
+  "_meta": {
+    "sources": [{ "json": "HB", "abbreviation": "HB", "full": "Test Homebrew" }]
+  },
+  "monster": [
+    {
+      "name": "Test Brute",
+      "source": "HB",
+      "page": 3,
+      "size": ["M"],
+      "type": { "type": "humanoid", "tags": ["tester"] },
+      "alignment": ["N", "E"],
+      "ac": [13],
+      "hp": { "average": 22, "formula": "4d8 + 4" },
+      "speed": { "walk": 30 },
+      "str": 16,
+      "dex": 12,
+      "con": 12,
+      "int": 10,
+      "wis": 10,
+      "cha": 8,
+      "skill": { "athletics": "+5" },
+      "passive": 10,
+      "languages": ["Common"],
+      "cr": "2",
+      "trait": [
+        { "name": "Sturdy", "entries": ["The brute can't be knocked prone."] },
+        { "name": "Loud", "entries": ["The brute shouts constantly."] }
+      ],
+      "action": [
+        {
+          "name": "Club",
+          "entries": [
+            "{@atk mw} {@hit 5} to hit, reach 5 ft., one target. {@h}6 ({@damage 1d6 + 3}) bludgeoning damage. The brute grins."
+          ]
+        }
+      ],
+      "spellcasting": [
+        {
+          "name": "Innate Spellcasting",
+          "headerEntries": ["The brute can innately cast:"],
+          "will": ["{@spell light}"],
+          "daily": { "1e": ["{@spell shield}", "{@spell thunderwave}"] },
+          "ability": "cha"
+        }
+      ],
+      "legendaryGroup": { "name": "Brute Lair", "source": "HB" },
+      "hasToken": true,
+      "hasFluff": true,
+      "hasFluffImages": true,
+      "srd": true
+    },
+    {
+      "name": "Test Brute Captain",
+      "source": "HB",
+      "_copy": {
+        "name": "Test Brute",
+        "source": "HB",
+        "_preserve": { "legendaryGroup": true },
+        "_mod": {
+          "*": {
+            "mode": "replaceTxt",
+            "replace": "the brute",
+            "with": "the captain",
+            "flags": "i"
+          },
+          "action": {
+            "mode": "appendArr",
+            "items": {
+              "name": "Command",
+              "entries": ["The captain shouts an order."]
+            }
+          },
+          "trait": { "mode": "removeArr", "names": "Loud" },
+          "_": [
+            { "mode": "addSkills", "skills": { "intimidation": 1 } },
+            {
+              "mode": "replaceSpells",
+              "will": [
+                { "replace": "{@spell light}", "with": "{@spell mage hand}" }
+              ]
+            }
+          ]
+        }
+      },
+      "cr": "3",
+      "hasToken": true
+    },
+    {
+      "name": "Giant Test Brute",
+      "source": "HB",
+      "_copy": {
+        "name": "Test Brute",
+        "source": "HB",
+        "_templates": [{ "name": "Giant", "source": "HB" }]
+      }
+    },
+    {
+      "name": "Orphan Copy",
+      "source": "HB",
+      "_copy": { "name": "Missing Base", "source": "HB" }
+    }
+  ]
+}

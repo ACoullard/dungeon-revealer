@@ -212,6 +212,7 @@ export default ({
         reference: req.body.reference,
         tokenImageId: req.body.tokenImageId,
         notes: req.body.notes,
+        monsterId: req.body.monsterId,
       };
     }
 

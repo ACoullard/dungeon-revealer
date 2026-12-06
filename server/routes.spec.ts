@@ -401,7 +401,13 @@ describe("authorization", () => {
     const moved = await app
       .patch(`/api/map/${mapA}/token/${goblinToken}`)
       .set(as("pc-secret"))
-      .send({ x: 5, y: 6, label: "Renamed by a player", notes: "By a player" });
+      .send({
+        x: 5,
+        y: 6,
+        label: "Renamed by a player",
+        notes: "By a player",
+        monsterId: "dragon|mm",
+      });
     expect(moved.status).toBe(200);
     expect(moved.body.data.map.tokens[0]).not.toHaveProperty("notes");
     const goblin = (
@@ -409,7 +415,13 @@ describe("authorization", () => {
     ).body.data.tokens.find(
       (token: { id: string }) => token.id === goblinToken,
     );
-    expect(goblin).toMatchObject({ x: 5, y: 6, label: "Goblin", notes: "" });
+    expect(goblin).toMatchObject({
+      x: 5,
+      y: 6,
+      label: "Goblin",
+      notes: "",
+      monsterId: null,
+    });
 
     const lockedToken = "f1d431b9-824c-45a2-83f0-32c6d89f210e";
     await app
@@ -434,12 +446,12 @@ describe("authorization", () => {
     ).toBe(404);
   });
 
-  it("shows players neither hidden tokens nor DM notes", async () => {
+  it("shows players neither hidden tokens nor DM notes and monster links", async () => {
     const app = request(server.httpServer);
     await app
       .patch(`/api/map/${mapA}/token/${goblinToken}`)
       .set(as("dm-secret"))
-      .send({ notes: "HP 7/12" })
+      .send({ notes: "HP 7/12", monsterId: "goblin|mm" })
       .expect(200);
     type Token = { id: string; notes?: string };
     const tokenIds = (tokens: Array<Token>) => tokens.map((token) => token.id);
@@ -456,13 +468,14 @@ describe("authorization", () => {
       expect(tokenIds(tokens)).toContain(goblinToken);
       expect(tokenIds(tokens)).not.toContain(hiddenToken);
       expect(tokens.some((token) => "notes" in token)).toBe(false);
+      expect(tokens.some((token) => "monsterId" in token)).toBe(false);
     }
 
     const dmActiveMap = (await app.get("/api/active-map").set(as("dm-secret")))
       .body.data.activeMap;
     expect(tokenIds(dmActiveMap.tokens)).toContain(hiddenToken);
     expect(
-      dmActiveMap.tokens.find((token: Token) => token.id === goblinToken).notes,
-    ).toBe("HP 7/12");
+      dmActiveMap.tokens.find((token: Token) => token.id === goblinToken),
+    ).toMatchObject({ notes: "HP 7/12", monsterId: "goblin|mm" });
   });
 });

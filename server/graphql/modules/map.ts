@@ -7,6 +7,8 @@ import type { MapImageInfo, TileManifest } from "../../map-tiles";
 import { decodeImageId, GraphQLTokenImageType } from "./token-image";
 import { getTokenImageById } from "../../token-image-lib";
 import { randomUUID } from "crypto";
+import { GraphQLCompendiumMonsterType } from "./compendium";
+import { getMonsterById } from "../../compendium/compendium-lib";
 
 const GraphQLMapTokenUpdateManyPropertiesInput = t.inputObjectType({
   name: "MapTokenUpdateManyPropertiesInput",
@@ -37,6 +39,21 @@ const GraphQLMapTokenUpdateManyPropertiesInput = t.inputObjectType({
       type: t.Float,
       description:
         "Rotation to be updated. Will not be updated if null is provided.",
+    },
+    label: {
+      type: t.String,
+      description:
+        "Label to be updated. Will not be updated if null is provided.",
+    },
+    radius: {
+      type: t.Float,
+      description:
+        "Radius to be updated. Will not be updated if null is provided.",
+    },
+    monsterId: {
+      type: t.String,
+      description:
+        "Uid of the compendium monster to link. Will be unlinked if null is provided.",
     },
   }),
 });
@@ -113,6 +130,7 @@ const GraphQLMapTokenAddManyTokenInput = t.inputObjectType({
     isLocked: t.arg(t.Boolean),
     tokenImageId: t.arg(t.ID),
     notes: t.arg(t.String),
+    monsterId: t.arg(t.String),
   }),
 });
 
@@ -311,6 +329,9 @@ export const mutationFields = [
           isMovableByPlayers: input.properties.isMovableByPlayers ?? undefined,
           tokenImageId: input.properties.tokenImageId,
           rotation: input.properties.rotation ?? undefined,
+          label: input.properties.label ?? undefined,
+          radius: input.properties.radius ?? undefined,
+          monsterId: input.properties.monsterId,
         },
       }),
   }),
@@ -502,6 +523,24 @@ const GraphQLMapTokenType = t.objectType<MapTokenEntity>({
       type: t.String,
       resolve: (source, _, context) =>
         context.session.role === "admin" ? source.notes : null,
+    }),
+    t.field({
+      name: "monsterId",
+      description:
+        "Uid of the linked compendium monster. Is 'null' for players.",
+      type: t.String,
+      resolve: (source, _, context) =>
+        context.session.role === "admin" ? source.monsterId : null,
+    }),
+    t.field({
+      name: "monster",
+      description:
+        "The linked compendium monster, if it is imported. Is 'null' for players.",
+      type: GraphQLCompendiumMonsterType,
+      resolve: (source, _, context) =>
+        context.session.role === "admin" && source.monsterId
+          ? getMonsterById(context, source.monsterId)
+          : null,
     }),
   ],
 });

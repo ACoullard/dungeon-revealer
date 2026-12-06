@@ -1,0 +1,22 @@
+{
+  "monsterTemplate": [
+    {
+      "name": "Giant",
+      "source": "HB",
+      "apply": {
+        "_root": { "size": ["L"] },
+        "_mod": {
+          "trait": {
+            "mode": "appendArr",
+            "items": {
+              "name": "Giant Strength",
+              "entries": [
+                "<$title_short_name$> hits with a {@hit <$to_hit__str$>} bonus (save {@dc <$spell_dc__cha$>})."
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

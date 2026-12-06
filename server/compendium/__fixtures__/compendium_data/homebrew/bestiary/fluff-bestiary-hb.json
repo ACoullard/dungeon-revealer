@@ -1,0 +1,15 @@
+{
+  "monsterFluff": [
+    {
+      "name": "Test Brute",
+      "source": "HB",
+      "entries": ["Brutes are loud."],
+      "images": [
+        {
+          "type": "image",
+          "href": { "type": "internal", "path": "bestiary/HB/Test Brute.webp" }
+        }
+      ]
+    }
+  ]
+}
