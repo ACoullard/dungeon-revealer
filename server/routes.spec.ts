@@ -55,8 +55,7 @@ const startServer = async (
   );
 
   const env = {
-    ...getEnv({}),
-    DATA_DIRECTORY: dataDirectory,
+    ...getEnv({ DATA_DIRECTORY: dataDirectory }),
     PUBLIC_PATH: publicDirectory,
     DM_PASSWORD: passwords.DM_PASSWORD ?? null,
     PC_PASSWORD: passwords.PC_PASSWORD ?? null,

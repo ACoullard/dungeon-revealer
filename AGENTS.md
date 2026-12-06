@@ -12,7 +12,7 @@ Fork of dungeon-revealer (upstream is dead): a web app for revealing fog-of-war 
 - UI: Tailwind v4 (`src/index.css` holds the theme tokens and base styles) and shadcn/ui components in `src/components/ui/` (new-york style, `components.json`), lucide icons, sonner toasts. `@/` aliases `src/`; merge classes with `cn` from `@/lib/utils`. Icon-only buttons use `IconButton` (`src/components/icon-button.tsx`, label + tooltip). CSS from `<style>` blocks in notes is scoped and injected unlayered (`src/hooks/use-user-style-sheet.ts`), so it overrides the `.note-content` styles.
 - Map renderer: `src/map-engine/`, an imperative PixiJS 8 `MapEngine` (tiles, fog, tokens, grid, pings, tools) driven by the `pixi-map-view.tsx` wrapper, which feeds it Relay data and turns its events into mutations. The fog is a GPU render texture mirrored by a worker (`fog.worker.ts`) that replays each edit on an OffscreenCanvas and encodes the PNG.
 - Keyboard shortcuts: keys are defined in `src/keyboard-shortcuts.ts` (also the editable-target/modal guard). The map engine handles navigation (WASD/arrows, Space/Alt drag, Ctrl +/-/0) for DM and players; DM commands are bound with `useKeyboardShortcuts` in `src/dm-area/dm-map-keyboard-shortcuts.tsx`. Token copy/paste/delete live in `src/map-token-actions.ts`, shared with the context menu. Update the README shortcut table with them.
-- Compendium: `server/compendium/` imports 5etools-format folders from `DATA_DIRECTORY/compendium_data/<dataset>` into SQLite: every named entity raw, plus monsters resolved (`_copy`, `_templates`, `_mod`) with their fluff and legendary group. The frontend in `src/compendium/` renders stat blocks; tokens link to a monster by uid (`monsterId`, DM only like `notes`). Fixtures are synthetic; no official content goes in the repo.
+- Compendium: `server/compendium/` imports 5etools-format folders from `DATA_DIRECTORY/compendium_data/<dataset>` (or `COMPENDIUM_DIRECTORY/<dataset>`) into SQLite: every named entity raw, plus monsters resolved (`_copy`, `_templates`, `_mod`) with their fluff and legendary group. The frontend in `src/compendium/` renders stat blocks; tokens link to a monster by uid (`monsterId`, DM only like `notes`). Fixtures are synthetic; no official content goes in the repo.
 - `type-definitions.graphql`: schema used by relay-compiler. Regenerate with `npm run write-schema` after server schema changes.
 - `src/**/__generated__`, `server/version.ts`, `.env`, `public/monaco-editor`, `build/`: generated, gitignored.
 
@@ -37,7 +37,7 @@ npm run start:frontend:dev                                  # :4000, proxies /ap
 - The first load after starting Vite may re-optimize dependencies and reload the page; reload once if it stays blank.
 - `:3000` serves the last `vite build` (production bundle). It's useful for perf comparisons; dev serves hundreds of unbundled modules.
 - Use a scratch `DATA_DIRECTORY` for testing so `./data` isn't polluted.
-- `.env.local` (gitignored, optional) configures this checkout: `PORT` (backend, default 3000), `FRONTEND_PORT` (Vite, default 4000; proxies to `PORT`), `DATA_DIRECTORY`, passwords. `start:server:dev`, `npm start` and Vite read it.
+- `.env.local` (gitignored, optional) configures this checkout: `PORT` (backend, default 3000), `FRONTEND_PORT` (Vite, default 4000; proxies to `PORT`), `DATA_DIRECTORY`, `COMPENDIUM_DIRECTORY` (compendium folders are only read, so it may point at real data), passwords. `start:server:dev`, `npm start` and Vite read it.
 
 ## Checks
 
