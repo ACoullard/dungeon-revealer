@@ -33,6 +33,14 @@ import { useNoteWindowActions } from "./dm-area/token-info-aside";
 import { useShowSelectNoteModal } from "./dm-area/select-note-modal";
 import { ChatPositionContext } from "./authenticated-app-shell";
 import { useSelectedItems } from "./shared-token-state";
+import { MonsterSummary } from "./compendium/monster-summary";
+import { parseMonster } from "./compendium/monster-format";
+import { useStatBlockWindowActions } from "./compendium/stat-block-windows";
+import {
+  useMonsterLinkChanges,
+  useSelectMonsterDialog,
+} from "./compendium/link-monster";
+import type { sharedTokenMenuMonsterQuery } from "./__generated__/sharedTokenMenuMonsterQuery.graphql";
 import type { sharedTokenMenuUpdateManyMapTokenMutation } from "./__generated__/sharedTokenMenuUpdateManyMapTokenMutation.graphql";
 import type { sharedTokenMenuReferenceNoteQuery } from "./__generated__/sharedTokenMenuReferenceNoteQuery.graphql";
 import {
@@ -50,6 +58,7 @@ import type { sharedTokenMenu_TokenFragment$key } from "./__generated__/sharedTo
 const TokenMenuExpandedStateModel = z.object({
   isTokenNoteDescriptionExpanded: z.boolean(),
   isTokenMenuExpanded: z.boolean(),
+  isTokenMonsterExpanded: z.boolean().default(true),
 });
 
 const PersistedTokenMenuExpandedState = z.object({
@@ -64,12 +73,14 @@ type TokenMenuExpandedStateModelType = z.infer<
 type TokenMenuExpandedState = TokenMenuExpandedStateModelType & {
   setIsTokenNoteDescriptionExpanded: (isExpanded: boolean) => void;
   setIsTokenMenuExpanded: (isExpanded: boolean) => void;
+  setIsTokenMonsterExpanded: (isExpanded: boolean) => void;
 };
 
 const defaultTokenMenuExpandedStateModel: Readonly<TokenMenuExpandedStateModelType> =
   {
     isTokenNoteDescriptionExpanded: true,
     isTokenMenuExpanded: true,
+    isTokenMonsterExpanded: true,
   };
 
 const deserializeTokenMenuExpandedState = (value: string) => {
@@ -95,6 +106,8 @@ const useTokenMenuExpandedState = create<TokenMenuExpandedState>(
         set({ isTokenNoteDescriptionExpanded }),
       setIsTokenMenuExpanded: (isTokenMenuExpanded) =>
         set({ isTokenMenuExpanded }),
+      setIsTokenMonsterExpanded: (isTokenMonsterExpanded) =>
+        set({ isTokenMonsterExpanded }),
     }),
     {
       name: "tokenMenuExpandedState",
@@ -117,6 +130,11 @@ const tokenNoteDescriptionStateSelector = (state: TokenMenuExpandedState) =>
 const useTokenNoteDescriptionState = () =>
   useTokenMenuExpandedState(tokenNoteDescriptionStateSelector);
 
+const tokenMonsterStateSelector = (state: TokenMenuExpandedState) =>
+  [state.isTokenMonsterExpanded, state.setIsTokenMonsterExpanded] as const;
+const useTokenMonsterState = () =>
+  useTokenMenuExpandedState(tokenMonsterStateSelector);
+
 const SharedTokenMenuMapFragment = graphql`
   fragment sharedTokenMenu_MapFragment on Map {
     id
@@ -128,6 +146,7 @@ const SharedTokenMenuMapFragment = graphql`
       color
       isVisibleForPlayers
       isMovableByPlayers
+      monsterId
       tokenImage {
         id
       }
@@ -153,6 +172,7 @@ const SharedTokenMenuTokenFragment = graphql`
     }
     referenceId
     notes
+    monsterId
   }
 `;
 
@@ -191,7 +211,11 @@ export const SharedTokenMenu = (props: {
           columnWidth={map.grid?.columnWidth ?? null}
         />
       ) : (
-        <MultiTokenPanel currentMapId={map.id} tokens={selectedTokens} />
+        <MultiTokenPanel
+          currentMapId={map.id}
+          tokens={selectedTokens}
+          columnWidth={map.grid?.columnWidth ?? null}
+        />
       )}
     </animated.div>
   );
@@ -353,6 +377,106 @@ const NoteReferenceField = (props: {
   );
 };
 
+const SharedTokenMenuMonsterQuery = graphql`
+  query sharedTokenMenuMonsterQuery($uid: String!) {
+    compendiumMonster(uid: $uid) {
+      id
+      name
+      data
+    }
+  }
+`;
+
+const MonsterAsidePreview = (props: { uid: string }) => {
+  const { compendiumMonster: monster } =
+    useLazyLoadQuery<sharedTokenMenuMonsterQuery>(
+      SharedTokenMenuMonsterQuery,
+      { uid: props.uid },
+      { fetchPolicy: "store-or-network" },
+    );
+  const parsed = React.useMemo(
+    () => (monster ? parseMonster(monster.data) : null),
+    [monster],
+  );
+  const [show, setShow] = useTokenMonsterState();
+  const windowActions = useStatBlockWindowActions();
+
+  return (
+    <Panel
+      title={monster?.name ?? "Stat block unavailable"}
+      isExpanded={show}
+      setIsExpanded={setShow}
+    >
+      {parsed && monster ? (
+        <>
+          <MonsterSummary monster={parsed} />
+          <div className="flex justify-end pt-2">
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => windowActions.open(props.uid)}
+            >
+              Open stat block
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          The linked monster is not in the compendium. Its data may have been
+          removed.
+        </p>
+      )}
+    </Panel>
+  );
+};
+
+/** Link, open or remove the compendium monster of one or more tokens. */
+const MonsterReferenceField = (props: {
+  /** Uid of the linked monster when all tokens share it. */
+  value: string | null;
+  /** Whether any of the tokens is linked. */
+  isLinked: boolean;
+  tokenCount: number;
+  columnWidth: number;
+  onChange: (changes: TokenChanges) => void;
+}) => {
+  const windowActions = useStatBlockWindowActions();
+  const [selectMonsterDialog, showSelectMonsterDialog] =
+    useSelectMonsterDialog();
+  const getLinkChanges = useMonsterLinkChanges();
+  const showDialog = () =>
+    showSelectMonsterDialog(props.tokenCount, async (monster, options) => {
+      props.onChange(await getLinkChanges(monster, options, props.columnWidth));
+    });
+
+  return (
+    <div className="flex flex-wrap gap-1">
+      {props.value ? (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => props.value && windowActions.open(props.value)}
+        >
+          Open
+        </Button>
+      ) : null}
+      <Button size="xs" variant="outline" onClick={showDialog}>
+        {props.isLinked ? "Change" : "Link"}
+      </Button>
+      {props.isLinked ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={() => props.onChange({ monsterId: null })}
+        >
+          Remove
+        </Button>
+      ) : null}
+      {selectMonsterDialog}
+    </div>
+  );
+};
+
 type EditedField = "position" | "radius" | "rotation" | "color";
 
 type TokenValues = {
@@ -461,6 +585,13 @@ const SingleTokenPanels = (props: {
 
   return (
     <>
+      {token.monsterId == null ? null : (
+        <ErrorBoundary fallback={null}>
+          <React.Suspense fallback={null}>
+            <MonsterAsidePreview uid={token.monsterId} />
+          </React.Suspense>
+        </ErrorBoundary>
+      )}
       {token.referenceId == null ? null : (
         <ErrorBoundary fallback={null}>
           <React.Suspense fallback={null}>
@@ -606,6 +737,23 @@ const SingleTokenPanels = (props: {
               onChange={(tokenImageId) => change({ tokenImageId })}
             />
           </Field>
+          <Field label="Stat block">
+            <MonsterReferenceField
+              value={token.monsterId ?? null}
+              isLinked={token.monsterId != null}
+              tokenCount={1}
+              columnWidth={columnWidth}
+              onChange={(changes) => {
+                if (changes.radius !== undefined) {
+                  setValues((values) => ({
+                    ...values,
+                    radius: changes.radius!,
+                  }));
+                }
+                change(changes);
+              }}
+            />
+          </Field>
           <div className="flex flex-col gap-1.5">
             <Label
               htmlFor={`${idPrefix}-notes`}
@@ -717,6 +865,7 @@ const SharedTokenMenuUpdateManyMapTokenMutation = graphql`
 const MultiTokenPanel = (props: {
   currentMapId: string;
   tokens: sharedTokenMenu_MapFragment$data["tokens"];
+  columnWidth: number | null;
 }) => {
   const applyLocally = useApplyTokenChangesLocally();
   const [mutate] = useMutation<sharedTokenMenuUpdateManyMapTokenMutation>(
@@ -799,6 +948,29 @@ const MultiTokenPanel = (props: {
               props.tokens.some((token) => token.tokenImage) ? "some" : null
             }
             onChange={(tokenImageId) => update({ tokenImageId })}
+          />
+        </Field>
+        <Field label="Stat block">
+          <MonsterReferenceField
+            value={
+              props.tokens.every(
+                (token) => token.monsterId === firstToken.monsterId,
+              )
+                ? (firstToken.monsterId ?? null)
+                : null
+            }
+            isLinked={props.tokens.some((token) => token.monsterId != null)}
+            tokenCount={props.tokens.length}
+            columnWidth={props.columnWidth ?? 150}
+            onChange={(changes) => {
+              applyToAll(changes);
+              update({
+                monsterId: changes.monsterId,
+                label: changes.label,
+                radius: changes.radius,
+                tokenImageId: changes.tokenImageId,
+              });
+            }}
           />
         </Field>
       </div>

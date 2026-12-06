@@ -66,6 +66,7 @@ export const DraggableWindow = ({
   onDidResize,
   sideBarContent,
   setWidthRef,
+  initialRect,
 }: {
   headerContent: React.ReactNode;
   bodyContent: React.ReactNode;
@@ -77,13 +78,18 @@ export const DraggableWindow = ({
   onDidResize?: () => void;
   sideBarContent?: React.ReactElement | null | undefined;
   setWidthRef?: React.MutableRefObject<SetWidthHandler | null>;
+  /** Position and size when the window opens; defaults to a centered 500px window. */
+  initialRect?: { x: number; y: number; width: number; height: number };
 }): React.ReactElement => {
-  const [props, api] = useSpring(() => ({
-    x: window.innerWidth / 2 - 500 / 2,
-    y: window.innerHeight / 4,
-    width: 500,
-    height: window.innerHeight / 2,
-  }));
+  const [props, api] = useSpring(
+    () =>
+      initialRect ?? {
+        x: window.innerWidth / 2 - 500 / 2,
+        y: window.innerHeight / 4,
+        width: 500,
+        height: window.innerHeight / 2,
+      },
+  );
 
   React.useEffect(() => {
     if (setWidthRef) {

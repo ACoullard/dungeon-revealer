@@ -1,0 +1,49 @@
+{
+  "monster": [
+    {
+      "name": "Test Ogre",
+      "source": "E2E",
+      "size": ["L"],
+      "type": "giant",
+      "alignment": ["C", "E"],
+      "ac": [{ "ac": 11, "from": ["hide armor"] }],
+      "hp": { "average": 59, "formula": "7d10 + 21" },
+      "speed": { "walk": 40 },
+      "str": 19,
+      "dex": 8,
+      "con": 16,
+      "int": 5,
+      "wis": 7,
+      "cha": 7,
+      "passive": 8,
+      "languages": ["Common", "Giant"],
+      "cr": "2",
+      "action": [
+        {
+          "name": "Greatclub",
+          "entries": [
+            "{@atk mw} {@hit 6} to hit, reach 5 ft., one target. {@h}13 ({@damage 2d8 + 4}) bludgeoning damage."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Test Rat",
+      "source": "E2E",
+      "size": ["T"],
+      "type": "beast",
+      "alignment": ["U"],
+      "ac": [10],
+      "hp": { "average": 1, "formula": "1d4 - 1" },
+      "speed": { "walk": 20 },
+      "str": 2,
+      "dex": 11,
+      "con": 9,
+      "int": 2,
+      "wis": 10,
+      "cha": 4,
+      "passive": 10,
+      "cr": "0"
+    }
+  ]
+}

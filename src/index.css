@@ -26,6 +26,11 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-stat-block: var(--stat-block);
+  --color-stat-block-inset: var(--stat-block-inset);
+  --color-stat-block-heading: var(--stat-block-heading);
+  --color-stat-block-rule: var(--stat-block-rule);
+  --color-stat-block-foreground: var(--stat-block-foreground);
 }
 
 :root {
@@ -48,6 +53,12 @@
   --border: oklch(0.909 0.017 250.9);
   --input: oklch(0.909 0.017 250.9);
   --ring: oklch(0.485 0.08 204.1);
+  /* Compendium stat blocks mimic the printed books. */
+  --stat-block: oklch(0.97 0.025 85);
+  --stat-block-inset: oklch(0.93 0.035 85);
+  --stat-block-heading: oklch(0.42 0.14 30);
+  --stat-block-rule: oklch(0.5 0.17 30);
+  --stat-block-foreground: oklch(0.2 0.01 60);
 }
 
 @font-face {

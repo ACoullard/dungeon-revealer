@@ -1,0 +1,311 @@
+import * as React from "react";
+import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
+import { Search, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { IconButton } from "@/components/icon-button";
+import {
+  SelectableList,
+  SelectableListItem,
+} from "@/components/selectable-list";
+import { ErrorBoundary } from "../error-boundary";
+import type { monsterSearch_MonstersFragment$key } from "./__generated__/monsterSearch_MonstersFragment.graphql";
+import type {
+  monsterSearchQuery,
+  CompendiumMonsterFilter,
+} from "./__generated__/monsterSearchQuery.graphql";
+
+const MonstersFragment = graphql`
+  fragment monsterSearch_MonstersFragment on Query
+  @argumentDefinitions(
+    count: { type: "Int", defaultValue: 50 }
+    cursor: { type: "String" }
+    filter: { type: "CompendiumMonsterFilter" }
+  )
+  @refetchable(queryName: "monsterSearch_MoreMonstersQuery") {
+    compendiumMonsters(first: $count, after: $cursor, filter: $filter)
+      @connection(key: "monsterSearch_compendiumMonsters") {
+      edges {
+        node {
+          id
+          uid
+          name
+          source
+          cr
+          type
+          size
+          tokenUrl
+        }
+      }
+    }
+  }
+`;
+
+const MonsterSearchQuery = graphql`
+  query monsterSearchQuery($filter: CompendiumMonsterFilter) {
+    ...monsterSearch_MonstersFragment @arguments(filter: $filter)
+    compendiumMonsterFilterOptions {
+      types
+      sources
+    }
+  }
+`;
+
+export type SelectedMonster = {
+  uid: string;
+  name: string;
+  size?: string | null;
+  tokenUrl?: string | null;
+};
+
+const CR_OPTIONS: Array<[label: string, value: number]> = [
+  ["0", 0],
+  ["1/8", 0.125],
+  ["1/4", 0.25],
+  ["1/2", 0.5],
+  ...Array.from({ length: 30 }, (_, index): [string, number] => [
+    String(index + 1),
+    index + 1,
+  ]),
+];
+
+const ANY = "any";
+
+type Filter = {
+  name: string;
+  crMin: string;
+  crMax: string;
+  type: string;
+  source: string;
+};
+
+const emptyFilter: Filter = {
+  name: "",
+  crMin: ANY,
+  crMax: ANY,
+  type: ANY,
+  source: ANY,
+};
+
+const toQueryFilter = (filter: Filter): CompendiumMonsterFilter => ({
+  name: filter.name.trim() || null,
+  crMin: filter.crMin === ANY ? null : Number(filter.crMin),
+  crMax: filter.crMax === ANY ? null : Number(filter.crMax),
+  type: filter.type === ANY ? null : filter.type,
+  source: filter.source === ANY ? null : filter.source,
+});
+
+const FilterSelect = (props: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<[label: string, value: string]>;
+}) => (
+  <Select value={props.value} onValueChange={props.onChange}>
+    <SelectTrigger size="sm" aria-label={props.label} className="w-full">
+      <SelectValue />
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value={ANY}>{props.label}: any</SelectItem>
+      {props.options.map(([label, value]) => (
+        <SelectItem key={value} value={value}>
+          {label}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
+
+const MonsterList = (props: {
+  data: monsterSearch_MonstersFragment$key;
+  selectedUid: string | null;
+  onSelect: (monster: SelectedMonster) => void;
+  onActivate?: (monster: SelectedMonster) => void;
+  emptyMessage: React.ReactNode;
+}) => {
+  const pagination = usePaginationFragment(MonstersFragment, props.data);
+  const edges = pagination.data.compendiumMonsters.edges;
+
+  if (edges.length === 0) {
+    return (
+      <div className="flex-1 px-4 py-8 text-center text-sm text-muted-foreground">
+        {props.emptyMessage}
+      </div>
+    );
+  }
+
+  return (
+    <SelectableList
+      aria-label="Monsters"
+      onScroll={(event) => {
+        const element = event.currentTarget;
+        if (
+          element.offsetHeight + element.scrollTop >=
+            0.9 * element.scrollHeight &&
+          pagination.hasNext &&
+          !pagination.isLoadingNext
+        ) {
+          pagination.loadNext(50);
+        }
+      }}
+    >
+      {edges.map(({ node }) => (
+        <SelectableListItem
+          key={node.id}
+          isActive={node.uid === props.selectedUid}
+          onClick={() => props.onSelect(node)}
+          onDoubleClick={() => props.onActivate?.(node)}
+        >
+          {node.tokenUrl ? (
+            <img
+              src={node.tokenUrl}
+              alt=""
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              className="size-8 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <span className="size-8 shrink-0 rounded-full bg-muted" />
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{node.name}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {[node.cr ? `CR ${node.cr}` : null, node.type, node.source]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </span>
+        </SelectableListItem>
+      ))}
+    </SelectableList>
+  );
+};
+
+const MonsterResults = (props: {
+  filter: Filter;
+  setFilter: React.Dispatch<React.SetStateAction<Filter>>;
+  fetchKey: number;
+  selectedUid: string | null;
+  onSelect: (monster: SelectedMonster) => void;
+  onActivate?: (monster: SelectedMonster) => void;
+  emptyMessage: React.ReactNode;
+}) => {
+  // Previous results stay visible while new ones load.
+  const filter = React.useDeferredValue(props.filter);
+  const data = useLazyLoadQuery<monsterSearchQuery>(
+    MonsterSearchQuery,
+    { filter: toQueryFilter(filter) },
+    { fetchPolicy: "store-and-network", fetchKey: props.fetchKey },
+  );
+  const options = data.compendiumMonsterFilterOptions;
+  const update = (changes: Partial<Filter>) =>
+    props.setFilter((filter) => ({ ...filter, ...changes }));
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2 px-3">
+        <FilterSelect
+          label="CR from"
+          value={props.filter.crMin}
+          onChange={(crMin) => update({ crMin })}
+          options={CR_OPTIONS.map(([label, value]) => [label, String(value)])}
+        />
+        <FilterSelect
+          label="CR to"
+          value={props.filter.crMax}
+          onChange={(crMax) => update({ crMax })}
+          options={CR_OPTIONS.map(([label, value]) => [label, String(value)])}
+        />
+        <FilterSelect
+          label="Type"
+          value={props.filter.type}
+          onChange={(type) => update({ type })}
+          options={options.types.map((type) => [type, type])}
+        />
+        <FilterSelect
+          label="Source"
+          value={props.filter.source}
+          onChange={(source) => update({ source })}
+          options={options.sources.map((source) => [source, source])}
+        />
+      </div>
+      <MonsterList
+        data={data}
+        selectedUid={props.selectedUid}
+        onSelect={props.onSelect}
+        onActivate={props.onActivate}
+        emptyMessage={props.emptyMessage}
+      />
+    </>
+  );
+};
+
+/** A filterable, scrolling list of compendium monsters. */
+export const MonsterSearch = (props: {
+  selectedUid: string | null;
+  onSelect: (monster: SelectedMonster) => void;
+  /** Called on double click. */
+  onActivate?: (monster: SelectedMonster) => void;
+  /** Change to reload the results, e.g. after an import. */
+  fetchKey?: number;
+  emptyMessage?: React.ReactNode;
+}): React.ReactElement => {
+  const [filter, setFilter] = React.useState(emptyFilter);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="relative px-3">
+        <Search className="pointer-events-none absolute top-1/2 left-5.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          aria-label="Search monsters"
+          placeholder="Search monsters"
+          className="px-8"
+          value={filter.name}
+          onChange={(event) =>
+            setFilter((filter) => ({ ...filter, name: event.target.value }))
+          }
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && filter.name !== "") {
+              event.stopPropagation();
+              setFilter((filter) => ({ ...filter, name: "" }));
+            }
+          }}
+        />
+        {filter.name !== "" ? (
+          <IconButton
+            label="Clear search"
+            size="icon-xs"
+            className="absolute top-1/2 right-4 -translate-y-1/2"
+            onClick={() => setFilter((filter) => ({ ...filter, name: "" }))}
+          >
+            <X />
+          </IconButton>
+        ) : null}
+      </div>
+      <ErrorBoundary
+        fallback={
+          <p className="px-4 text-sm text-destructive">
+            The monsters could not be loaded.
+          </p>
+        }
+      >
+        <React.Suspense fallback={<div className="flex-1" />}>
+          <MonsterResults
+            filter={filter}
+            setFilter={setFilter}
+            fetchKey={props.fetchKey ?? 0}
+            selectedUid={props.selectedUid}
+            onSelect={props.onSelect}
+            onActivate={props.onActivate}
+            emptyMessage={props.emptyMessage ?? "No monsters found."}
+          />
+        </React.Suspense>
+      </ErrorBoundary>
+    </div>
+  );
+};

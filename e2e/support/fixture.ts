@@ -56,6 +56,12 @@ export const goblinLairNote = {
   title: "Goblin Lair",
 };
 
+/** `compendium_data/test-homebrew`: a compendium folder that is not imported yet. */
+export const compendiumDataset = {
+  name: "test-homebrew",
+  ogre: { uid: "test ogre|e2e", name: "Test Ogre", size: "L" },
+};
+
 export const assetPath = (fileName: string) =>
   path.join(__dirname, "..", "fixtures", "assets", fileName);
 

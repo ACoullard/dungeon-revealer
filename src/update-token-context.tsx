@@ -22,6 +22,7 @@ const scalarFields = [
   "isVisibleForPlayers",
   "isMovableByPlayers",
   "notes",
+  "monsterId",
 ] as const;
 
 /**

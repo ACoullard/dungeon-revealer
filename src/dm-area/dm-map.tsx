@@ -4,6 +4,7 @@ import { graphql, useFragment, useMutation } from "react-relay";
 import { toast } from "sonner";
 import { animated, to } from "@react-spring/web";
 import {
+  BookMarked,
   BookOpen,
   Check,
   Circle,
@@ -105,6 +106,7 @@ import { ChatPositionContext } from "../authenticated-app-shell";
 import { shortcuts, Shortcut } from "../keyboard-shortcuts";
 import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from "../map-tools/brush-size";
 import { DmMapKeyboardShortcuts } from "./dm-map-keyboard-shortcuts";
+import { CompendiumDialog } from "../compendium/compendium-dialog";
 
 type ToolMapRecord = {
   name: string;
@@ -548,6 +550,7 @@ export const DmMap = (props: {
   const [mapPing] = useMutation<dmMap_MapPingMutation>(MapPingMutation);
   const controlRef = props.controlRef;
 
+  const [isCompendiumOpen, setIsCompendiumOpen] = React.useState(false);
   const [activeToolId, setActiveToolId] = usePersistedState(
     "activeDmTool",
     activeDmMapToolIdModel,
@@ -762,6 +765,11 @@ export const DmMap = (props: {
                 label="Notes"
                 onClick={props.openNotes}
               />
+              <ToolbarButton
+                icon={<BookMarked />}
+                label="Compendium"
+                onClick={() => setIsCompendiumOpen(true)}
+              />
             </Toolbar>
             <Toolbar orientation="horizontal" aria-label="Sharing">
               <ToolbarButton
@@ -819,6 +827,9 @@ export const DmMap = (props: {
         />
       )}
       {confirmDialogNode}
+      {isCompendiumOpen ? (
+        <CompendiumDialog close={() => setIsCompendiumOpen(false)} />
+      ) : null}
       <SharedTokenMenu map={map} />
       <ContextMenuRenderer map={map} />
     </FlatContextProvider>
