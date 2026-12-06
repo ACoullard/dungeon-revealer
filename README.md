@@ -64,7 +64,13 @@ To clear areas of the map, click and draw on the map. You can switch the brush m
 
 To switch to a different map, click "Map Library", and then select one of the maps you have already uploaded and click "Load". The "Live" indicator in the bottom toolbar indicates if the map currently on the dungeon master page is being presented on the player page. the "Stop Sharing" button will blank the player page in preparation for a new map to be loaded.
 
-You can add tokens with the "Token" tool. Click anywhere on the map to place it. Selecting tokens (click, Ctrl+click for several, or with the "Move" tool Shift+drag a box around them; Ctrl+Shift+drag adds to the selection) opens a panel for changing their label, color, size, image, visibility, linked note and DM-only notes; it also shows a short id to tell identical tokens apart. Dragging a selected token moves the whole selection. Right-click a token for copy, paste and delete.
+You can add tokens with the "Token" tool. Click anywhere on the map to place it. Selecting tokens (click, Ctrl+click for several, or with the "Move" tool Shift+drag a box around them; Ctrl+Shift+drag adds to the selection) opens a panel for changing their label, color, size, image, visibility, linked note, linked stat block and DM-only notes; it also shows a short id to tell identical tokens apart. Dragging a selected token moves the whole selection. Right-click a token for copy, paste and delete.
+
+##### Monster compendium
+
+The "Compendium" button opens a browser for monster stat blocks from data in the [5etools](https://5e.tools) JSON format, either an export of its data or homebrew in the same format. No game content ships with dungeon-revealer: put each data folder in `compendium_data/<name>/` inside the data directory, then import it from the "Data" tab of the Compendium dialog. Re-import a folder after changing its files. All data types are stored, but only D&D 5e (2014) monsters can be browsed, including their `_copy` and template variants, lore and lair actions.
+
+Tokens can be linked to a monster in the token panel. Linking can also set the token's title, size (from the creature size) and image (the creature's 5etools token art, downloaded once into the token image library). A linked token shows a summary in its panel and opens the full stat block in a movable window. Stat blocks are only visible to the DM. Monster art and token images are loaded from 5e.tools, so they need an internet connection.
 
 ##### Shortcuts
 
