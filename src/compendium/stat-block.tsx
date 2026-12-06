@@ -48,11 +48,36 @@ const Property = (props: { label: string; value: string | null }) =>
     </p>
   ) : null;
 
-const SectionHeading = (props: { children: React.ReactNode }) => (
-  <h3 className="mt-2 mb-1 border-b border-stat-block-rule font-serif text-lg text-stat-block-heading [font-variant:small-caps]">
-    {props.children}
-  </h3>
-);
+const CollapsibleSection = (props: {
+  title: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) => {
+  const [isOpen, setIsOpen] = React.useState(props.defaultOpen ?? true);
+  const contentId = React.useId();
+  return (
+    <section className="mt-2">
+      <h3 className="mb-1 border-b border-stat-block-rule font-serif text-lg text-stat-block-heading [font-variant:small-caps]">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={contentId}
+          className="flex w-full items-center gap-1 text-left [font-variant:inherit]"
+          onClick={() => setIsOpen(!isOpen)}
+        >
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 transition-transform",
+              !isOpen && "-rotate-90",
+            )}
+          />
+          {props.title}
+        </button>
+      </h3>
+      {isOpen ? <div id={contentId}>{props.children}</div> : null}
+    </section>
+  );
+};
 
 const Spellcasting = (props: { spellcasting: EntryRecord }) => {
   const lines = getSpellcastingLines(props.spellcasting);
@@ -102,13 +127,12 @@ const Section = (props: {
   const items = asArray(props.items);
   if (items.length === 0 && !props.spellcasting?.length) return null;
   return (
-    <section>
-      <SectionHeading>{props.title}</SectionHeading>
+    <CollapsibleSection title={props.title}>
       <div className="flex flex-col gap-2">
         {props.intro?.length ? <Entries entries={props.intro} /> : null}
         <Features items={items} spellcasting={props.spellcasting} />
       </div>
-    </section>
+    </CollapsibleSection>
   );
 };
 
@@ -128,28 +152,6 @@ const AbilityTable = (props: { monster: Monster }) => (
     ))}
   </dl>
 );
-
-const Lore = (props: { fluff: EntryRecord }) => {
-  const [isOpen, setIsOpen] = React.useState(false);
-  const entries = asArray(props.fluff.entries);
-  if (entries.length === 0) return null;
-  return (
-    <section className="mt-2">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        className="flex w-full items-center gap-1 border-b border-stat-block-rule text-left font-serif text-lg text-stat-block-heading [font-variant:small-caps]"
-        onClick={() => setIsOpen(!isOpen)}
-      >
-        <ChevronDown
-          className={cn("size-4 transition-transform", !isOpen && "-rotate-90")}
-        />
-        Lore
-      </button>
-      {isOpen ? <Entries entries={entries} className="mt-1" /> : null}
-    </section>
-  );
-};
 
 /** A monster stat block styled after the printed books. */
 export const StatBlock = ({
@@ -266,21 +268,23 @@ export const StatBlock = ({
         items={monster.mythic}
       />
       {legendaryGroup && asArray(legendaryGroup.lairActions).length > 0 ? (
-        <section>
-          <SectionHeading>Lair Actions</SectionHeading>
+        <CollapsibleSection title="Lair Actions">
           <Entries entries={asArray(legendaryGroup.lairActions)} />
-        </section>
+        </CollapsibleSection>
       ) : null}
       {legendaryGroup && asArray(legendaryGroup.regionalEffects).length > 0 ? (
-        <section>
-          <SectionHeading>Regional Effects</SectionHeading>
+        <CollapsibleSection title="Regional Effects">
           <Entries entries={asArray(legendaryGroup.regionalEffects)} />
-        </section>
+        </CollapsibleSection>
       ) : null}
       {asArray(monster.variant).length > 0 ? (
         <Entries entries={asArray(monster.variant)} className="mt-2" />
       ) : null}
-      {fluff ? <Lore fluff={fluff} /> : null}
+      {fluff && asArray(fluff.entries).length > 0 ? (
+        <CollapsibleSection title="Lore" defaultOpen={false}>
+          <Entries entries={asArray(fluff.entries)} />
+        </CollapsibleSection>
+      ) : null}
       <p className="mt-3 text-xs text-stat-block-foreground/70">
         Source: {monster.source}
         {page}
