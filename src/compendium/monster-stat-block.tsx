@@ -7,6 +7,7 @@ import type { monsterStatBlockQuery } from "./__generated__/monsterStatBlockQuer
 
 const MonsterStatBlockQuery = graphql`
   query monsterStatBlockQuery($uid: String!, $edition: CompendiumEdition) {
+    compendiumActiveEdition(edition: $edition)
     compendiumMonster(uid: $uid, edition: $edition) {
       id
       name
@@ -19,17 +20,17 @@ const MonsterStatBlockQuery = graphql`
   }
 `;
 
-const useMonster = (uid: string) => {
+const useMonsterQuery = (uid: string) => {
   const [edition] = useCompendiumEdition();
   return useLazyLoadQuery<monsterStatBlockQuery>(
     MonsterStatBlockQuery,
     { uid, edition },
     { fetchPolicy: "store-or-network" },
-  ).compendiumMonster;
+  );
 };
 
 export const MonsterName = (props: { uid: string }): React.ReactElement => (
-  <>{useMonster(props.uid)?.name ?? "Stat Block"}</>
+  <>{useMonsterQuery(props.uid).compendiumMonster?.name ?? "Stat Block"}</>
 );
 
 /** Loads and renders the stat block of a compendium monster by its uid. */
@@ -37,7 +38,8 @@ export const MonsterStatBlock = (props: {
   uid: string;
   className?: string;
 }): React.ReactElement => {
-  const monster = useMonster(props.uid);
+  const { compendiumMonster: monster, compendiumActiveEdition } =
+    useMonsterQuery(props.uid);
   const parsed = React.useMemo(
     () =>
       monster
@@ -66,6 +68,10 @@ export const MonsterStatBlock = (props: {
         legendaryGroup={parsed.legendaryGroup}
         imageUrl={monster.imageUrl ?? null}
         is2024={monster.edition === "RULES_2024"}
+        isLegacy={
+          compendiumActiveEdition === "RULES_2024" &&
+          monster.edition === "RULES_2014"
+        }
       />
     </div>
   );

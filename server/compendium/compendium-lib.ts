@@ -109,6 +109,14 @@ export const getMonsterDetails = (
   return db.getMonsterDetails(deps, monster);
 };
 
+export const getActiveEdition = (
+  deps: CompendiumDependencies,
+  edition: Edition | null,
+) => {
+  auth.requireAdmin(deps);
+  return db.getEditionScope(deps, edition).edition;
+};
+
 export const getMonsterFilterOptions = (
   deps: CompendiumDependencies,
   edition: Edition | null,

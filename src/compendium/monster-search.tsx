@@ -16,6 +16,7 @@ import {
 } from "@/components/selectable-list";
 import { ErrorBoundary } from "../error-boundary";
 import { useCompendiumEdition } from "./compendium-edition";
+import { LegacyBadge } from "./legacy-badge";
 import type { monsterSearch_MonstersFragment$key } from "./__generated__/monsterSearch_MonstersFragment.graphql";
 import type {
   monsterSearchQuery,
@@ -43,6 +44,7 @@ const MonstersFragment = graphql`
           uid
           name
           source
+          edition
           cr
           type
           size
@@ -60,6 +62,7 @@ const MonsterSearchQuery = graphql`
   ) {
     ...monsterSearch_MonstersFragment
       @arguments(filter: $filter, edition: $edition)
+    compendiumActiveEdition(edition: $edition)
     compendiumMonsterFilterOptions(edition: $edition) {
       types
       sources
@@ -134,6 +137,8 @@ const FilterSelect = (props: {
 
 const MonsterList = (props: {
   data: monsterSearch_MonstersFragment$key;
+  /** Marks 2014 creatures; set while the 2024 rules are in use. */
+  showLegacyBadges: boolean;
   selectedUid: string | null;
   onSelect: (monster: SelectedMonster) => void;
   onActivate?: (monster: SelectedMonster) => void;
@@ -184,7 +189,12 @@ const MonsterList = (props: {
             <span className="size-8 shrink-0 rounded-full bg-muted" />
           )}
           <span className="min-w-0 flex-1">
-            <span className="block truncate">{node.name}</span>
+            <span className="flex items-center gap-1.5">
+              <span className="truncate">{node.name}</span>
+              {props.showLegacyBadges && node.edition === "RULES_2014" ? (
+                <LegacyBadge />
+              ) : null}
+            </span>
             <span className="block truncate text-xs text-muted-foreground">
               {[node.cr ? `CR ${node.cr}` : null, node.type, node.source]
                 .filter(Boolean)
@@ -248,6 +258,7 @@ const MonsterResults = (props: {
       </div>
       <MonsterList
         data={data}
+        showLegacyBadges={data.compendiumActiveEdition === "RULES_2024"}
         selectedUid={props.selectedUid}
         onSelect={props.onSelect}
         onActivate={props.onActivate}

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Entries, NamedEntries } from "./entries";
 import { asArray, isRecord, type EntryRecord } from "./entry-data";
 import { TagText } from "./tag-text";
+import { LegacyBadge } from "./legacy-badge";
 import {
   abilityModifier,
   formatArmorClass,
@@ -45,6 +46,8 @@ export type StatBlockProps = {
   imageUrl: string | null;
   /** Lays the stat block out like the 2024 books. */
   is2024: boolean;
+  /** Marks a 2014 creature while the 2024 rules are in use. */
+  isLegacy?: boolean;
 };
 
 /** The red tapered line between stat block sections. */
@@ -327,6 +330,7 @@ export const StatBlock = ({
   legendaryGroup,
   imageUrl,
   is2024,
+  isLegacy = false,
 }: StatBlockProps): React.ReactElement => {
   const spellcasting = getSpellcastingBySection(monster);
   const page = typeof monster.page === "number" ? ` p. ${monster.page}` : "";
@@ -349,9 +353,14 @@ export const StatBlock = ({
           }}
         />
       ) : null}
-      <h2 className="text-2xl leading-tight font-bold text-stat-block-heading [font-variant:small-caps]">
-        {monster.name}
-      </h2>
+      <div className="flex flex-wrap items-center gap-x-2">
+        <h2 className="text-2xl leading-tight font-bold text-stat-block-heading [font-variant:small-caps]">
+          {monster.name}
+        </h2>
+        {isLegacy ? (
+          <LegacyBadge className="border-stat-block-rule font-sans text-stat-block-heading" />
+        ) : null}
+      </div>
       <p className="italic">
         <TagText
           text={is2024 ? formatSubtitle2024(monster) : formatSubtitle(monster)}

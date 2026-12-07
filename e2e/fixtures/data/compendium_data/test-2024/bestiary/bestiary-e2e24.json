@@ -3,12 +3,24 @@
     {
       "name": "Test Ogre",
       "source": "E2E",
-      "size": ["L"],
+      "size": [
+        "L"
+      ],
       "type": "giant",
-      "alignment": ["C", "E"],
-      "ac": [11],
-      "hp": { "average": 59, "formula": "7d10 + 21" },
-      "speed": { "walk": 40 },
+      "alignment": [
+        "C",
+        "E"
+      ],
+      "ac": [
+        11
+      ],
+      "hp": {
+        "average": 59,
+        "formula": "7d10 + 21"
+      },
+      "speed": {
+        "walk": 40
+      },
       "str": 19,
       "dex": 8,
       "con": 16,
@@ -17,27 +29,79 @@
       "cha": 7,
       "passive": 8,
       "cr": "2",
-      "reprintedAs": ["Test Ogre Brute|E2E24"]
+      "reprintedAs": [
+        "Test Ogre Brute|E2E24"
+      ]
+    },
+    {
+      "name": "Test Rat",
+      "source": "E2E",
+      "size": [
+        "T"
+      ],
+      "type": "beast",
+      "alignment": [
+        "U"
+      ],
+      "ac": [
+        10
+      ],
+      "hp": {
+        "average": 1,
+        "formula": "1d4 - 1"
+      },
+      "speed": {
+        "walk": 20
+      },
+      "str": 2,
+      "dex": 11,
+      "con": 9,
+      "int": 2,
+      "wis": 10,
+      "cha": 4,
+      "passive": 10,
+      "cr": "0"
     },
     {
       "name": "Test Ogre Brute",
       "source": "E2E24",
-      "size": ["L"],
+      "size": [
+        "L"
+      ],
       "type": "giant",
-      "alignment": ["C", "E"],
-      "ac": [11],
-      "hp": { "average": 68, "formula": "8d10 + 24" },
-      "speed": { "walk": 40 },
-      "initiative": { "proficiency": 1 },
+      "alignment": [
+        "C",
+        "E"
+      ],
+      "ac": [
+        11
+      ],
+      "hp": {
+        "average": 68,
+        "formula": "8d10 + 24"
+      },
+      "speed": {
+        "walk": 40
+      },
+      "initiative": {
+        "proficiency": 1
+      },
       "str": 19,
       "dex": 8,
       "con": 16,
       "int": 5,
       "wis": 7,
       "cha": 7,
-      "save": { "con": "+5" },
+      "save": {
+        "con": "+5"
+      },
       "passive": 8,
-      "gear": [{ "item": "javelin|xphb", "quantity": 4 }],
+      "gear": [
+        {
+          "item": "javelin|xphb",
+          "quantity": 4
+        }
+      ],
       "cr": "2",
       "action": [
         {

@@ -188,6 +188,16 @@ type Query {
     """
     edition: CompendiumEdition
   ): CompendiumMonster
+
+  """
+  The edition compendium queries use when given this edition argument: that edition if imported, else the only imported one. Null if nothing is imported, or both editions are and none was given.
+  """
+  compendiumActiveEdition(
+    """
+    The edition the DM plays. With datasets of both editions imported, only those of this edition are used.
+    """
+    edition: CompendiumEdition
+  ): CompendiumEdition
   compendiumMonsterFilterOptions(
     """
     The edition the DM plays. With datasets of both editions imported, only those of this edition are used.

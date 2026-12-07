@@ -266,6 +266,15 @@ export const queryFields = [
       lib.getMonsterById(context, args.uid, args.edition ?? null),
   }),
   t.field({
+    name: "compendiumActiveEdition",
+    description:
+      "The edition compendium queries use when given this edition argument: that edition if imported, else the only imported one. Null if nothing is imported, or both editions are and none was given.",
+    type: GraphQLCompendiumEditionType,
+    args: { edition: editionArgument },
+    resolve: (_, args, context) =>
+      lib.getActiveEdition(context, args.edition ?? null),
+  }),
+  t.field({
     name: "compendiumMonsterFilterOptions",
     type: t.NonNull(GraphQLCompendiumMonsterFilterOptionsType),
     args: { edition: editionArgument },

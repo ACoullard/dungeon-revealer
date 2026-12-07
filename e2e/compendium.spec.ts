@@ -103,6 +103,12 @@ test("the DM switches between the 2014 and 2024 rules", async ({ page }) => {
   const results = compendium.getByRole("list", { name: "Monsters" });
   // The 2014 ogre is reprinted as the brute, so 2024 searches leave it out.
   await expect(results.getByRole("button")).toHaveCount(1);
+  await expect(results.getByText("Legacy")).toHaveCount(0);
+  await compendium.getByLabel("Search monsters").fill("test rat");
+  await expect(
+    results.getByRole("button").filter({ hasText: "Test Rat" }),
+  ).toContainText("Legacy");
+  await compendium.getByLabel("Search monsters").fill("test ogre");
   await results.getByText(dataset2024.ogreBrute.name).click();
   const statBlock = compendium.getByRole("article");
   await expect(statBlock).toContainText("Initiative +1 (11)");
@@ -122,5 +128,6 @@ test("the DM switches between the 2014 and 2024 rules", async ({ page }) => {
   await expect(results.getByRole("button")).toHaveCount(1);
   await results.getByText(dataset.ogre.name).click();
   await expect(statBlock).toContainText("Armor Class 11 (hide armor)");
+  await expect(compendium.getByText("Legacy")).toHaveCount(0);
   await expect(statBlock).toContainText("Melee Weapon Attack:");
 });

@@ -63,8 +63,9 @@ export const compendiumDataset = {
 };
 
 /**
- * `compendium_data/test-2024`: a 2024-rules folder. It holds its own copy of
- * the Test Ogre, reprinted as the Test Ogre Brute.
+ * `compendium_data/test-2024`: a 2024-rules folder. It holds its own copies of
+ * the Test Ogre, reprinted as the Test Ogre Brute, and of the Test Rat, which
+ * stays a legacy (2014) creature.
  */
 export const compendiumDataset2024 = {
   name: "test-2024",
