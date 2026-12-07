@@ -9,7 +9,6 @@ import {
   type Monster,
 } from "./monster-format";
 import {
-  formatChallenge2024,
   formatInitiative,
   formatSpeed2024,
   formatSubtitle2024,
@@ -28,7 +27,7 @@ export const MonsterSummary = (props: {
         ["Init", formatInitiative(monster)],
         ["HP", summary.hitPoints],
         ["Speed", formatSpeed2024(monster.speed)],
-        ["CR", formatChallenge2024(monster)],
+        ["CR", summary.challenge],
       ]
     : [
         ["AC", summary.armorClass],
@@ -43,15 +42,15 @@ export const MonsterSummary = (props: {
           text={is2024 ? formatSubtitle2024(monster) : formatSubtitle(monster)}
         />
       </p>
-      <dl className="grid grid-cols-[3rem_1fr] gap-x-2 gap-y-0.5">
+      <dl className="flex flex-wrap gap-x-3 gap-y-0.5">
         {rows.map(([label, value]) =>
           value ? (
-            <React.Fragment key={label}>
+            <div key={label} className="flex gap-1">
               <dt className="font-medium">{label}</dt>
               <dd>
                 <TagText text={value} />
               </dd>
-            </React.Fragment>
+            </div>
           ) : null,
         )}
       </dl>

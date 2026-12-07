@@ -40,6 +40,11 @@ describe("monster formatting", () => {
     expect(formatArmorClass([{ ac: 17, from: ["natural armor"] }])).toBe(
       "17 (natural armor)",
     );
+    expect(
+      formatArmorClass([{ ac: 17, from: ["natural armor"] }], {
+        showArmor: false,
+      }),
+    ).toBe("17");
   });
 
   it("formats speeds", () => {

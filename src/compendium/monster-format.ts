@@ -227,7 +227,11 @@ export const formatSubtitle = (monster: Monster) => {
     .join(", ");
 };
 
-export const formatArmorClass = (ac: unknown): string =>
+/** E.g. "17 (natural armor)", or "17" without the armor worn. */
+export const formatArmorClass = (
+  ac: unknown,
+  { showArmor = true }: { showArmor?: boolean } = {},
+): string =>
   asArray(ac)
     .map((item, index) => {
       if (typeof item === "number") return `${index ? ", " : ""}${item}`;
@@ -237,7 +241,9 @@ export const formatArmorClass = (ac: unknown): string =>
       }
       const text = [
         String(item.ac ?? ""),
-        item.from ? `(${asArray(item.from).map(String).join(", ")})` : "",
+        showArmor && item.from
+          ? `(${asArray(item.from).map(String).join(", ")})`
+          : "",
         typeof item.condition === "string" ? item.condition : "",
       ]
         .filter(Boolean)
@@ -555,9 +561,10 @@ export const getSpellcastingBySection = (monster: Monster) => {
   return sections;
 };
 
+/** The key numbers for a compact summary, without armor names or XP. */
 export const getMonsterSummary = (monster: Monster) => ({
-  armorClass: formatArmorClass(monster.ac),
+  armorClass: formatArmorClass(monster.ac, { showArmor: false }),
   hitPoints: formatHitPoints(monster.hp),
   speed: formatSpeed(monster.speed),
-  challenge: formatChallenge(monster),
+  challenge: getChallenge(monster)?.cr ?? null,
 });
