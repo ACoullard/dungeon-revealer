@@ -1,0 +1,58 @@
+{
+  "monster": [
+    {
+      "name": "Test Ogre",
+      "source": "E2E",
+      "size": ["L"],
+      "type": "giant",
+      "alignment": ["C", "E"],
+      "ac": [11],
+      "hp": { "average": 59, "formula": "7d10 + 21" },
+      "speed": { "walk": 40 },
+      "str": 19,
+      "dex": 8,
+      "con": 16,
+      "int": 5,
+      "wis": 7,
+      "cha": 7,
+      "passive": 8,
+      "cr": "2",
+      "reprintedAs": ["Test Ogre Brute|E2E24"]
+    },
+    {
+      "name": "Test Ogre Brute",
+      "source": "E2E24",
+      "size": ["L"],
+      "type": "giant",
+      "alignment": ["C", "E"],
+      "ac": [11],
+      "hp": { "average": 68, "formula": "8d10 + 24" },
+      "speed": { "walk": 40 },
+      "initiative": { "proficiency": 1 },
+      "str": 19,
+      "dex": 8,
+      "con": 16,
+      "int": 5,
+      "wis": 7,
+      "cha": 7,
+      "save": { "con": "+5" },
+      "passive": 8,
+      "gear": [{ "item": "javelin|xphb", "quantity": 4 }],
+      "cr": "2",
+      "action": [
+        {
+          "name": "Greatclub",
+          "entries": [
+            "{@atkr m} {@hit 6}, reach 5 ft. {@h}13 ({@damage 2d8 + 4}) Bludgeoning damage."
+          ]
+        },
+        {
+          "name": "Stomp",
+          "entries": [
+            "{@actSave dex} {@dc 14}, one creature within 5 feet. {@actSaveFail} 9 ({@damage 2d8}) Bludgeoning damage. {@actSaveSuccess} Half damage."
+          ]
+        }
+      ]
+    }
+  ]
+}

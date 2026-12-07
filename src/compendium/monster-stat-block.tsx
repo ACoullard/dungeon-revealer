@@ -2,13 +2,15 @@ import * as React from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { StatBlock } from "./stat-block";
 import { parseMonster, parseOptionalEntity } from "./monster-format";
+import { useCompendiumEdition } from "./compendium-edition";
 import type { monsterStatBlockQuery } from "./__generated__/monsterStatBlockQuery.graphql";
 
 const MonsterStatBlockQuery = graphql`
-  query monsterStatBlockQuery($uid: String!) {
-    compendiumMonster(uid: $uid) {
+  query monsterStatBlockQuery($uid: String!, $edition: CompendiumEdition) {
+    compendiumMonster(uid: $uid, edition: $edition) {
       id
       name
+      edition
       imageUrl
       data
       fluff
@@ -17,12 +19,14 @@ const MonsterStatBlockQuery = graphql`
   }
 `;
 
-const useMonster = (uid: string) =>
-  useLazyLoadQuery<monsterStatBlockQuery>(
+const useMonster = (uid: string) => {
+  const [edition] = useCompendiumEdition();
+  return useLazyLoadQuery<monsterStatBlockQuery>(
     MonsterStatBlockQuery,
-    { uid },
+    { uid, edition },
     { fetchPolicy: "store-or-network" },
   ).compendiumMonster;
+};
 
 export const MonsterName = (props: { uid: string }): React.ReactElement => (
   <>{useMonster(props.uid)?.name ?? "Stat Block"}</>
@@ -61,6 +65,7 @@ export const MonsterStatBlock = (props: {
         fluff={parsed.fluff}
         legendaryGroup={parsed.legendaryGroup}
         imageUrl={monster.imageUrl ?? null}
+        is2024={monster.edition === "RULES_2024"}
       />
     </div>
   );

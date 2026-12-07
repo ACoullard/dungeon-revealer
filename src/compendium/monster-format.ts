@@ -113,8 +113,11 @@ const SPELL_LEVEL_NAMES = [
 const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
-const titleCase = (text: string) =>
-  text.replace(/\b\w/g, (char) => char.toUpperCase());
+/** Capitalizes every word, leaving inline tags such as `{@recharge 5}` alone. */
+export const titleCase = (text: string) =>
+  text.replace(/\{@[^}]*\}|\b\w/g, (match) =>
+    match.length > 1 ? match : match.toUpperCase(),
+  );
 
 export const formatBonus = (value: number) =>
   value >= 0 ? `+${value}` : `−${Math.abs(value)}`;
@@ -391,29 +394,40 @@ const getCrNumber = (cr: string) => {
   return fraction ? Number(fraction[1]) / Number(fraction[2]) : Number(cr);
 };
 
-const formatXp = (xp: number) => `${xp.toLocaleString("en-US")} XP`;
+export const formatNumber = (value: number) => value.toLocaleString("en-US");
 
-/** E.g. "10 (5,900 XP, or 7,200 XP when encountered in its lair)". */
-export const formatChallenge = (monster: Monster): string | null => {
+/** The challenge rating with the XP for defeating the creature, also in its lair. */
+export const getChallenge = (monster: Monster) => {
   const cr = getCrText(monster.cr);
   if (cr === null) return null;
   const record = isRecord(monster.cr) ? monster.cr : {};
-  const xp = typeof record.xp === "number" ? record.xp : XP_BY_CR[cr];
-  const lair =
-    typeof record.xpLair === "number"
-      ? record.xpLair
-      : typeof record.lair === "string"
-        ? XP_BY_CR[record.lair]
-        : undefined;
+  return {
+    cr,
+    xp: typeof record.xp === "number" ? record.xp : XP_BY_CR[cr],
+    lairXp:
+      typeof record.xpLair === "number"
+        ? record.xpLair
+        : typeof record.lair === "string"
+          ? XP_BY_CR[record.lair]
+          : undefined,
+  };
+};
+
+const formatXp = (xp: number) => `${formatNumber(xp)} XP`;
+
+/** E.g. "10 (5,900 XP, or 7,200 XP when encountered in its lair)". */
+export const formatChallenge = (monster: Monster): string | null => {
+  const challenge = getChallenge(monster);
+  if (challenge === null) return null;
   const xpText = [
-    xp !== undefined ? formatXp(xp) : "",
-    lair !== undefined
-      ? `or ${formatXp(lair)} when encountered in its lair`
+    challenge.xp !== undefined ? formatXp(challenge.xp) : "",
+    challenge.lairXp !== undefined
+      ? `or ${formatXp(challenge.lairXp)} when encountered in its lair`
       : "",
   ]
     .filter(Boolean)
     .join(", ");
-  return xpText ? `${cr} (${xpText})` : cr;
+  return xpText ? `${challenge.cr} (${xpText})` : challenge.cr;
 };
 
 export const getProficiencyBonus = (monster: Monster): number | null => {
@@ -472,13 +486,19 @@ const FREQUENCY_LABELS: Record<string, string> = {
   charges: "charge",
 };
 
-/** The lines of a spellcasting feature after its header: "At will: ...", "1st level (4 slots): ...". */
-export const getSpellcastingLines = (spellcasting: EntryRecord): string[] => {
+/**
+ * The lines of a spellcasting feature after its header: "At will: ...",
+ * "1st level (4 slots): ...". 2024 stat blocks title-case the labels.
+ */
+export const getSpellcastingLines = (
+  spellcasting: EntryRecord,
+  is2024 = false,
+): string[] => {
   const hidden = new Set(asArray(spellcasting.hidden).map(String));
   const lines: string[] = [];
   const add = (label: string, spells: unknown) => {
     const list = formatSpellList(spells);
-    if (list) lines.push(`${label}: ${list}`);
+    if (list) lines.push(`${is2024 ? titleCase(label) : label}: ${list}`);
   };
   if (!hidden.has("constant")) add("Constant", spellcasting.constant);
   if (!hidden.has("will")) add("At will", spellcasting.will);

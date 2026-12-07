@@ -36,6 +36,7 @@ import { useSelectedItems } from "./shared-token-state";
 import { MonsterSummary } from "./compendium/monster-summary";
 import { parseMonster } from "./compendium/monster-format";
 import { useStatBlockWindowActions } from "./compendium/stat-block-windows";
+import { useCompendiumEdition } from "./compendium/compendium-edition";
 import {
   useMonsterLinkChanges,
   useSelectMonsterDialog,
@@ -378,20 +379,25 @@ const NoteReferenceField = (props: {
 };
 
 const SharedTokenMenuMonsterQuery = graphql`
-  query sharedTokenMenuMonsterQuery($uid: String!) {
-    compendiumMonster(uid: $uid) {
+  query sharedTokenMenuMonsterQuery(
+    $uid: String!
+    $edition: CompendiumEdition
+  ) {
+    compendiumMonster(uid: $uid, edition: $edition) {
       id
       name
+      edition
       data
     }
   }
 `;
 
 const MonsterAsidePreview = (props: { uid: string }) => {
+  const [edition] = useCompendiumEdition();
   const { compendiumMonster: monster } =
     useLazyLoadQuery<sharedTokenMenuMonsterQuery>(
       SharedTokenMenuMonsterQuery,
-      { uid: props.uid },
+      { uid: props.uid, edition },
       { fetchPolicy: "store-or-network" },
     );
   const parsed = React.useMemo(
@@ -409,7 +415,10 @@ const MonsterAsidePreview = (props: { uid: string }) => {
     >
       {parsed && monster ? (
         <>
-          <MonsterSummary monster={parsed} />
+          <MonsterSummary
+            monster={parsed}
+            is2024={monster.edition === "RULES_2024"}
+          />
           <div className="flex justify-end pt-2">
             <Button
               size="xs"

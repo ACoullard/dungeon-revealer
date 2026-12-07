@@ -15,6 +15,7 @@ import {
   SelectableListItem,
 } from "@/components/selectable-list";
 import { ErrorBoundary } from "../error-boundary";
+import { useCompendiumEdition } from "./compendium-edition";
 import type { monsterSearch_MonstersFragment$key } from "./__generated__/monsterSearch_MonstersFragment.graphql";
 import type {
   monsterSearchQuery,
@@ -27,10 +28,15 @@ const MonstersFragment = graphql`
     count: { type: "Int", defaultValue: 50 }
     cursor: { type: "String" }
     filter: { type: "CompendiumMonsterFilter" }
+    edition: { type: "CompendiumEdition" }
   )
   @refetchable(queryName: "monsterSearch_MoreMonstersQuery") {
-    compendiumMonsters(first: $count, after: $cursor, filter: $filter)
-      @connection(key: "monsterSearch_compendiumMonsters") {
+    compendiumMonsters(
+      first: $count
+      after: $cursor
+      filter: $filter
+      edition: $edition
+    ) @connection(key: "monsterSearch_compendiumMonsters") {
       edges {
         node {
           id
@@ -48,9 +54,13 @@ const MonstersFragment = graphql`
 `;
 
 const MonsterSearchQuery = graphql`
-  query monsterSearchQuery($filter: CompendiumMonsterFilter) {
-    ...monsterSearch_MonstersFragment @arguments(filter: $filter)
-    compendiumMonsterFilterOptions {
+  query monsterSearchQuery(
+    $filter: CompendiumMonsterFilter
+    $edition: CompendiumEdition
+  ) {
+    ...monsterSearch_MonstersFragment
+      @arguments(filter: $filter, edition: $edition)
+    compendiumMonsterFilterOptions(edition: $edition) {
       types
       sources
     }
@@ -198,9 +208,10 @@ const MonsterResults = (props: {
 }) => {
   // Previous results stay visible while new ones load.
   const filter = React.useDeferredValue(props.filter);
+  const [edition] = useCompendiumEdition();
   const data = useLazyLoadQuery<monsterSearchQuery>(
     MonsterSearchQuery,
-    { filter: toQueryFilter(filter) },
+    { filter: toQueryFilter(filter), edition },
     { fetchPolicy: "store-and-network", fetchKey: props.fetchKey },
   );
   const options = data.compendiumMonsterFilterOptions;

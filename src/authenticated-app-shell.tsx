@@ -26,6 +26,7 @@ import {
   StatBlockWindows,
   StatBlockWindowsProvider,
 } from "./compendium/stat-block-windows";
+import { CompendiumEditionProvider } from "./compendium/compendium-edition";
 
 const useShowChatState = () =>
   usePersistedState<"show" | "hidden">("chat.state", {
@@ -127,103 +128,107 @@ const AuthenticatedAppShellRenderer: React.FC<
   return (
     <ChatPositionContext.Provider value={chatPositionContextValue}>
       <NoteWindowContextProvider>
-        <StatBlockWindowsProvider>
-          <div className="relative flex h-full overflow-hidden">
-            <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-              <ErrorBoundary
-                fallback={
-                  <SplashScreen text="Something went wrong. Reload the page to try again." />
-                }
+        <CompendiumEditionProvider>
+          <StatBlockWindowsProvider>
+            <div className="relative flex h-full overflow-hidden">
+              <div
+                style={{ flex: 1, position: "relative", overflow: "hidden" }}
               >
-                <React.Suspense fallback={<SplashScreen text="Loading..." />}>
-                  {children}
+                <ErrorBoundary
+                  fallback={
+                    <SplashScreen text="Something went wrong. Reload the page to try again." />
+                  }
+                >
+                  <React.Suspense fallback={<SplashScreen text="Loading..." />}>
+                    {children}
+                  </React.Suspense>
+                </ErrorBoundary>
+              </div>
+              <ErrorBoundary fallback={null}>
+                <React.Suspense fallback={null}>
+                  <SplashShareImage />
                 </React.Suspense>
               </ErrorBoundary>
+              {isMapOnly === false ? (
+                <React.Fragment>
+                  <animated.div
+                    style={{
+                      display: "flex",
+                      position: "absolute",
+                      right: 0,
+                      height: "100%",
+                      transform: chatPosition.x.to(
+                        (value) => `translateX(${value}px)`,
+                      ),
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <div className="pointer-events-auto mt-2.5 mr-2.5 flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="shadow-md"
+                        aria-label="Search notes"
+                        title="Search notes (Ctrl+Shift+F)"
+                        onClick={() => setShowSearch(true)}
+                      >
+                        <Search />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="relative shadow-md"
+                        aria-label={
+                          chatState === "show" ? "Hide chat" : "Show chat"
+                        }
+                        aria-expanded={chatState === "show"}
+                        onClick={() => {
+                          resetUnreadMessages();
+                          setShowChatState((showChat) =>
+                            showChat === "show" ? "hidden" : "show",
+                          );
+                        }}
+                      >
+                        <MessageCircle />
+                        {hasUnreadMessages ? (
+                          <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-destructive">
+                            <span className="sr-only">Unread messages</span>
+                          </span>
+                        ) : null}
+                      </Button>
+                    </div>
+                    <div
+                      className="pointer-events-auto h-full border-l bg-background"
+                      style={{ width: chatWidth }}
+                    >
+                      <ErrorBoundary fallback={null}>
+                        <React.Suspense fallback={null}>
+                          <Chat
+                            toggleShowDiceRollNotes={toggleShowDiceRollNotes}
+                          />
+                        </React.Suspense>
+                      </ErrorBoundary>
+                    </div>
+                  </animated.div>
+                </React.Fragment>
+              ) : null}
             </div>
-            <ErrorBoundary fallback={null}>
-              <React.Suspense fallback={null}>
-                <SplashShareImage />
-              </React.Suspense>
-            </ErrorBoundary>
             {isMapOnly === false ? (
               <React.Fragment>
-                <animated.div
-                  style={{
-                    display: "flex",
-                    position: "absolute",
-                    right: 0,
-                    height: "100%",
-                    transform: chatPosition.x.to(
-                      (value) => `translateX(${value}px)`,
-                    ),
-                    pointerEvents: "none",
-                  }}
-                >
-                  <div className="pointer-events-auto mt-2.5 mr-2.5 flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="shadow-md"
-                      aria-label="Search notes"
-                      title="Search notes (Ctrl+Shift+F)"
-                      onClick={() => setShowSearch(true)}
-                    >
-                      <Search />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="relative shadow-md"
-                      aria-label={
-                        chatState === "show" ? "Hide chat" : "Show chat"
-                      }
-                      aria-expanded={chatState === "show"}
-                      onClick={() => {
-                        resetUnreadMessages();
-                        setShowChatState((showChat) =>
-                          showChat === "show" ? "hidden" : "show",
-                        );
-                      }}
-                    >
-                      <MessageCircle />
-                      {hasUnreadMessages ? (
-                        <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-destructive">
-                          <span className="sr-only">Unread messages</span>
-                        </span>
-                      ) : null}
-                    </Button>
-                  </div>
-                  <div
-                    className="pointer-events-auto h-full border-l bg-background"
-                    style={{ width: chatWidth }}
-                  >
-                    <ErrorBoundary fallback={null}>
-                      <React.Suspense fallback={null}>
-                        <Chat
-                          toggleShowDiceRollNotes={toggleShowDiceRollNotes}
-                        />
-                      </React.Suspense>
-                    </ErrorBoundary>
-                  </div>
-                </animated.div>
+                <TokenInfoAside />
+                <StatBlockWindows />
+                {showSearch ? (
+                  <NoteSearch close={() => setShowSearch(false)} />
+                ) : null}
+                {diceRollNotesState === "show" ? (
+                  <React.Suspense fallback={null}>
+                    <DiceRollNotes close={toggleShowDiceRollNotes} />
+                  </React.Suspense>
+                ) : null}
               </React.Fragment>
             ) : null}
-          </div>
-          {isMapOnly === false ? (
-            <React.Fragment>
-              <TokenInfoAside />
-              <StatBlockWindows />
-              {showSearch ? (
-                <NoteSearch close={() => setShowSearch(false)} />
-              ) : null}
-              {diceRollNotesState === "show" ? (
-                <React.Suspense fallback={null}>
-                  <DiceRollNotes close={toggleShowDiceRollNotes} />
-                </React.Suspense>
-              ) : null}
-            </React.Fragment>
-          ) : null}
-        </StatBlockWindowsProvider>
+          </StatBlockWindowsProvider>
+        </CompendiumEditionProvider>
       </NoteWindowContextProvider>
     </ChatPositionContext.Provider>
   );

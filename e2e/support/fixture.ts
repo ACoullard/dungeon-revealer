@@ -62,6 +62,15 @@ export const compendiumDataset = {
   ogre: { uid: "test ogre|e2e", name: "Test Ogre", size: "L" },
 };
 
+/**
+ * `compendium_data/test-2024`: a 2024-rules folder. It holds its own copy of
+ * the Test Ogre, reprinted as the Test Ogre Brute.
+ */
+export const compendiumDataset2024 = {
+  name: "test-2024",
+  ogreBrute: { uid: "test ogre brute|e2e24", name: "Test Ogre Brute" },
+};
+
 export const assetPath = (fileName: string) =>
   path.join(__dirname, "..", "fixtures", "assets", fileName);
 

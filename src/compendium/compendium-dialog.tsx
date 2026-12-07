@@ -11,12 +11,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ErrorBoundary } from "../error-boundary";
 import { useAsyncMutation } from "../relay-utilities";
 import { useConfirmationDialog } from "../hooks/use-confirmation-dialog";
 import { MonsterSearch, type SelectedMonster } from "./monster-search";
 import { MonsterStatBlock } from "./monster-stat-block";
 import { useStatBlockWindowActions } from "./stat-block-windows";
+import {
+  EDITION_LABELS,
+  parseEdition,
+  useCompendiumEdition,
+  type Edition,
+} from "./compendium-edition";
 import type { compendiumDialogDatasetsQuery } from "./__generated__/compendiumDialogDatasetsQuery.graphql";
 import type { compendiumDialogImportMutation } from "./__generated__/compendiumDialogImportMutation.graphql";
 import type { compendiumDialogRemoveMutation } from "./__generated__/compendiumDialogRemoveMutation.graphql";
@@ -27,6 +34,7 @@ const DatasetsQuery = graphql`
       id
       name
       folderExists
+      edition
       importedAt
       entityCount
       monsterCount
@@ -40,6 +48,7 @@ const ImportMutation = graphql`
   mutation compendiumDialogImportMutation($input: CompendiumDatasetInput!) {
     compendiumDatasetImport(input: $input) {
       id
+      edition
       importedAt
       entityCount
       monsterCount
@@ -55,6 +64,7 @@ const RemoveMutation = graphql`
       removedDatasetId
       dataset {
         id
+        edition
         importedAt
         entityCount
         monsterCount
@@ -71,6 +81,52 @@ const getErrorMessage = (error: unknown) =>
     : error instanceof Error
       ? error.message
       : "Unknown error.";
+
+type Dataset =
+  compendiumDialogDatasetsQuery["response"]["compendiumDatasets"][number];
+
+const formatImportStatus = (dataset: Dataset) => {
+  if (dataset.importedAt == null) return "Not imported";
+  const edition = parseEdition(dataset.edition);
+  return [
+    edition ? EDITION_LABELS[edition] : null,
+    `Imported ${new Date(dataset.importedAt).toLocaleString()}`,
+    `${dataset.monsterCount.toLocaleString()} monsters`,
+    `${dataset.entityCount.toLocaleString()} entries`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+
+const EditionToggle = () => {
+  const [edition, setEdition] = useCompendiumEdition();
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border p-4">
+      <div className="min-w-0 flex-1">
+        <h3 className="font-medium">Rules edition</h3>
+        <p className="text-xs text-muted-foreground">
+          Data for both editions is imported. Monster search and linked stat
+          blocks use the folders of this edition.
+        </p>
+      </div>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        aria-label="Rules edition"
+        value={edition}
+        onValueChange={(value) => {
+          if (value) setEdition(value as Edition);
+        }}
+      >
+        {(Object.keys(EDITION_LABELS) as Edition[]).map((value) => (
+          <ToggleGroupItem key={value} value={value}>
+            {EDITION_LABELS[value]}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
+  );
+};
 
 const DatasetList = (props: {
   fetchKey: number;
@@ -116,8 +172,13 @@ const DatasetList = (props: {
     );
   }
 
+  const importedEditions = new Set(
+    datasets.map((dataset) => parseEdition(dataset.edition)).filter(Boolean),
+  );
+
   return (
     <>
+      {importedEditions.size > 1 ? <EditionToggle /> : null}
       <ul className="flex flex-col divide-y rounded-md border">
         {datasets.map((dataset) => (
           <li key={dataset.id} className="flex flex-col gap-2 p-4">
@@ -125,9 +186,7 @@ const DatasetList = (props: {
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-medium">{dataset.name}</h3>
                 <p className="text-xs text-muted-foreground">
-                  {dataset.importedAt == null
-                    ? "Not imported"
-                    : `Imported ${new Date(dataset.importedAt).toLocaleString()} · ${dataset.monsterCount.toLocaleString()} monsters · ${dataset.entityCount.toLocaleString()} entries`}
+                  {formatImportStatus(dataset)}
                   {dataset.folderExists ? "" : " · folder missing"}
                 </p>
               </div>

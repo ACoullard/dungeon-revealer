@@ -107,6 +107,38 @@ const formatAttack = (content: string) => {
   return `${ranges.filter(Boolean).join(" or ")} ${types.join(" or ")} Attack:`;
 };
 
+/** `{@atkr m,r}`: "Melee or Ranged Attack Roll:" (2024 stat blocks). */
+const formatAttackRoll = (content: string) => {
+  const ranges = [
+    ...new Set(
+      content
+        .split(",")
+        .map((kind) => ATTACK_PARTS[kind.trim()[0]])
+        .filter(Boolean),
+    ),
+  ];
+  return `${ranges.join(" or ")} Attack Roll:`;
+};
+
+const ABILITY_NAMES: Record<string, string> = {
+  str: "Strength",
+  dex: "Dexterity",
+  con: "Constitution",
+  int: "Intelligence",
+  wis: "Wisdom",
+  cha: "Charisma",
+};
+
+const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth"];
+
+/** `{@actSave dex}`: "Dexterity Saving Throw:"; several abilities are joined with "or". */
+const formatSavingThrow = (content: string) => {
+  const abilities = content
+    .split(",")
+    .map((ability) => ABILITY_NAMES[ability.trim()] ?? ability.trim());
+  return `${abilities.join(" or ")} Saving Throw:`;
+};
+
 const withSign = (value: string) => {
   const trimmed = value.trim();
   return /^\d/.test(trimmed) ? `+${trimmed}` : trimmed;
@@ -153,6 +185,25 @@ const Tag = ({ tag, content }: { tag: string; content: string }) => {
       return <code>{first}</code>;
     case "atk":
       return <i>{formatAttack(first)}</i>;
+    case "atkr":
+      return <i>{formatAttackRoll(first)}</i>;
+    case "actSave":
+      return <i>{formatSavingThrow(first)}</i>;
+    case "actSaveFail": {
+      const ordinal = ORDINALS[Number(first) - 1];
+      return <i>{ordinal ? `${ordinal} Failure:` : "Failure:"}</i>;
+    }
+    case "actSaveFailBy":
+      return <i>Failure by {first} or More:</i>;
+    case "actSaveSuccess":
+      return <i>Success:</i>;
+    case "actSaveSuccessOrFail":
+      return <i>Failure or Success:</i>;
+    case "actTrigger":
+      return <i>Trigger:</i>;
+    case "actResponse":
+      // "d" leads into a saving throw: "Response—Wisdom Saving Throw: ...".
+      return <i>{first === "d" ? "Response—" : "Response:"}</i>;
     case "hit":
       return <>{withSign(first)}</>;
     case "h":

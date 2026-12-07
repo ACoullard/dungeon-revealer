@@ -38,6 +38,22 @@ describe("TagText", () => {
     );
   });
 
+  it("formats 2024 attack rolls and saving throw effects", () => {
+    expect(render("{@atkr m,r} {@hit 4}")).toBe(
+      "<i>Melee or Ranged Attack Roll:</i> +4",
+    );
+    expect(
+      render(
+        "{@actSave con} {@dc 12}. {@actSaveFail 1} A. {@actSaveFail 2} B. {@actSaveFailBy 5} C. {@actSaveSuccess} D. {@actSaveSuccessOrFail} E.",
+      ),
+    ).toBe(
+      "<i>Constitution Saving Throw:</i> DC 12. <i>First Failure:</i> A. <i>Second Failure:</i> B. <i>Failure by 5 or More:</i> C. <i>Success:</i> D. <i>Failure or Success:</i> E.",
+    );
+    expect(render("{@actTrigger} Hit. {@actResponse d}{@actSave wis}")).toBe(
+      "<i>Trigger:</i> Hit. <i>Response—</i><i>Wisdom Saving Throw:</i>",
+    );
+  });
+
   it("links tags with a known 5e.tools page and shows the display text", () => {
     expect(render("{@spell fireball|PHB|big boom}")).toBe(
       '<a href="https://5e.tools/spells.html#fireball_phb" target="_blank" rel="noreferrer noopener" class="italic underline decoration-dotted underline-offset-2 hover:decoration-solid">big boom</a>',

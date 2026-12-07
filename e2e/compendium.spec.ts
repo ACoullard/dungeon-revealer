@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { findMapByTitle, getMap, uniqueTitle } from "./support/api";
 import {
   compendiumDataset as dataset,
+  compendiumDataset2024 as dataset2024,
   uploadMapImage as image,
 } from "./support/fixture";
 import {
@@ -77,4 +78,49 @@ test("the DM imports a compendium folder and links a token to a stat block", asy
   await expect(panel.getByLabel("Title")).toHaveValue(dataset.ogre.name);
   await page.getByRole("button", { name: "Open stat block" }).click();
   await expect(statBlockWindow).toContainText("59 (7d10 + 21)");
+});
+
+test("the DM switches between the 2014 and 2024 rules", async ({ page }) => {
+  await openDm(page);
+  await page.getByText("Compendium", { exact: true }).click();
+  const compendium = page.getByRole("dialog", { name: "Compendium" });
+  await compendium.getByRole("tab", { name: "Data" }).click();
+  for (const name of [dataset.name, dataset2024.name]) {
+    const folder = compendium.getByRole("listitem").filter({ hasText: name });
+    await folder.getByRole("button", { name: /^(Re-)?import$/i }).click();
+    await expect(folder).toContainText("Imported");
+  }
+  await expect(
+    compendium.getByRole("listitem").filter({ hasText: dataset2024.name }),
+  ).toContainText("5.5e (2024)");
+  const edition = compendium.getByRole("radiogroup", { name: "Rules edition" });
+  await expect(
+    edition.getByRole("radio", { name: "5.5e (2024)" }),
+  ).toBeChecked();
+
+  await compendium.getByRole("tab", { name: "Monsters" }).click();
+  await compendium.getByLabel("Search monsters").fill("test ogre");
+  const results = compendium.getByRole("list", { name: "Monsters" });
+  // The 2014 ogre is reprinted as the brute, so 2024 searches leave it out.
+  await expect(results.getByRole("button")).toHaveCount(1);
+  await results.getByText(dataset2024.ogreBrute.name).click();
+  const statBlock = compendium.getByRole("article");
+  await expect(statBlock).toContainText("Initiative +1 (11)");
+  await expect(statBlock).toContainText(
+    "Melee Attack Roll: +6, reach 5 ft. Hit: 13 (2d8 + 4) Bludgeoning damage.",
+  );
+  await expect(statBlock).toContainText(
+    "Dexterity Saving Throw: DC 14, one creature within 5 feet. Failure: 9 (2d8) Bludgeoning damage. Success: Half damage.",
+  );
+  await expect(statBlock).toContainText("Gear Javelin (4)");
+  await expect(statBlock).toContainText("CR 2 (XP 450; PB +2)");
+
+  await compendium.getByRole("tab", { name: "Data" }).click();
+  await edition.getByRole("radio", { name: "5e (2014)" }).click();
+  await compendium.getByRole("tab", { name: "Monsters" }).click();
+  await compendium.getByLabel("Search monsters").fill("test ogre");
+  await expect(results.getByRole("button")).toHaveCount(1);
+  await results.getByText(dataset.ogre.name).click();
+  await expect(statBlock).toContainText("Armor Class 11 (hide armor)");
+  await expect(statBlock).toContainText("Melee Weapon Attack:");
 });

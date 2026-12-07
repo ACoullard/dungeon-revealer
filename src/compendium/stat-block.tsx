@@ -24,12 +24,27 @@ import {
   getSpellcastingLines,
   type Monster,
 } from "./monster-format";
+import {
+  formatChallenge2024,
+  formatDamageList2024,
+  formatGear,
+  formatImmunities2024,
+  formatInitiative,
+  formatLanguages2024,
+  formatSenses2024,
+  formatSpeed2024,
+  formatSubtitle2024,
+  getAbilityRows,
+  getLegendaryHeader2024,
+} from "./monster-format-2024";
 
 export type StatBlockProps = {
   monster: Monster;
   fluff: EntryRecord | null;
   legendaryGroup: EntryRecord | null;
   imageUrl: string | null;
+  /** Lays the stat block out like the 2024 books. */
+  is2024: boolean;
 };
 
 /** The red tapered line between stat block sections. */
@@ -79,8 +94,11 @@ const CollapsibleSection = (props: {
   );
 };
 
-const Spellcasting = (props: { spellcasting: EntryRecord }) => {
-  const lines = getSpellcastingLines(props.spellcasting);
+const Spellcasting = (props: {
+  spellcasting: EntryRecord;
+  is2024: boolean;
+}) => {
+  const lines = getSpellcastingLines(props.spellcasting, props.is2024);
   return (
     <div className="flex flex-col gap-1">
       <NamedEntries
@@ -101,7 +119,11 @@ const Spellcasting = (props: { spellcasting: EntryRecord }) => {
   );
 };
 
-const Features = (props: { items: unknown; spellcasting?: EntryRecord[] }) => (
+const Features = (props: {
+  items: unknown;
+  spellcasting?: EntryRecord[];
+  is2024: boolean;
+}) => (
   <div className="flex flex-col gap-2">
     {asArray(props.items).map((item, index) =>
       isRecord(item) ? (
@@ -113,7 +135,11 @@ const Features = (props: { items: unknown; spellcasting?: EntryRecord[] }) => (
       ) : null,
     )}
     {props.spellcasting?.map((spellcasting, index) => (
-      <Spellcasting key={`spellcasting-${index}`} spellcasting={spellcasting} />
+      <Spellcasting
+        key={`spellcasting-${index}`}
+        spellcasting={spellcasting}
+        is2024={props.is2024}
+      />
     ))}
   </div>
 );
@@ -123,6 +149,7 @@ const Section = (props: {
   intro?: unknown[];
   items: unknown;
   spellcasting?: EntryRecord[];
+  is2024: boolean;
 }) => {
   const items = asArray(props.items);
   if (items.length === 0 && !props.spellcasting?.length) return null;
@@ -130,7 +157,11 @@ const Section = (props: {
     <CollapsibleSection title={props.title}>
       <div className="flex flex-col gap-2">
         {props.intro?.length ? <Entries entries={props.intro} /> : null}
-        <Features items={items} spellcasting={props.spellcasting} />
+        <Features
+          items={items}
+          spellcasting={props.spellcasting}
+          is2024={props.is2024}
+        />
       </div>
     </CollapsibleSection>
   );
@@ -153,42 +184,71 @@ const AbilityTable = (props: { monster: Monster }) => (
   </dl>
 );
 
-/** A monster stat block styled after the printed books. */
-export const StatBlock = ({
-  monster,
-  fluff,
-  legendaryGroup,
-  imageUrl,
-}: StatBlockProps): React.ReactElement => {
-  const spellcasting = getSpellcastingBySection(monster);
+const ABILITY_LABELS: Record<string, string> = {
+  str: "Str",
+  dex: "Dex",
+  con: "Con",
+  int: "Int",
+  wis: "Wis",
+  cha: "Cha",
+};
+
+/** Physical abilities on top, mental below, with modifier and save columns. */
+const AbilityTable2024 = (props: { monster: Monster }) => {
+  const rows = getAbilityRows(props.monster);
+  const columns = [0, 1, 2].map((column) => [rows[column], rows[column + 3]]);
+  return (
+    <div className="clear-both my-2 grid grid-cols-3 gap-2 text-center">
+      {columns.map((column, index) => (
+        <table
+          key={index}
+          className="w-full border-separate border-spacing-y-0.5"
+        >
+          <thead>
+            <tr className="text-[0.65rem] text-stat-block-heading uppercase">
+              <th>
+                <span className="sr-only">Ability</span>
+              </th>
+              <th>
+                <span className="sr-only">Score</span>
+              </th>
+              <th className="font-normal">Mod</th>
+              <th className="font-normal">Save</th>
+            </tr>
+          </thead>
+          <tbody>
+            {column.map((row, rowIndex) => (
+              <tr
+                key={row.ability}
+                className={cn(
+                  rowIndex === 0
+                    ? "bg-stat-block-inset"
+                    : "bg-stat-block-inset/50",
+                )}
+              >
+                <th
+                  scope="row"
+                  className="pl-1 text-left font-bold text-stat-block-heading"
+                >
+                  {ABILITY_LABELS[row.ability]}
+                </th>
+                <td>{row.score ?? "—"}</td>
+                <td>{row.modifier ?? "—"}</td>
+                <td>{row.save ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </div>
+  );
+};
+
+const Header2014 = ({ monster }: { monster: Monster }) => {
   const proficiencyBonus = getProficiencyBonus(monster);
   const initiative = isRecord(monster.initiative) ? monster.initiative : null;
-  const page = typeof monster.page === "number" ? ` p. ${monster.page}` : "";
-
   return (
-    <article
-      aria-label={`${monster.name} stat block`}
-      className="flow-root bg-stat-block px-4 py-3 font-serif text-sm leading-snug text-stat-block-foreground"
-    >
-      {imageUrl ? (
-        <img
-          src={imageUrl}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="float-right mb-2 ml-3 max-h-40 max-w-[35%] object-contain"
-          onError={(event) => {
-            event.currentTarget.hidden = true;
-          }}
-        />
-      ) : null}
-      <h2 className="text-2xl leading-tight font-bold text-stat-block-heading [font-variant:small-caps]">
-        {monster.name}
-      </h2>
-      <p className="italic">
-        <TagText text={formatSubtitle(monster)} />
-      </p>
-      <Rule />
+    <>
       <Property label="Armor Class" value={formatArmorClass(monster.ac)} />
       <Property label="Hit Points" value={formatHitPoints(monster.hp)} />
       <Property label="Speed" value={formatSpeed(monster.speed)} />
@@ -227,45 +287,138 @@ export const StatBlock = ({
           />
         ) : null}
       </div>
+    </>
+  );
+};
+
+const Header2024 = ({ monster }: { monster: Monster }) => (
+  <>
+    <div className="flex flex-wrap gap-x-6">
+      <Property label="AC" value={formatArmorClass(monster.ac)} />
+      <Property label="Initiative" value={formatInitiative(monster)} />
+    </div>
+    <Property label="HP" value={formatHitPoints(monster.hp)} />
+    <Property label="Speed" value={formatSpeed2024(monster.speed)} />
+    <AbilityTable2024 monster={monster} />
+    <Property label="Skills" value={formatSkills(monster.skill)} />
+    <Property
+      label="Vulnerabilities"
+      value={formatDamageList2024(monster.vulnerable, "vulnerable")}
+    />
+    <Property
+      label="Resistances"
+      value={formatDamageList2024(monster.resist, "resist")}
+    />
+    <Property label="Immunities" value={formatImmunities2024(monster)} />
+    <Property label="Gear" value={formatGear(monster.gear)} />
+    <Property label="Senses" value={formatSenses2024(monster)} />
+    <Property
+      label="Languages"
+      value={formatLanguages2024(monster.languages)}
+    />
+    <Property label="CR" value={formatChallenge2024(monster)} />
+  </>
+);
+
+/** A monster stat block styled after the printed books of its edition. */
+export const StatBlock = ({
+  monster,
+  fluff,
+  legendaryGroup,
+  imageUrl,
+  is2024,
+}: StatBlockProps): React.ReactElement => {
+  const spellcasting = getSpellcastingBySection(monster);
+  const page = typeof monster.page === "number" ? ` p. ${monster.page}` : "";
+  const hasLegendaryActions = asArray(monster.legendary).length > 0;
+
+  return (
+    <article
+      aria-label={`${monster.name} stat block`}
+      className="flow-root bg-stat-block px-4 py-3 font-serif text-sm leading-snug text-stat-block-foreground"
+    >
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="float-right mb-2 ml-3 max-h-40 max-w-[35%] object-contain"
+          onError={(event) => {
+            event.currentTarget.hidden = true;
+          }}
+        />
+      ) : null}
+      <h2 className="text-2xl leading-tight font-bold text-stat-block-heading [font-variant:small-caps]">
+        {monster.name}
+      </h2>
+      <p className="italic">
+        <TagText
+          text={is2024 ? formatSubtitle2024(monster) : formatSubtitle(monster)}
+        />
+      </p>
       <Rule />
-      <div className="flex flex-col gap-2">
-        <Features
+      {is2024 ? (
+        <Header2024 monster={monster} />
+      ) : (
+        <Header2014 monster={monster} />
+      )}
+      {is2024 ? (
+        <Section
+          title="Traits"
           items={monster.trait}
           spellcasting={spellcasting.get("trait")}
+          is2024
         />
-      </div>
+      ) : (
+        <>
+          <Rule />
+          <Features
+            items={monster.trait}
+            spellcasting={spellcasting.get("trait")}
+            is2024={false}
+          />
+        </>
+      )}
       <Section
         title="Actions"
         intro={asArray(monster.actionHeader)}
         items={monster.action}
         spellcasting={spellcasting.get("action")}
+        is2024={is2024}
       />
       <Section
         title="Bonus Actions"
         intro={asArray(monster.bonusHeader)}
         items={monster.bonus}
         spellcasting={spellcasting.get("bonus")}
+        is2024={is2024}
       />
       <Section
         title="Reactions"
         intro={asArray(monster.reactionHeader)}
         items={monster.reaction}
         spellcasting={spellcasting.get("reaction")}
+        is2024={is2024}
       />
       <Section
         title="Legendary Actions"
         intro={
-          asArray(monster.legendary).length > 0
-            ? getLegendaryHeader(monster)
-            : []
+          !hasLegendaryActions
+            ? []
+            : is2024
+              ? getLegendaryHeader2024(monster)
+              : getLegendaryHeader(monster)
         }
         items={monster.legendary}
         spellcasting={spellcasting.get("legendary")}
+        is2024={is2024}
       />
       <Section
         title="Mythic Actions"
         intro={asArray(monster.mythicHeader)}
         items={monster.mythic}
+        is2024={is2024}
       />
       {legendaryGroup && asArray(legendaryGroup.lairActions).length > 0 ? (
         <CollapsibleSection title="Lair Actions">
