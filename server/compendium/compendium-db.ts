@@ -50,8 +50,7 @@ export const MonsterDetailsModel = z.object({
 
 export type MonsterDetailsType = z.infer<typeof MonsterDetailsModel>;
 
-const selectMonsterSummaries = /* SQL */ `
-  SELECT
+const monsterSummaryColumns = /* SQL */ `
     "m"."id",
     "m"."dataset",
     "m"."name",
@@ -62,8 +61,11 @@ const selectMonsterSummaries = /* SQL */ `
     "m"."size",
     "m"."token_url" AS "tokenUrl",
     "m"."image_url" AS "imageUrl"
-  FROM
-    "compendium_monsters" AS "m"
+`;
+
+const selectMonsterSummaries = /* SQL */ `
+  SELECT ${monsterSummaryColumns}
+  FROM "compendium_monsters" AS "m"
 `;
 
 export const listDatasets = ({ db }: Dependencies) =>
@@ -263,50 +265,101 @@ export type MonsterFilter = {
   source: string | null;
 };
 
+export const MonsterSearchResultModel = MonsterSummaryModel.extend({
+  rank: z.number(),
+});
+
+export type MonsterSearchResultType = z.infer<typeof MonsterSearchResultModel>;
+
+export type MonsterSearchCursor = {
+  rank: number;
+  lastName: string;
+  lastId: string;
+};
+
 export type GetPaginatedMonstersParameter = {
   first: number;
   filter: MonsterFilter;
   scope: EditionScope;
-  cursor: { lastName: string; lastId: string } | null;
+  cursor: MonsterSearchCursor | null;
 };
+
+/** The lowercased name, punctuation as spaces and padded, so ' word ' matches whole words. */
+const paddedName = [..."(),-/"].reduce(
+  (expression, character) => `replace(${expression}, '${character}', ' ')`,
+  `' ' || lower("m"."name") || ' '`,
+);
+
+/**
+ * How well a name matches the search, best first: the whole name, a first
+ * whole word, a later whole word, the start of the first word, the start of a
+ * later word, anywhere. Within a rank shorter names come first, as the search
+ * makes up more of them.
+ */
+const nameMatchRank = /* SQL */ `
+  CASE
+    WHEN lower("m"."name") = $name THEN 0
+    WHEN instr(${paddedName}, ' ' || $name || ' ') = 1 THEN 1
+    WHEN instr(${paddedName}, ' ' || $name || ' ') > 1 THEN 2
+    WHEN instr(${paddedName}, ' ' || $name) = 1 THEN 3
+    WHEN instr(${paddedName}, ' ' || $name) > 1 THEN 4
+    ELSE 5
+  END
+`;
 
 export const getPaginatedMonsters = (
   { db }: Dependencies,
   { first, filter, scope, cursor }: GetPaginatedMonstersParameter,
-) =>
-  z.array(MonsterSummaryModel).parse(
+) => {
+  const isSearch = filter.name !== null;
+  return z.array(MonsterSearchResultModel).parse(
     db
       .prepare(
         /* SQL */ `
-        ${selectMonsterSummaries}
+        SELECT * FROM (
+          SELECT
+            ${monsterSummaryColumns},
+            ${isSearch ? nameMatchRank : "0"} AS "rank",
+            ${isSearch ? `length("m"."name")` : "0"} AS "nameLength"
+          FROM "compendium_monsters" AS "m"
+          ${sql.whereAnd(
+            ...scopeConditions(scope),
+            isSearch ? `instr(lower("m"."name"), $name) > 0` : null,
+            filter.crMin !== null ? `"m"."cr_value" >= $crMin` : null,
+            filter.crMax !== null ? `"m"."cr_value" <= $crMax` : null,
+            filter.type ? `"m"."type" = $type` : null,
+            filter.source ? `"m"."source" = $source` : null,
+          )}
+        )
         ${sql.whereAnd(
-          ...scopeConditions(scope),
-          filter.name ? `"m"."name" LIKE $name` : null,
-          filter.crMin !== null ? `"m"."cr_value" >= $crMin` : null,
-          filter.crMax !== null ? `"m"."cr_value" <= $crMax` : null,
-          filter.type ? `"m"."type" = $type` : null,
-          filter.source ? `"m"."source" = $source` : null,
           cursor
-            ? `("m"."name" COLLATE NOCASE > $lastName OR ("m"."name" COLLATE NOCASE = $lastName AND "m"."id" > $lastId))`
+            ? `("rank", "nameLength", "name" COLLATE NOCASE, "id") > ($rank, ${isSearch ? "length($lastName)" : "0"}, $lastName, $lastId)`
             : null,
         )}
         ORDER BY
-          "m"."name" COLLATE NOCASE,
-          "m"."id"
+          "rank",
+          "nameLength",
+          "name" COLLATE NOCASE,
+          "id"
         LIMIT $first
       `,
       )
       .all({
         $first: first,
         ...scopeParameters(scope),
-        ...(filter.name && { $name: `%${filter.name}%` }),
+        ...(filter.name && { $name: filter.name.toLowerCase() }),
         ...(filter.crMin !== null && { $crMin: filter.crMin }),
         ...(filter.crMax !== null && { $crMax: filter.crMax }),
         ...(filter.type && { $type: filter.type }),
         ...(filter.source && { $source: filter.source }),
-        ...(cursor && { $lastName: cursor.lastName, $lastId: cursor.lastId }),
+        ...(cursor && {
+          $rank: cursor.rank,
+          $lastName: cursor.lastName,
+          $lastId: cursor.lastId,
+        }),
       }),
   );
+};
 
 /**
  * A monster by uid. The same uid can be imported by datasets of both editions;

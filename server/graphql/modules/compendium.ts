@@ -1,6 +1,10 @@
 import { z } from "zod";
 import * as lib from "../../compendium/compendium-lib";
-import type { MonsterSummaryType } from "../../compendium/compendium-db";
+import type {
+  MonsterSearchCursor,
+  MonsterSearchResultType,
+  MonsterSummaryType,
+} from "../../compendium/compendium-db";
 import type { Edition } from "../../compendium/creature";
 import { t, type GraphQLContextType } from "../types-factory";
 import * as Relay from "./relay-spec";
@@ -190,7 +194,11 @@ const GraphQLCompendiumMonsterFilterOptionsType = t.objectType<{
 const GraphQLCompendiumMonsterFilterInput = t.inputObjectType({
   name: "CompendiumMonsterFilter",
   fields: () => ({
-    name: { type: t.String, description: "Substring of the monster name." },
+    name: {
+      type: t.String,
+      description:
+        "Substring of the monster name. Results are ordered by how well the name matches.",
+    },
     crMin: { type: t.Float },
     crMax: { type: t.Float },
     type: { type: t.String, description: "Creature type, e.g. 'humanoid'." },
@@ -198,12 +206,19 @@ const GraphQLCompendiumMonsterFilterInput = t.inputObjectType({
   }),
 });
 
-const MonsterCursorModel = z.tuple([z.literal("1"), z.string(), z.string()]);
+const MonsterCursorModel = z.tuple([
+  z.literal("2"),
+  z.number(),
+  z.string(),
+  z.string(),
+]);
 
 const monsterCursor = {
-  encode: (record: MonsterSummaryType) =>
-    Relay.base64Encode(JSON.stringify(["1", record.name, record.id])),
-  decode: (cursor: string | null | undefined) => {
+  encode: (record: MonsterSearchResultType) =>
+    Relay.base64Encode(
+      JSON.stringify(["2", record.rank, record.name, record.id]),
+    ),
+  decode: (cursor: string | null | undefined): MonsterSearchCursor | null => {
     if (cursor == null || cursor === "") return null;
     const result = MonsterCursorModel.safeParse(
       JSON.parse(Relay.base64Decode(cursor)),
@@ -211,7 +226,8 @@ const monsterCursor = {
     if (!result.success) {
       throw new Error("Invalid cursor.");
     }
-    return { lastName: result.data[1], lastId: result.data[2] };
+    const [, rank, lastName, lastId] = result.data;
+    return { rank, lastName, lastId };
   },
 };
 

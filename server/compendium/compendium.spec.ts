@@ -370,6 +370,46 @@ describe("compendiumMonsters", () => {
     expect(third.pageInfo.hasNextPage).toBe(false);
   });
 
+  it("orders name matches by relevance, page by page", async () => {
+    const page = async (name: string, after: string | null) =>
+      (
+        await query<{ compendiumMonsters: MonsterConnection }>(
+          `query ($filter: CompendiumMonsterFilter, $after: String) {
+            compendiumMonsters(first: 1, filter: $filter, after: $after) {
+              edges { node { name } }
+              pageInfo { hasNextPage endCursor }
+            }
+          }`,
+          { filter: { name }, after },
+        )
+      ).compendiumMonsters;
+    const names = async (name: string) => {
+      const result: string[] = [];
+      let after: string | null = null;
+      for (;;) {
+        const connection = await page(name, after);
+        result.push(...connection.edges.map((edge) => edge.node.name));
+        if (!connection.pageInfo.hasNextPage) return result;
+        after = connection.pageInfo.endCursor;
+      }
+    };
+    expect(await names("Test Brute")).toEqual([
+      "Test Brute",
+      "Test Brute Captain",
+      "Giant Test Brute",
+    ]);
+    expect(await names("brute")).toEqual([
+      "Test Brute",
+      "Giant Test Brute",
+      "Test Brute Captain",
+    ]);
+    expect(await names("rute")).toEqual([
+      "Test Brute",
+      "Giant Test Brute",
+      "Test Brute Captain",
+    ]);
+  });
+
   it("returns the stat block data of a monster", async () => {
     const { compendiumMonster } = await query<{
       compendiumMonster: { uid: string; data: string; legendaryGroup: string };
@@ -432,9 +472,9 @@ describe("compendium editions", () => {
     expect(
       (await names("RULES_2014", { name: "test brute" })).monsters,
     ).toEqual([
-      "Giant Test Brute (HB, RULES_2014)",
       "Test Brute (HB, RULES_2014)",
       "Test Brute Captain (HB, RULES_2014)",
+      "Giant Test Brute (HB, RULES_2014)",
     ]);
   });
 

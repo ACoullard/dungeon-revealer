@@ -534,7 +534,7 @@ type CompendiumMonsterEdge {
 
 input CompendiumMonsterFilter {
   """
-  Substring of the monster name.
+  Substring of the monster name. Results are ordered by how well the name matches.
   """
   name: String
   crMin: Float
