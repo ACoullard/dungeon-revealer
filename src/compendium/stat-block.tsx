@@ -343,6 +343,7 @@ export const StatBlock = ({
     >
       {imageUrl ? (
         <img
+          key={imageUrl}
           src={imageUrl}
           alt=""
           loading="lazy"
