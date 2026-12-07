@@ -146,7 +146,7 @@ describe("buildDataset", () => {
     expect(findMonster(dataset, "orphan copy|hb").data._copy).toBeUndefined();
   });
 
-  it("detects the 2024 rules per source", async () => {
+  it("detects the rules edition per source", async () => {
     const modern = await buildDataset(path.join(fixturePath, "modern"));
     expect(modern.edition).toBe("2024");
     expect(
@@ -158,11 +158,14 @@ describe("buildDataset", () => {
       ),
     ).toEqual({
       "test brute|mod": ["2024", false],
-      // No 2024 markup of its own, but from a 2024 source.
+      // No 2024 markup of its own, but from a source that uses it.
       "quiet thing|mod": ["2024", false],
+      // An official book that is not a 2014 one.
+      "quiet shade|new": ["2024", false],
+      // Homebrew without 2024 markup.
       "test brute|hb": ["2014", true],
-      // Reprinted in a source the dataset does not have.
-      "lonely relic|old": ["2014", false],
+      // A 2014 book; reprinted in a source the dataset does not have.
+      "lonely relic|mm": ["2014", false],
     });
     expect(
       (await buildDataset(path.join(fixturePath, "homebrew"))).edition,
@@ -229,7 +232,7 @@ describe("compendium library", () => {
     const modern = await lib.importDataset(deps(), "modern");
     expect(modern.imported).toMatchObject({
       edition: "2024",
-      monsterCount: 4,
+      monsterCount: 5,
       warnings: [],
     });
     expect(lib.getMonsterById(deps(), "test brute|hb", "2024")?.dataset).toBe(
@@ -419,11 +422,12 @@ describe("compendium editions", () => {
     await lib.importDataset(deps(), "modern");
     expect(await names("RULES_2024")).toEqual({
       monsters: [
-        "Lonely Relic (OLD, RULES_2014)",
+        "Lonely Relic (MM, RULES_2014)",
+        "Quiet Shade (NEW, RULES_2024)",
         "Quiet Thing (MOD, RULES_2024)",
         "Test Brute (MOD, RULES_2024)",
       ],
-      sources: ["MOD", "OLD"],
+      sources: ["MM", "MOD", "NEW"],
     });
     expect(
       (await names("RULES_2014", { name: "test brute" })).monsters,
@@ -436,8 +440,8 @@ describe("compendium editions", () => {
 
   it("ignores the edition when only one is imported", async () => {
     await lib.importDataset(deps(), "modern");
-    expect((await names("RULES_2014")).monsters).toHaveLength(3);
-    expect((await names(null)).monsters).toHaveLength(3);
+    expect((await names("RULES_2014")).monsters).toHaveLength(4);
+    expect((await names(null)).monsters).toHaveLength(4);
   });
 
   it("returns the linked monster of the chosen edition", async () => {

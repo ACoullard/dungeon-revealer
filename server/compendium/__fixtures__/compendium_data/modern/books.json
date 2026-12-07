@@ -1,0 +1,10 @@
+{
+  "book": [
+    {
+      "name": "A Newer Book",
+      "id": "NEW",
+      "source": "NEW",
+      "published": "2025-06-01"
+    }
+  ]
+}

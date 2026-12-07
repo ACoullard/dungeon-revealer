@@ -12,6 +12,7 @@ import {
   type Entity,
 } from "./creature";
 import { getFluffImageUrl, getTokenUrl } from "./media-urls";
+import { isRules2014Source } from "./rules-2014-sources";
 
 export type EntityRow = {
   type: string;
@@ -58,6 +59,9 @@ const MONSTER_TYPES = new Set([
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Entity types of the folder's index of official books and adventures. */
+const PUBLICATION_TYPES = new Set(["book", "adventure"]);
 
 /** Action markup that only 2024 stat blocks use, e.g. `{@atkr m}` or `{@actSave dex}`. */
 const RULES_2024_TAG = /\{@(?:atkr|actSave|actTrigger|actResponse)\b/;
@@ -144,16 +148,29 @@ export const buildDataset = async (
   });
 
   const resolved = new Map<string, Entity>();
-  // Books are written for one edition, but not every 2024 monster attacks or
-  // forces a save, so the edition is decided per source.
-  const sources2024 = new Set<string>();
+  const sourcesWith2024Markup = new Set<string>();
   for (const [key, raw] of byType.get("monster")!) {
     const monster = monsterResolver.resolve(raw);
     resolved.set(key, monster);
     if (RULES_2024_TAG.test(JSON.stringify(monster))) {
-      sources2024.add(String(monster.source ?? ""));
+      sourcesWith2024Markup.add(String(monster.source ?? ""));
     }
   }
+  const officialSources = new Set(
+    entities
+      .filter((entity) => PUBLICATION_TYPES.has(entity.type))
+      .map((entity) => entity.source.toLowerCase()),
+  );
+  // Editions are decided per source: official books that are not 2014 ones
+  // are newer and so 2024. Homebrew is 2014 unless it uses 2024 markup, which
+  // not every 2024 monster has (some neither attack nor force saves).
+  const getSourceEdition = (source: string): Edition =>
+    isRules2014Source(source)
+      ? "2014"
+      : sourcesWith2024Markup.has(source) ||
+          officialSources.has(source.toLowerCase())
+        ? "2024"
+        : "2014";
 
   const monsters: MonsterRow[] = [];
   for (const [key, monster] of resolved) {
@@ -185,7 +202,7 @@ export const buildDataset = async (
       id: key,
       name: monster.name,
       source,
-      edition: sources2024.has(source) ? "2024" : "2014",
+      edition: getSourceEdition(source),
       isReprinted: getReprintKeys(monster).some((reprint) =>
         resolved.has(reprint),
       ),
@@ -202,7 +219,9 @@ export const buildDataset = async (
   }
 
   return {
-    edition: sources2024.size > 0 ? "2024" : "2014",
+    edition: monsters.some((monster) => monster.edition === "2024")
+      ? "2024"
+      : "2014",
     entities,
     monsters,
     warnings,
