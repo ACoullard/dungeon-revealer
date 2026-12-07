@@ -277,8 +277,13 @@ export const MonsterSearch = (props: {
   /** Change to reload the results, e.g. after an import. */
   fetchKey?: number;
   emptyMessage?: React.ReactNode;
+  /** Search text to start with, e.g. the title of the token being linked. */
+  initialName?: string;
 }): React.ReactElement => {
-  const [filter, setFilter] = React.useState(emptyFilter);
+  const [filter, setFilter] = React.useState(() => ({
+    ...emptyFilter,
+    name: props.initialName ?? "",
+  }));
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="relative px-3">

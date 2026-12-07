@@ -144,6 +144,7 @@ const SharedTokenMenuMapFragment = graphql`
     }
     tokens {
       id
+      label
       color
       isVisibleForPlayers
       isMovableByPlayers
@@ -446,6 +447,8 @@ const MonsterReferenceField = (props: {
   /** Whether any of the tokens is linked. */
   isLinked: boolean;
   tokenCount: number;
+  /** Title of the tokens, used as the initial monster search. */
+  tokenLabel: string;
   columnWidth: number;
   onChange: (changes: TokenChanges) => void;
 }) => {
@@ -454,9 +457,15 @@ const MonsterReferenceField = (props: {
     useSelectMonsterDialog();
   const getLinkChanges = useMonsterLinkChanges();
   const showDialog = () =>
-    showSelectMonsterDialog(props.tokenCount, async (monster, options) => {
-      props.onChange(await getLinkChanges(monster, options, props.columnWidth));
-    });
+    showSelectMonsterDialog(
+      props.tokenCount,
+      props.tokenLabel.trim(),
+      async (monster, options) => {
+        props.onChange(
+          await getLinkChanges(monster, options, props.columnWidth),
+        );
+      },
+    );
 
   return (
     <div className="flex flex-wrap gap-1">
@@ -751,6 +760,7 @@ const SingleTokenPanels = (props: {
               value={token.monsterId ?? null}
               isLinked={token.monsterId != null}
               tokenCount={1}
+              tokenLabel={token.label}
               columnWidth={columnWidth}
               onChange={(changes) => {
                 if (changes.radius !== undefined) {
@@ -970,6 +980,11 @@ const MultiTokenPanel = (props: {
             }
             isLinked={props.tokens.some((token) => token.monsterId != null)}
             tokenCount={props.tokens.length}
+            tokenLabel={
+              props.tokens.every((token) => token.label === firstToken.label)
+                ? firstToken.label
+                : ""
+            }
             columnWidth={props.columnWidth ?? 150}
             onChange={(changes) => {
               applyToAll(changes);

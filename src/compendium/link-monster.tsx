@@ -125,6 +125,7 @@ const OptionCheckbox = (props: {
 
 const SelectMonsterDialog = (props: {
   tokenCount: number;
+  initialSearch: string;
   onSelect: (monster: SelectedMonster, options: LinkOptions) => Promise<void>;
   onClose: () => void;
 }) => {
@@ -164,6 +165,7 @@ const SelectMonsterDialog = (props: {
               selectedUid={selected?.uid ?? null}
               onSelect={setSelected}
               onActivate={(monster) => void link(monster)}
+              initialName={props.initialSearch}
               emptyMessage="No monsters found. Import compendium data in the Compendium dialog."
             />
           </div>
@@ -225,6 +227,7 @@ export const useSelectMonsterDialog = () => {
   const show = React.useCallback(
     (
       tokenCount: number,
+      initialSearch: string,
       onSelect: (
         monster: SelectedMonster,
         options: LinkOptions,
@@ -233,6 +236,7 @@ export const useSelectMonsterDialog = () => {
       setNode(
         <SelectMonsterDialog
           tokenCount={tokenCount}
+          initialSearch={initialSearch}
           onSelect={onSelect}
           onClose={() => setNode(null)}
         />,
