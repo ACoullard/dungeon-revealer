@@ -55,6 +55,117 @@ const WindowOptionButton = (props: { option: WindowOption }) => {
   );
 };
 
+type WindowRect = { x: number; y: number; width: number; height: number };
+
+const MIN_WIDTH = 300;
+const MIN_BODY_HEIGHT = 100;
+
+type Handle = {
+  name: string;
+  /** The edge each axis moves: -1 left/top, 1 right/bottom, 0 none. */
+  x: -1 | 0 | 1;
+  y: -1 | 0 | 1;
+  className: string;
+};
+
+const resizeHandles: Handle[] = [
+  {
+    name: "top",
+    x: 0,
+    y: -1,
+    className: "inset-x-2 -top-1 h-2 cursor-ns-resize",
+  },
+  {
+    name: "bottom",
+    x: 0,
+    y: 1,
+    className: "inset-x-2 -bottom-1 h-2 cursor-ns-resize",
+  },
+  {
+    name: "left",
+    x: -1,
+    y: 0,
+    className: "inset-y-2 -left-1 w-2 cursor-ew-resize",
+  },
+  {
+    name: "right",
+    x: 1,
+    y: 0,
+    className: "inset-y-2 -right-1 w-2 cursor-ew-resize",
+  },
+  {
+    name: "top-left",
+    x: -1,
+    y: -1,
+    className: "-top-1 -left-1 size-3 cursor-nwse-resize",
+  },
+  {
+    name: "top-right",
+    x: 1,
+    y: -1,
+    className: "-top-1 -right-1 size-3 cursor-nesw-resize",
+  },
+  {
+    name: "bottom-left",
+    x: -1,
+    y: 1,
+    className: "-bottom-1 -left-1 size-3 cursor-nesw-resize",
+  },
+  {
+    name: "bottom-right",
+    x: 1,
+    y: 1,
+    className: "-right-1 -bottom-1 size-3 cursor-nwse-resize",
+  },
+];
+
+const resizeAxis = (
+  start: number,
+  size: number,
+  movement: number,
+  edge: -1 | 0 | 1,
+  minSize: number,
+) => {
+  if (edge === 0) return [start, size];
+  const nextSize = Math.max(size + edge * movement, minSize);
+  return [edge === -1 ? start + size - nextSize : start, nextSize];
+};
+
+const ResizeHandle = (props: {
+  handle: Handle;
+  getRect: () => WindowRect;
+  onResize: (rect: WindowRect, isDone: boolean) => void;
+}) => {
+  const { handle } = props;
+  const bind = useDrag(
+    ({ movement: [mx, my], memo = props.getRect(), last }) => {
+      const [x, width] = resizeAxis(
+        memo.x,
+        memo.width,
+        mx,
+        handle.x,
+        MIN_WIDTH,
+      );
+      const [y, height] = resizeAxis(
+        memo.y,
+        memo.height,
+        my,
+        handle.y,
+        MIN_BODY_HEIGHT,
+      );
+      props.onResize({ x, y, width, height }, last);
+      return memo;
+    },
+  );
+  return (
+    <div
+      {...bind()}
+      aria-hidden
+      className={cn("absolute z-10 touch-none select-none", handle.className)}
+    />
+  );
+};
+
 export const DraggableWindow = ({
   headerContent,
   bodyContent,
@@ -148,21 +259,18 @@ export const DraggableWindow = ({
     },
   });
 
-  const dimensionDragBind = useDrag(
-    ({ movement: [mx, my], down }) => {
-      api.start({
-        width: Math.max(mx, 300),
-        height: my,
-        immediate: true,
-      });
-      if (down === false) {
-        onDidResize?.();
-      }
-    },
-    {
-      initial: () => [props.width.get(), props.height.get()],
-    },
-  );
+  const resize = (rect: WindowRect, isDone: boolean) => {
+    api.start({ ...rect, immediate: true });
+    if (isDone) {
+      onDidResize?.();
+    }
+  };
+  const getRect = (): WindowRect => ({
+    x: props.x.get(),
+    y: props.y.get(),
+    width: props.width.get(),
+    height: props.height.get(),
+  });
 
   return (
     <animated.div
@@ -210,12 +318,14 @@ export const DraggableWindow = ({
       >
         {bodyContent}
       </animated.div>
-      <button
-        type="button"
-        aria-label="Resize window"
-        className="absolute right-0 bottom-0 size-4 cursor-nwse-resize"
-        {...dimensionDragBind()}
-      />
+      {resizeHandles.map((handle) => (
+        <ResizeHandle
+          key={handle.name}
+          handle={handle}
+          getRect={getRect}
+          onResize={resize}
+        />
+      ))}
       {sideBarContent ? (
         <div className="absolute top-[-1px] bottom-[-1px] left-0 flex w-[250px] -translate-x-full flex-col rounded-l-lg border bg-background">
           {sideBarContent}
