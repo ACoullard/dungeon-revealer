@@ -146,6 +146,29 @@ describe("buildDataset", () => {
     expect(findMonster(dataset, "orphan copy|hb").data._copy).toBeUndefined();
   });
 
+  it("detects the 2024 rules per source", async () => {
+    const modern = await buildDataset(path.join(fixturePath, "modern"));
+    expect(modern.edition).toBe("2024");
+    expect(
+      Object.fromEntries(
+        modern.monsters.map((monster) => [
+          monster.id,
+          [monster.edition, monster.isReprinted],
+        ]),
+      ),
+    ).toEqual({
+      "test brute|mod": ["2024", false],
+      // No 2024 markup of its own, but from a 2024 source.
+      "quiet thing|mod": ["2024", false],
+      "test brute|hb": ["2014", true],
+      // Reprinted in a source the dataset does not have.
+      "lonely relic|old": ["2014", false],
+    });
+    expect(
+      (await buildDataset(path.join(fixturePath, "homebrew"))).edition,
+    ).toBe("2014");
+  });
+
   it("does not treat Foundry exports as monsters", async () => {
     const dataset = await buildDataset(path.join(fixturePath, "homebrew"));
     expect(findMonster(dataset, "test brute|hb").data.system).toBeUndefined();
@@ -161,9 +184,13 @@ describe("compendium library", () => {
     const datasets = await lib.listDatasets(deps());
     expect(datasets.map((dataset) => dataset.name)).toEqual([
       "homebrew",
+      "modern",
       "other",
     ]);
-    expect(datasets[0].imported).toMatchObject({ monsterCount: 4 });
+    expect(datasets[0].imported).toMatchObject({
+      monsterCount: 4,
+      edition: "2014",
+    });
     expect(datasets[1].imported).toBe(null);
   });
 
@@ -180,9 +207,9 @@ describe("compendium library", () => {
     await expect(lib.importDataset(deps("user"), "homebrew")).rejects.toThrow(
       "Insufficient permissions",
     );
-    expect(() => lib.getMonsterById(deps("user"), "test brute|hb")).toThrow(
-      "Insufficient permissions",
-    );
+    expect(() =>
+      lib.getMonsterById(deps("user"), "test brute|hb", null),
+    ).toThrow("Insufficient permissions");
   });
 
   it("keeps monsters of the dataset that imported them first", async () => {
@@ -192,9 +219,29 @@ describe("compendium library", () => {
     expect(other.imported?.warnings).toContain(
       'Test Brute (HB) is already imported from "homebrew"',
     );
-    expect(lib.getMonsterById(deps(), "test brute|hb")?.dataset).toBe(
+    expect(lib.getMonsterById(deps(), "test brute|hb", null)?.dataset).toBe(
       "homebrew",
     );
+  });
+
+  it("lets datasets of different editions import the same monster", async () => {
+    await lib.importDataset(deps(), "homebrew");
+    const modern = await lib.importDataset(deps(), "modern");
+    expect(modern.imported).toMatchObject({
+      edition: "2024",
+      monsterCount: 4,
+      warnings: [],
+    });
+    expect(lib.getMonsterById(deps(), "test brute|hb", "2024")?.dataset).toBe(
+      "modern",
+    );
+    expect(lib.getMonsterById(deps(), "test brute|hb", "2014")?.dataset).toBe(
+      "homebrew",
+    );
+    // A monster only one edition has is found from either.
+    expect(
+      lib.getMonsterById(deps(), "giant test brute|hb", "2024")?.dataset,
+    ).toBe("homebrew");
   });
 
   it("replaces a dataset on re-import and deletes it on removal", async () => {
@@ -207,7 +254,7 @@ describe("compendium library", () => {
 
     const removed = await lib.removeDataset(deps(), "homebrew");
     expect(removed).toMatchObject({ name: "homebrew", imported: null });
-    expect(lib.getMonsterById(deps(), "test brute|hb")).toBe(null);
+    expect(lib.getMonsterById(deps(), "test brute|hb", null)).toBe(null);
     expect(
       db.prepare(`SELECT COUNT(*) AS "count" FROM "compendium_entities"`).get()
         ?.count,
@@ -331,5 +378,87 @@ describe("compendiumMonsters", () => {
     expect(JSON.parse(compendiumMonster.legendaryGroup).name).toBe(
       "Brute Lair",
     );
+  });
+});
+
+describe("compendium editions", () => {
+  const names = async (
+    edition: string | null,
+    filter: Record<string, unknown> = {},
+  ) => {
+    const result = await graphql({
+      schema,
+      source: `query ($edition: CompendiumEdition, $filter: CompendiumMonsterFilter) {
+        compendiumMonsters(edition: $edition, filter: $filter) {
+          edges { node { name source edition } }
+        }
+        compendiumMonsterFilterOptions(edition: $edition) { sources }
+      }`,
+      variableValues: { edition, filter },
+      contextValue: deps(),
+    });
+    expect(result.errors).toBeUndefined();
+    const data = result.data as {
+      compendiumMonsters: {
+        edges: Array<{
+          node: { name: string; source: string; edition: string };
+        }>;
+      };
+      compendiumMonsterFilterOptions: { sources: string[] };
+    };
+    return {
+      monsters: data.compendiumMonsters.edges.map(
+        ({ node }) => `${node.name} (${node.source}, ${node.edition})`,
+      ),
+      sources: data.compendiumMonsterFilterOptions.sources,
+    };
+  };
+
+  it("searches only the datasets of the chosen edition, without reprinted monsters in 2024", async () => {
+    await lib.importDataset(deps(), "homebrew");
+    await lib.importDataset(deps(), "modern");
+    expect(await names("RULES_2024")).toEqual({
+      monsters: [
+        "Lonely Relic (OLD, RULES_2014)",
+        "Quiet Thing (MOD, RULES_2024)",
+        "Test Brute (MOD, RULES_2024)",
+      ],
+      sources: ["MOD", "OLD"],
+    });
+    expect(
+      (await names("RULES_2014", { name: "test brute" })).monsters,
+    ).toEqual([
+      "Giant Test Brute (HB, RULES_2014)",
+      "Test Brute (HB, RULES_2014)",
+      "Test Brute Captain (HB, RULES_2014)",
+    ]);
+  });
+
+  it("ignores the edition when only one is imported", async () => {
+    await lib.importDataset(deps(), "modern");
+    expect((await names("RULES_2014")).monsters).toHaveLength(3);
+    expect((await names(null)).monsters).toHaveLength(3);
+  });
+
+  it("returns the linked monster of the chosen edition", async () => {
+    await lib.importDataset(deps(), "homebrew");
+    await lib.importDataset(deps(), "modern");
+    const monster = async (edition: string) => {
+      const result = await graphql({
+        schema,
+        source: `query ($edition: CompendiumEdition) {
+          compendiumMonster(uid: "test brute|hb", edition: $edition) { id dataset }
+        }`,
+        variableValues: { edition },
+        contextValue: deps(),
+      });
+      return (
+        result.data as { compendiumMonster: { id: string; dataset: string } }
+      ).compendiumMonster;
+    };
+    const classic = await monster("RULES_2014");
+    const modern = await monster("RULES_2024");
+    expect([classic.dataset, modern.dataset]).toEqual(["homebrew", "modern"]);
+    expect(classic.id).not.toBe(modern.id);
   });
 });

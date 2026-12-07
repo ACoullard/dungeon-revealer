@@ -174,9 +174,26 @@ type Query {
     first: Int
     after: String
     filter: CompendiumMonsterFilter
+
+    """
+    The edition the DM plays. With datasets of both editions imported, only those of this edition are used.
+    """
+    edition: CompendiumEdition
   ): CompendiumMonsterConnection!
-  compendiumMonster(uid: String!): CompendiumMonster
-  compendiumMonsterFilterOptions: CompendiumMonsterFilterOptions!
+  compendiumMonster(
+    uid: String!
+
+    """
+    The edition the DM plays. With datasets of both editions imported, only those of this edition are used.
+    """
+    edition: CompendiumEdition
+  ): CompendiumMonster
+  compendiumMonsterFilterOptions(
+    """
+    The edition the DM plays. With datasets of both editions imported, only those of this edition are used.
+    """
+    edition: CompendiumEdition
+  ): CompendiumMonsterFilterOptions!
   node(id: ID!): Node
 }
 
@@ -402,7 +419,7 @@ type MapToken {
   """
   The linked compendium monster, if it is imported. Is 'null' for players.
   """
-  monster: CompendiumMonster
+  monster(edition: CompendiumEdition): CompendiumMonster
 }
 
 """
@@ -418,6 +435,11 @@ type CompendiumMonster {
   dataset: String!
   name: String!
   source: String!
+
+  """
+  The rules edition the stat block is written for.
+  """
+  edition: CompendiumEdition!
   cr: String
   type: String
   size: String
@@ -445,11 +467,31 @@ type CompendiumMonster {
 }
 
 """
+A D&D 5e rules edition.
+"""
+enum CompendiumEdition {
+  """
+  5e as published in 2014.
+  """
+  RULES_2014
+
+  """
+  The 2024 revision of 5e ("5.5e").
+  """
+  RULES_2024
+}
+
+"""
 A folder of 5etools-format data in the compendium directory, and its import status.
 """
 type CompendiumDataset {
   id: ID!
   name: String!
+
+  """
+  RULES_2024 if any of its monsters is written for the 2024 rules; null if not imported.
+  """
+  edition: CompendiumEdition
 
   """
   False once the folder was removed after importing it.

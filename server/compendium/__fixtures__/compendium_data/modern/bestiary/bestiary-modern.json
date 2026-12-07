@@ -1,0 +1,50 @@
+{
+  "monster": [
+    {
+      "name": "Test Brute",
+      "source": "MOD",
+      "size": ["M"],
+      "type": "humanoid",
+      "cr": "2",
+      "dex": 14,
+      "initiative": { "proficiency": 1 },
+      "action": [
+        {
+          "name": "Club",
+          "entries": [
+            "{@atkr m} {@hit 5}, reach 5 ft. {@h}7 ({@damage 1d8 + 3}) Bludgeoning damage."
+          ]
+        },
+        {
+          "name": "Roar",
+          "entries": [
+            "{@actSave wis} {@dc 12}, each creature in a 10-foot Emanation. {@actSaveFail} The target is frightened."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Quiet Thing",
+      "source": "MOD",
+      "size": ["T"],
+      "type": "construct",
+      "cr": "0"
+    },
+    {
+      "name": "Test Brute",
+      "source": "HB",
+      "size": ["M"],
+      "type": "humanoid",
+      "cr": "2",
+      "reprintedAs": ["Test Brute|MOD"]
+    },
+    {
+      "name": "Lonely Relic",
+      "source": "OLD",
+      "size": ["S"],
+      "type": "undead",
+      "cr": "1",
+      "reprintedAs": ["Lonely Relic|ELSEWHERE"]
+    }
+  ]
+}

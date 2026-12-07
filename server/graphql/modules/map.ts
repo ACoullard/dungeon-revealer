@@ -7,7 +7,10 @@ import type { MapImageInfo, TileManifest } from "../../map-tiles";
 import { decodeImageId, GraphQLTokenImageType } from "./token-image";
 import { getTokenImageById } from "../../token-image-lib";
 import { randomUUID } from "crypto";
-import { GraphQLCompendiumMonsterType } from "./compendium";
+import {
+  GraphQLCompendiumEditionType,
+  GraphQLCompendiumMonsterType,
+} from "./compendium";
 import { getMonsterById } from "../../compendium/compendium-lib";
 
 const GraphQLMapTokenUpdateManyPropertiesInput = t.inputObjectType({
@@ -537,9 +540,10 @@ const GraphQLMapTokenType = t.objectType<MapTokenEntity>({
       description:
         "The linked compendium monster, if it is imported. Is 'null' for players.",
       type: GraphQLCompendiumMonsterType,
-      resolve: (source, _, context) =>
+      args: { edition: t.arg(GraphQLCompendiumEditionType) },
+      resolve: (source, args, context) =>
         context.session.role === "admin" && source.monsterId
-          ? getMonsterById(context, source.monsterId)
+          ? getMonsterById(context, source.monsterId, args.edition ?? null)
           : null,
     }),
   ],

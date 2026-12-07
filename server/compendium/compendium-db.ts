@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
 import * as sql from "../sql";
 import type { BuiltDataset } from "./compendium-import";
+import { EDITIONS, type Edition } from "./creature";
 
 export type Dependencies = {
   db: DatabaseSync;
@@ -10,8 +11,11 @@ export type Dependencies = {
 /** Stored warnings are capped; `warningCount` keeps the full number. */
 const MAX_STORED_WARNINGS = 500;
 
+const EditionModel = z.enum(EDITIONS);
+
 export const DatasetModel = z.object({
   name: z.string(),
+  edition: EditionModel,
   importedAt: z.number(),
   entityCount: z.number(),
   monsterCount: z.number(),
@@ -28,6 +32,7 @@ export const MonsterSummaryModel = z.object({
   dataset: z.string(),
   name: z.string(),
   source: z.string(),
+  edition: EditionModel,
   cr: z.string().nullable(),
   type: z.string().nullable(),
   size: z.string().nullable(),
@@ -47,17 +52,18 @@ export type MonsterDetailsType = z.infer<typeof MonsterDetailsModel>;
 
 const selectMonsterSummaries = /* SQL */ `
   SELECT
-    "id",
-    "dataset",
-    "name",
-    "source",
-    "cr",
-    "type",
-    "size",
-    "token_url" AS "tokenUrl",
-    "image_url" AS "imageUrl"
+    "m"."id",
+    "m"."dataset",
+    "m"."name",
+    "m"."source",
+    "m"."edition",
+    "m"."cr",
+    "m"."type",
+    "m"."size",
+    "m"."token_url" AS "tokenUrl",
+    "m"."image_url" AS "imageUrl"
   FROM
-    "compendium_monsters"
+    "compendium_monsters" AS "m"
 `;
 
 export const listDatasets = ({ db }: Dependencies) =>
@@ -67,6 +73,7 @@ export const listDatasets = ({ db }: Dependencies) =>
         /* SQL */ `
         SELECT
           "name",
+          "edition",
           "imported_at" AS "importedAt",
           "entity_count" AS "entityCount",
           "monster_count" AS "monsterCount",
@@ -101,7 +108,7 @@ const deleteDatasetRows = (db: DatabaseSync, name: string) => {
 
 /**
  * Replaces everything stored for the dataset. Monsters whose id is already
- * owned by another dataset are skipped with a warning.
+ * owned by another dataset of the same edition are skipped with a warning.
  */
 export const replaceDataset = (
   { db }: Dependencies,
@@ -126,22 +133,30 @@ export const replaceDataset = (
       });
     }
 
-    const findMonsterOwner = db.prepare(
-      `SELECT "dataset" FROM "compendium_monsters" WHERE "id" = ?`,
-    );
+    const findMonsterOwner = db.prepare(/* SQL */ `
+      SELECT "m"."dataset"
+      FROM "compendium_monsters" AS "m"
+      JOIN "compendium_datasets" AS "d" ON "d"."name" = "m"."dataset"
+      WHERE "m"."id" = $id AND "d"."edition" = $edition
+    `);
     const insertMonster = db.prepare(/* SQL */ `
       INSERT INTO "compendium_monsters" (
-        "id", "dataset", "name", "source", "cr", "cr_value", "type", "size",
-        "token_url", "image_url", "data", "fluff", "legendary_group"
+        "dataset", "id", "name", "source", "edition", "is_reprinted", "cr",
+        "cr_value", "type", "size", "token_url", "image_url", "data", "fluff",
+        "legendary_group"
       )
       VALUES (
-        $id, $dataset, $name, $source, $cr, $crValue, $type, $size,
-        $tokenUrl, $imageUrl, $data, $fluff, $legendaryGroup
+        $dataset, $id, $name, $source, $edition, $isReprinted, $cr,
+        $crValue, $type, $size, $tokenUrl, $imageUrl, $data, $fluff,
+        $legendaryGroup
       )
     `);
     let monsterCount = 0;
     for (const monster of params.dataset.monsters) {
-      const owner = findMonsterOwner.get(monster.id);
+      const owner = findMonsterOwner.get({
+        $id: monster.id,
+        $edition: params.dataset.edition,
+      });
       if (owner) {
         warnings.push(
           `${monster.name} (${monster.source}) is already imported from "${String(owner.dataset)}"`,
@@ -153,6 +168,8 @@ export const replaceDataset = (
         $dataset: params.name,
         $name: monster.name,
         $source: monster.source,
+        $edition: monster.edition,
+        $isReprinted: monster.isReprinted ? 1 : 0,
         $cr: monster.cr,
         $crValue: monster.crValue,
         $type: monster.type,
@@ -169,12 +186,17 @@ export const replaceDataset = (
     db.prepare(
       /* SQL */ `
       INSERT OR REPLACE INTO "compendium_datasets" (
-        "name", "imported_at", "entity_count", "monster_count", "warning_count", "warnings"
+        "name", "edition", "imported_at", "entity_count", "monster_count",
+        "warning_count", "warnings"
       )
-      VALUES ($name, $importedAt, $entityCount, $monsterCount, $warningCount, $warnings)
+      VALUES (
+        $name, $edition, $importedAt, $entityCount, $monsterCount,
+        $warningCount, $warnings
+      )
     `,
     ).run({
       $name: params.name,
+      $edition: params.dataset.edition,
       $importedAt: params.importedAt,
       $entityCount: params.dataset.entities.length,
       $monsterCount: monsterCount,
@@ -189,6 +211,50 @@ export const removeDataset = ({ db }: Dependencies, name: string) =>
     db.prepare(`DELETE FROM "compendium_datasets" WHERE "name" = ?`).run(name);
   });
 
+/**
+ * The monsters a request for an edition sees. With datasets of both editions
+ * imported, only those of the requested edition are searched; with one edition
+ * imported, the request is ignored. 2024 searches leave out monsters that were
+ * reprinted in the same dataset, as 5etools hides legacy content.
+ */
+export type EditionScope = {
+  edition: Edition | null;
+  isRestricted: boolean;
+};
+
+export const getEditionScope = (
+  { db }: Dependencies,
+  requested: Edition | null,
+): EditionScope => {
+  const editions = new Set(
+    z
+      .array(z.object({ edition: EditionModel }))
+      .parse(
+        db
+          .prepare(`SELECT DISTINCT "edition" FROM "compendium_datasets"`)
+          .all(),
+      )
+      .map((row) => row.edition),
+  );
+  const edition =
+    requested !== null && editions.has(requested)
+      ? requested
+      : editions.size === 1
+        ? [...editions][0]
+        : null;
+  return { edition, isRestricted: edition !== null && editions.size > 1 };
+};
+
+const scopeConditions = (scope: EditionScope) => [
+  scope.isRestricted
+    ? `"m"."dataset" IN (SELECT "name" FROM "compendium_datasets" WHERE "edition" = $edition)`
+    : null,
+  scope.edition === "2024" ? `"m"."is_reprinted" = 0` : null,
+];
+
+const scopeParameters = (scope: EditionScope): Record<string, string> =>
+  scope.isRestricted && scope.edition ? { $edition: scope.edition } : {};
+
 export type MonsterFilter = {
   name: string | null;
   crMin: number | null;
@@ -200,12 +266,13 @@ export type MonsterFilter = {
 export type GetPaginatedMonstersParameter = {
   first: number;
   filter: MonsterFilter;
+  scope: EditionScope;
   cursor: { lastName: string; lastId: string } | null;
 };
 
 export const getPaginatedMonsters = (
   { db }: Dependencies,
-  { first, filter, cursor }: GetPaginatedMonstersParameter,
+  { first, filter, scope, cursor }: GetPaginatedMonstersParameter,
 ) =>
   z.array(MonsterSummaryModel).parse(
     db
@@ -213,23 +280,25 @@ export const getPaginatedMonsters = (
         /* SQL */ `
         ${selectMonsterSummaries}
         ${sql.whereAnd(
-          filter.name ? `"name" LIKE $name` : null,
-          filter.crMin !== null ? `"cr_value" >= $crMin` : null,
-          filter.crMax !== null ? `"cr_value" <= $crMax` : null,
-          filter.type ? `"type" = $type` : null,
-          filter.source ? `"source" = $source` : null,
+          ...scopeConditions(scope),
+          filter.name ? `"m"."name" LIKE $name` : null,
+          filter.crMin !== null ? `"m"."cr_value" >= $crMin` : null,
+          filter.crMax !== null ? `"m"."cr_value" <= $crMax` : null,
+          filter.type ? `"m"."type" = $type` : null,
+          filter.source ? `"m"."source" = $source` : null,
           cursor
-            ? `("name" COLLATE NOCASE > $lastName OR ("name" COLLATE NOCASE = $lastName AND "id" > $lastId))`
+            ? `("m"."name" COLLATE NOCASE > $lastName OR ("m"."name" COLLATE NOCASE = $lastName AND "m"."id" > $lastId))`
             : null,
         )}
         ORDER BY
-          "name" COLLATE NOCASE,
-          "id"
+          "m"."name" COLLATE NOCASE,
+          "m"."id"
         LIMIT $first
       `,
       )
       .all({
         $first: first,
+        ...scopeParameters(scope),
         ...(filter.name && { $name: `%${filter.name}%` }),
         ...(filter.crMin !== null && { $crMin: filter.crMin }),
         ...(filter.crMax !== null && { $crMax: filter.crMax }),
@@ -239,37 +308,77 @@ export const getPaginatedMonsters = (
       }),
   );
 
-export const getMonsterById = ({ db }: Dependencies, id: string) =>
+/**
+ * A monster by uid. The same uid can be imported by datasets of both editions;
+ * the one of the scope's edition wins.
+ */
+export const getMonsterById = (
+  { db }: Dependencies,
+  id: string,
+  scope: EditionScope,
+) =>
   MonsterSummaryModel.nullable().parse(
-    db.prepare(`${selectMonsterSummaries} WHERE "id" = ?`).get(id) ?? null,
+    db
+      .prepare(
+        /* SQL */ `
+        ${selectMonsterSummaries}
+        JOIN "compendium_datasets" AS "d" ON "d"."name" = "m"."dataset"
+        WHERE "m"."id" = $id
+        ORDER BY
+          ${scope.edition ? `"d"."edition" = $edition DESC,` : ""}
+          "m"."dataset"
+        LIMIT 1
+      `,
+      )
+      .get({ $id: id, ...(scope.edition && { $edition: scope.edition }) }) ??
+      null,
   );
 
-export const getMonsterDetails = ({ db }: Dependencies, id: string) =>
+export const getMonsterDetails = (
+  { db }: Dependencies,
+  monster: { dataset: string; id: string },
+) =>
   MonsterDetailsModel.nullable().parse(
     db
       .prepare(
         /* SQL */ `
         SELECT "data", "fluff", "legendary_group" AS "legendaryGroup"
         FROM "compendium_monsters"
-        WHERE "id" = ?
+        WHERE "dataset" = $dataset AND "id" = $id
       `,
       )
-      .get(id) ?? null,
+      .get({ $dataset: monster.dataset, $id: monster.id }) ?? null,
   );
 
-const distinctValues = (db: DatabaseSync, column: "type" | "source") =>
+const distinctValues = (
+  db: DatabaseSync,
+  column: "type" | "source",
+  scope: EditionScope,
+) =>
   z
     .array(z.object({ value: z.string() }))
     .parse(
       db
         .prepare(
-          `SELECT DISTINCT "${column}" AS "value" FROM "compendium_monsters" WHERE "${column}" IS NOT NULL AND "${column}" != '' ORDER BY "${column}" COLLATE NOCASE`,
+          /* SQL */ `
+          SELECT DISTINCT "m"."${column}" AS "value"
+          FROM "compendium_monsters" AS "m"
+          ${sql.whereAnd(
+            ...scopeConditions(scope),
+            `"m"."${column}" IS NOT NULL`,
+            `"m"."${column}" != ''`,
+          )}
+          ORDER BY "value" COLLATE NOCASE
+        `,
         )
-        .all(),
+        .all(scopeParameters(scope)),
     )
     .map((row) => row.value);
 
-export const getMonsterFilterOptions = ({ db }: Dependencies) => ({
-  types: distinctValues(db, "type"),
-  sources: distinctValues(db, "source"),
+export const getMonsterFilterOptions = (
+  { db }: Dependencies,
+  scope: EditionScope,
+) => ({
+  types: distinctValues(db, "type", scope),
+  sources: distinctValues(db, "source", scope),
 });

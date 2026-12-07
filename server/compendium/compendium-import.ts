@@ -8,6 +8,7 @@ import {
   getCrValue,
   getSizeText,
   getTypeText,
+  type Edition,
   type Entity,
 } from "./creature";
 import { getFluffImageUrl, getTokenUrl } from "./media-urls";
@@ -24,6 +25,9 @@ export type MonsterRow = {
   id: string;
   name: string;
   source: string;
+  edition: Edition;
+  /** Reprinted as another monster of the same dataset, e.g. a 2014 monster with a 2024 version. */
+  isReprinted: boolean;
   cr: string | null;
   crValue: number | null;
   type: string | null;
@@ -36,6 +40,8 @@ export type MonsterRow = {
 };
 
 export type BuiltDataset = {
+  /** "2024" if any of its monsters is written for the 2024 rules. */
+  edition: Edition;
   entities: EntityRow[];
   monsters: MonsterRow[];
   warnings: string[];
@@ -52,6 +58,20 @@ const MONSTER_TYPES = new Set([
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Action markup that only 2024 stat blocks use, e.g. `{@atkr m}` or `{@actSave dex}`. */
+const RULES_2024_TAG = /\{@(?:atkr|actSave|actTrigger|actResponse)\b/;
+
+/** The uids a monster was reprinted as, from `reprintedAs: ["Goblin Warrior|XMM"]`. */
+const getReprintKeys = (monster: Entity): string[] =>
+  (Array.isArray(monster.reprintedAs) ? monster.reprintedAs : []).flatMap(
+    (reprint: unknown) => {
+      const uid = isRecord(reprint) ? reprint.uid : reprint;
+      if (typeof uid !== "string") return [];
+      const [name, source] = uid.split("|");
+      return [entityKey(name, source)];
+    },
+  );
 
 /** Foundry VTT exports reuse entity type names for data that is not a stat block. */
 const isFoundryFile = (file: string) =>
@@ -123,10 +143,20 @@ export const buildDataset = async (
     warn,
   });
 
-  const monsters: MonsterRow[] = [];
+  const resolved = new Map<string, Entity>();
+  // Books are written for one edition, but not every 2024 monster attacks or
+  // forces a save, so the edition is decided per source.
+  const sources2024 = new Set<string>();
   for (const [key, raw] of byType.get("monster")!) {
     const monster = monsterResolver.resolve(raw);
+    resolved.set(key, monster);
+    if (RULES_2024_TAG.test(JSON.stringify(monster))) {
+      sources2024.add(String(monster.source ?? ""));
+    }
+  }
 
+  const monsters: MonsterRow[] = [];
+  for (const [key, monster] of resolved) {
     let fluff: Entity | null = null;
     if (isRecord(monster.fluff)) {
       fluff = monster.fluff as Entity;
@@ -150,10 +180,15 @@ export const buildDataset = async (
       }
     }
 
+    const source = typeof monster.source === "string" ? monster.source : "";
     monsters.push({
       id: key,
       name: monster.name,
-      source: typeof monster.source === "string" ? monster.source : "",
+      source,
+      edition: sources2024.has(source) ? "2024" : "2014",
+      isReprinted: getReprintKeys(monster).some((reprint) =>
+        resolved.has(reprint),
+      ),
       cr: getCrText(monster.cr),
       crValue: getCrValue(monster.cr),
       type: getTypeText(monster.type),
@@ -166,5 +201,10 @@ export const buildDataset = async (
     });
   }
 
-  return { entities, monsters, warnings };
+  return {
+    edition: sources2024.size > 0 ? "2024" : "2014",
+    entities,
+    monsters,
+    warnings,
+  };
 };

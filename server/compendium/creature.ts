@@ -29,6 +29,10 @@ export const SKILL_ABILITIES: Record<string, Ability> = {
 
 export const SIZES = ["T", "S", "M", "L", "H", "G"] as const;
 
+/** Rules editions: 5e as published in 2014, and the 2024 revision ("5.5e"). */
+export const EDITIONS = ["2014", "2024"] as const;
+export type Edition = (typeof EDITIONS)[number];
+
 /** The 5etools uid of an entity, e.g. `goblin|mm`. */
 export const entityKey = (name: string, source: string | undefined) =>
   `${name}|${source ?? ""}`.toLowerCase();

@@ -6,6 +6,7 @@ import * as tokenImageDb from "../token-image-db";
 import * as db from "./compendium-db";
 import { buildDataset } from "./compendium-import";
 import { listDatasetFolders, resolveDatasetPath } from "./compendium-folder";
+import type { Edition } from "./creature";
 
 export type CompendiumDependencies = db.Dependencies &
   auth.SessionDependency & {
@@ -79,25 +80,41 @@ export const removeDataset = async (
 
 export const getPaginatedMonsters = (
   deps: CompendiumDependencies,
-  params: db.GetPaginatedMonstersParameter,
+  params: Omit<db.GetPaginatedMonstersParameter, "scope"> & {
+    edition: Edition | null;
+  },
 ) => {
   auth.requireAdmin(deps);
-  return db.getPaginatedMonsters(deps, params);
+  return db.getPaginatedMonsters(deps, {
+    ...params,
+    scope: db.getEditionScope(deps, params.edition),
+  });
 };
 
-export const getMonsterById = (deps: CompendiumDependencies, id: string) => {
+/** A monster by uid, preferring the given edition's dataset when several import it. */
+export const getMonsterById = (
+  deps: CompendiumDependencies,
+  id: string,
+  edition: Edition | null,
+) => {
   auth.requireAdmin(deps);
-  return db.getMonsterById(deps, id);
+  return db.getMonsterById(deps, id, db.getEditionScope(deps, edition));
 };
 
-export const getMonsterDetails = (deps: CompendiumDependencies, id: string) => {
+export const getMonsterDetails = (
+  deps: CompendiumDependencies,
+  monster: { dataset: string; id: string },
+) => {
   auth.requireAdmin(deps);
-  return db.getMonsterDetails(deps, id);
+  return db.getMonsterDetails(deps, monster);
 };
 
-export const getMonsterFilterOptions = (deps: CompendiumDependencies) => {
+export const getMonsterFilterOptions = (
+  deps: CompendiumDependencies,
+  edition: Edition | null,
+) => {
   auth.requireAdmin(deps);
-  return db.getMonsterFilterOptions(deps);
+  return db.getMonsterFilterOptions(deps, db.getEditionScope(deps, edition));
 };
 
 const IMAGE_EXTENSIONS: Record<string, string> = {
@@ -114,7 +131,11 @@ export const createMonsterTokenImage = async (
   monsterId: string,
 ) => {
   auth.requireAdmin(deps);
-  const monster = db.getMonsterById(deps, monsterId);
+  const monster = db.getMonsterById(
+    deps,
+    monsterId,
+    db.getEditionScope(deps, null),
+  );
   if (!monster) {
     throw new Error("Monster not found.");
   }

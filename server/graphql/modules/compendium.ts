@@ -1,12 +1,30 @@
 import { z } from "zod";
 import * as lib from "../../compendium/compendium-lib";
 import type { MonsterSummaryType } from "../../compendium/compendium-db";
+import type { Edition } from "../../compendium/creature";
 import { t, type GraphQLContextType } from "../types-factory";
 import * as Relay from "./relay-spec";
 import { GraphQLTokenImageType } from "./token-image";
 
 export const COMPENDIUM_MONSTER_URI = "CompendiumMonster" as const;
 const COMPENDIUM_DATASET_URI = "CompendiumDataset" as const;
+
+export const GraphQLCompendiumEditionType = t.enumType<Edition>({
+  name: "CompendiumEdition",
+  description: "A D&D 5e rules edition.",
+  values: [
+    {
+      name: "RULES_2014",
+      value: "2014",
+      description: "5e as published in 2014.",
+    },
+    {
+      name: "RULES_2024",
+      value: "2024",
+      description: 'The 2024 revision of 5e ("5.5e").',
+    },
+  ],
+});
 
 const GraphQLCompendiumDatasetType = t.objectType<lib.DatasetStatus>({
   name: "CompendiumDataset",
@@ -19,6 +37,13 @@ const GraphQLCompendiumDatasetType = t.objectType<lib.DatasetStatus>({
       resolve: (source) => Relay.encodeId(COMPENDIUM_DATASET_URI)(source.name),
     }),
     t.field({ name: "name", type: t.NonNull(t.String) }),
+    t.field({
+      name: "edition",
+      description:
+        "RULES_2024 if any of its monsters is written for the 2024 rules; null if not imported.",
+      type: GraphQLCompendiumEditionType,
+      resolve: (source) => source.imported?.edition ?? null,
+    }),
     t.field({
       name: "folderExists",
       description: "False once the folder was removed after importing it.",
@@ -58,7 +83,7 @@ const loadDetails = (
   context: GraphQLContextType,
   source: MonsterSummaryType,
 ) => {
-  const details = lib.getMonsterDetails(context, source.id);
+  const details = lib.getMonsterDetails(context, source);
   if (!details) {
     throw new Error("Monster not found.");
   }
@@ -72,7 +97,11 @@ export const GraphQLCompendiumMonsterType = t.objectType<MonsterSummaryType>({
     t.field({
       name: "id",
       type: t.NonNull(t.ID),
-      resolve: (source) => Relay.encodeId(COMPENDIUM_MONSTER_URI)(source.id),
+      // Datasets of different editions can import the same uid.
+      resolve: (source) =>
+        Relay.encodeId(COMPENDIUM_MONSTER_URI)(
+          JSON.stringify([source.dataset, source.id]),
+        ),
     }),
     t.field({
       name: "uid",
@@ -84,6 +113,11 @@ export const GraphQLCompendiumMonsterType = t.objectType<MonsterSummaryType>({
     t.field({ name: "dataset", type: t.NonNull(t.String) }),
     t.field({ name: "name", type: t.NonNull(t.String) }),
     t.field({ name: "source", type: t.NonNull(t.String) }),
+    t.field({
+      name: "edition",
+      description: "The rules edition the stat block is written for.",
+      type: t.NonNull(GraphQLCompendiumEditionType),
+    }),
     t.field({ name: "cr", type: t.String }),
     t.field({ name: "type", type: t.String }),
     t.field({ name: "size", type: t.String }),
@@ -181,6 +215,11 @@ const monsterCursor = {
   },
 };
 
+const editionArgument = t.arg(
+  GraphQLCompendiumEditionType,
+  "The edition the DM plays. With datasets of both editions imported, only those of this edition are used.",
+);
+
 export const queryFields = [
   t.field({
     name: "compendiumDatasets",
@@ -194,6 +233,7 @@ export const queryFields = [
       first: t.arg(t.Int),
       after: t.arg(t.String),
       filter: t.arg(GraphQLCompendiumMonsterFilterInput),
+      edition: editionArgument,
     },
     resolve: (_, args, context) => {
       const first = Relay.decodeFirst(100, 50)(args.first);
@@ -201,6 +241,7 @@ export const queryFields = [
         listData: lib.getPaginatedMonsters(context, {
           first: first + 1,
           cursor: monsterCursor.decode(args.after),
+          edition: args.edition ?? null,
           filter: {
             name: args.filter?.name?.trim() || null,
             crMin: args.filter?.crMin ?? null,
@@ -219,13 +260,17 @@ export const queryFields = [
     type: GraphQLCompendiumMonsterType,
     args: {
       uid: t.arg(t.NonNullInput(t.String)),
+      edition: editionArgument,
     },
-    resolve: (_, args, context) => lib.getMonsterById(context, args.uid),
+    resolve: (_, args, context) =>
+      lib.getMonsterById(context, args.uid, args.edition ?? null),
   }),
   t.field({
     name: "compendiumMonsterFilterOptions",
     type: t.NonNull(GraphQLCompendiumMonsterFilterOptionsType),
-    resolve: (_, __, context) => lib.getMonsterFilterOptions(context),
+    args: { edition: editionArgument },
+    resolve: (_, args, context) =>
+      lib.getMonsterFilterOptions(context, args.edition ?? null),
   }),
 ];
 
