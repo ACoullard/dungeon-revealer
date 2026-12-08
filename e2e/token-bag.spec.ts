@@ -1,6 +1,11 @@
 import { expect, Page, test } from "@playwright/test";
 import { findMapByTitle, getMap, uniqueTitle } from "./support/api";
-import { ImagePoint, uploadMapImage as image } from "./support/fixture";
+import {
+  compendiumDataset,
+  goblinLairNote,
+  ImagePoint,
+  uploadMapImage as image,
+} from "./support/fixture";
 import {
   clickOnMap,
   imageToScreen,
@@ -11,6 +16,22 @@ import {
 
 const stampingStatus = (page: Page) =>
   page.getByRole("status").filter({ hasText: "Stamping" });
+
+const saveNewTemplate = async (page: Page, name: string) => {
+  const editor = page.getByRole("dialog", { name: "New Template" });
+  await editor.getByLabel("Name in the bag").fill(name);
+  await editor.getByRole("button", { name: "Add to Token Bag" }).click();
+  await expect(editor).toBeHidden();
+};
+
+/** Stamps one copy of a template and stops stamping. */
+const stampTemplate = async (page: Page, name: string, point: ImagePoint) => {
+  const bag = page.getByRole("dialog", { name: "Token Bag" });
+  await bag.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await expect(stampingStatus(page)).toContainText(name);
+  await clickOnMap(page, image, point);
+  await page.keyboard.press("Escape");
+};
 
 /** Places a token with the token tool and selects it with the move tool. */
 const addToken = async (page: Page, point: ImagePoint) => {
@@ -149,4 +170,91 @@ test("the DM takes a unique token out of the Token Bag onto several maps", async
     .poll(async () => (await getMap(request, mapB)).tokens[0].isLocked)
     .toBe(true);
   expect((await getMap(request, mapA)).tokens[0].isLocked).toBe(false);
+});
+
+test("the DM adds a note to the Token Bag as a template", async ({
+  page,
+  request,
+}) => {
+  const title = uniqueTitle("token-bag-note");
+  const templateName = uniqueTitle("Lair");
+  await openDm(page);
+  await uploadMapViaLibrary(page, image.filePath, title);
+  const { id: mapId } = await findMapByTitle(request, title);
+
+  await page.getByText("Notes", { exact: true }).first().click();
+  await page.getByPlaceholder("Search Note").fill("waterfall");
+  await page.getByRole("button", { name: goblinLairNote.title }).click();
+  const noteWindow = page.getByRole("dialog", { name: goblinLairNote.title });
+  await noteWindow.getByText("waterfall", { exact: false }).first().click({
+    button: "right",
+  });
+  await page
+    .getByRole("menuitem", { name: "Add to Token Bag as Template" })
+    .click();
+  const editor = page.getByRole("dialog", { name: "New Template" });
+  await expect(editor.getByLabel("Title on the map")).toHaveValue(
+    goblinLairNote.title,
+  );
+  await expect(editor.getByRole("button", { name: "Open note" })).toBeVisible();
+
+  await saveNewTemplate(page, templateName);
+  await noteWindow.getByRole("button", { name: "Close" }).click();
+  await stampTemplate(page, templateName, [700, 900]);
+  await expect
+    .poll(async () => (await getMap(request, mapId)).tokens)
+    .toEqual([
+      expect.objectContaining({
+        label: `${goblinLairNote.title} 1`,
+        reference: { type: "note", id: goblinLairNote.id },
+      }),
+    ]);
+});
+
+test("the DM adds a compendium monster to the Token Bag as a template", async ({
+  page,
+  request,
+}) => {
+  const title = uniqueTitle("token-bag-monster");
+  const templateName = uniqueTitle("Monster");
+  await openDm(page);
+  await uploadMapViaLibrary(page, image.filePath, title);
+  const { id: mapId } = await findMapByTitle(request, title);
+
+  await page.getByText("Compendium", { exact: true }).click();
+  const compendium = page.getByRole("dialog", { name: "Compendium" });
+  await compendium.getByRole("tab", { name: "Data" }).click();
+  const folder = compendium
+    .getByRole("listitem")
+    .filter({ hasText: compendiumDataset.name });
+  await folder.getByRole("button", { name: /^(Re-)?import$/i }).click();
+  await expect(folder).toContainText("Imported");
+  await compendium.getByRole("tab", { name: "Monsters" }).click();
+  await compendium.getByLabel("Search monsters").fill("Test");
+  const monster = compendium
+    .getByRole("list", { name: "Monsters" })
+    .getByRole("button")
+    .first();
+  await monster.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Add to Token Bag as Template" })
+    .click();
+
+  const editor = page.getByRole("dialog", { name: "New Template" });
+  const monsterName = await editor.getByLabel("Title on the map").inputValue();
+  expect(monsterName).toMatch(/^Test /);
+  await expect(editor.getByRole("button", { name: "Open" })).toBeVisible();
+
+  await saveNewTemplate(page, templateName);
+  await page.keyboard.press("Escape");
+  await expect(compendium).toBeHidden();
+  await stampTemplate(page, templateName, [700, 900]);
+  await expect
+    .poll(async () => (await getMap(request, mapId)).tokens)
+    .toEqual([
+      expect.objectContaining({
+        label: `${monsterName} 1`,
+        monsterId: expect.any(String),
+      }),
+    ]);
 });

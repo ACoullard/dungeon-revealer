@@ -547,7 +547,13 @@ export class Maps {
     props: Partial<
       Pick<
         MapTokenEntity,
-        "label" | "color" | "tokenImageId" | "notes" | "reference" | "bagItemId"
+        | "label"
+        | "color"
+        | "tokenImageId"
+        | "notes"
+        | "reference"
+        | "monsterId"
+        | "bagItemId"
       >
     >,
   ) {

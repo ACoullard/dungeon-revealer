@@ -18,6 +18,7 @@ import { useConfirmationDialog } from "../hooks/use-confirmation-dialog";
 import { MonsterSearch, type SelectedMonster } from "./monster-search";
 import { MonsterStatBlock } from "./monster-stat-block";
 import { useStatBlockWindowActions } from "./stat-block-windows";
+import { AddToTokenBagContextMenu } from "../dm-area/token-bag/add-to-token-bag-menu";
 import {
   EDITION_LABELS,
   parseEdition,
@@ -273,6 +274,13 @@ const MonsterBrowser = (props: { fetchKey: number }) => {
           selectedUid={selected?.uid ?? null}
           onSelect={setSelected}
           onActivate={openWindow}
+          wrapItem={(monster, item) => (
+            <AddToTokenBagContextMenu
+              source={{ type: "monster", uid: monster.uid }}
+            >
+              {item}
+            </AddToTokenBagContextMenu>
+          )}
           fetchKey={props.fetchKey}
           emptyMessage="No monsters found. Import a compendium folder in the Data tab."
         />

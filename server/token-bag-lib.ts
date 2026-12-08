@@ -30,6 +30,7 @@ const sharedTokenKeys = [
   "tokenImageId",
   "notes",
   "reference",
+  "monsterId",
 ] as const;
 
 type SharedTokenProps = Pick<MapTokenEntity, (typeof sharedTokenKeys)[number]>;
@@ -49,6 +50,7 @@ const toSharedTokenProps = (item: TokenBagItemProps): SharedTokenProps => ({
   reference: item.noteReferenceId
     ? { type: "note", id: item.noteReferenceId }
     : null,
+  monsterId: item.monsterId,
 });
 
 const requireMap = (maps: Maps, mapId: string) => {
@@ -124,6 +126,7 @@ const getBagItemPropsFromMapToken = (
   tokenImageId: token.tokenImageId,
   notes: token.notes,
   noteReferenceId: token.reference?.id ?? null,
+  monsterId: token.monsterId,
   isVisibleForPlayers: token.isVisibleForPlayers,
   isMovableByPlayers: token.isMovableByPlayers,
   isLocked: token.isLocked,
@@ -340,6 +343,7 @@ export const updateMapTokensSyncingBag = async (
         tokenImageId: next.tokenImageId,
         notes: next.notes,
         noteReferenceId: next.reference?.id ?? null,
+        monsterId: next.monsterId,
       },
     });
     affectedMapIds.push(

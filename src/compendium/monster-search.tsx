@@ -77,6 +77,11 @@ export type SelectedMonster = {
   tokenUrl?: string | null;
 };
 
+type WrapItem = (
+  monster: SelectedMonster,
+  item: React.ReactElement,
+) => React.ReactElement;
+
 const CR_OPTIONS: Array<[label: string, value: number]> = [
   ["0", 0],
   ["1/8", 0.125],
@@ -142,6 +147,7 @@ const MonsterList = (props: {
   selectedUid: string | null;
   onSelect: (monster: SelectedMonster) => void;
   onActivate?: (monster: SelectedMonster) => void;
+  wrapItem?: WrapItem;
   emptyMessage: React.ReactNode;
 }) => {
   const pagination = usePaginationFragment(MonstersFragment, props.data);
@@ -170,39 +176,45 @@ const MonsterList = (props: {
         }
       }}
     >
-      {edges.map(({ node }) => (
-        <SelectableListItem
-          key={node.id}
-          isActive={node.uid === props.selectedUid}
-          onClick={() => props.onSelect(node)}
-          onDoubleClick={() => props.onActivate?.(node)}
-        >
-          {node.tokenUrl ? (
-            <img
-              src={node.tokenUrl}
-              alt=""
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className="size-8 shrink-0 rounded-full object-cover"
-            />
-          ) : (
-            <span className="size-8 shrink-0 rounded-full bg-muted" />
-          )}
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <span className="truncate">{node.name}</span>
-              {props.showLegacyBadges && node.edition === "RULES_2014" ? (
-                <LegacyBadge />
-              ) : null}
+      {edges.map(({ node }) => {
+        const item = (
+          <SelectableListItem
+            isActive={node.uid === props.selectedUid}
+            onClick={() => props.onSelect(node)}
+            onDoubleClick={() => props.onActivate?.(node)}
+          >
+            {node.tokenUrl ? (
+              <img
+                src={node.tokenUrl}
+                alt=""
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="size-8 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <span className="size-8 shrink-0 rounded-full bg-muted" />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <span className="truncate">{node.name}</span>
+                {props.showLegacyBadges && node.edition === "RULES_2014" ? (
+                  <LegacyBadge />
+                ) : null}
+              </span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {[node.cr ? `CR ${node.cr}` : null, node.type, node.source]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
             </span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {[node.cr ? `CR ${node.cr}` : null, node.type, node.source]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </span>
-        </SelectableListItem>
-      ))}
+          </SelectableListItem>
+        );
+        return (
+          <React.Fragment key={node.id}>
+            {props.wrapItem ? props.wrapItem(node, item) : item}
+          </React.Fragment>
+        );
+      })}
     </SelectableList>
   );
 };
@@ -214,6 +226,7 @@ const MonsterResults = (props: {
   selectedUid: string | null;
   onSelect: (monster: SelectedMonster) => void;
   onActivate?: (monster: SelectedMonster) => void;
+  wrapItem?: WrapItem;
   emptyMessage: React.ReactNode;
 }) => {
   // Previous results stay visible while new ones load.
@@ -262,6 +275,7 @@ const MonsterResults = (props: {
         selectedUid={props.selectedUid}
         onSelect={props.onSelect}
         onActivate={props.onActivate}
+        wrapItem={props.wrapItem}
         emptyMessage={props.emptyMessage}
       />
     </>
@@ -274,6 +288,8 @@ export const MonsterSearch = (props: {
   onSelect: (monster: SelectedMonster) => void;
   /** Called on double click. */
   onActivate?: (monster: SelectedMonster) => void;
+  /** Wraps the list item of a monster, e.g. in a context menu. */
+  wrapItem?: WrapItem;
   /** Change to reload the results, e.g. after an import. */
   fetchKey?: number;
   emptyMessage?: React.ReactNode;
@@ -329,6 +345,7 @@ export const MonsterSearch = (props: {
             selectedUid={props.selectedUid}
             onSelect={props.onSelect}
             onActivate={props.onActivate}
+            wrapItem={props.wrapItem}
             emptyMessage={props.emptyMessage ?? "No monsters found."}
           />
         </React.Suspense>

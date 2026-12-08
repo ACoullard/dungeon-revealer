@@ -12,6 +12,7 @@ export type MapToken = {
   notes: string;
   monsterId: string | null;
   bagItemId: string | null;
+  reference: { type: string; id: string } | null;
 };
 
 export type StoredMap = {

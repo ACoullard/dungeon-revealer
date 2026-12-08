@@ -522,6 +522,11 @@ type TokenBagItem implements Node {
   The id of the linked note.
   """
   referenceId: ID
+
+  """
+  Uid of the linked compendium monster.
+  """
+  monsterId: String
   isVisibleForPlayers: Boolean!
   isMovableByPlayers: Boolean!
   isLocked: Boolean!
@@ -1116,6 +1121,11 @@ input TokenBagItemPropsInput {
   The id of the linked note.
   """
   referenceId: ID
+
+  """
+  Uid of the linked compendium monster.
+  """
+  monsterId: String
   isVisibleForPlayers: Boolean!
   isMovableByPlayers: Boolean!
   isLocked: Boolean!

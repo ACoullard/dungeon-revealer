@@ -57,21 +57,48 @@ export type MonsterLinkChanges = {
   tokenImageId?: string;
 };
 
+/** Diameter in grid cells of a creature size such as "M" or "S/M". */
+export const getSizeInCells = (size: string | null | undefined) =>
+  (size ? SIZE_CELLS[size.split("/")[0]] : undefined) ?? null;
+
 /** Token radius matching the creature size, as the token menu's grid size buttons do. */
 export const getRadiusForSize = (
   size: string | null | undefined,
   columnWidth: number,
 ): number | null => {
-  const cells = size ? SIZE_CELLS[size.split("/")[0]] : undefined;
-  return cells === undefined ? null : (columnWidth / 2) * cells * 0.9;
+  const cells = getSizeInCells(size);
+  return cells === null ? null : (columnWidth / 2) * cells * 0.9;
 };
 
-/** Builds the token changes for linking a monster, downloading its token art when asked to. */
-export const useMonsterLinkChanges = () => {
+/** Downloads the token art of a monster as a token image; resolves to its id, or `null` without art or on failure. */
+export const useCreateMonsterTokenImage = () => {
   const [createTokenImage] =
     useAsyncMutation<linkMonsterTokenImageCreateMutation>(
       TokenImageCreateMutation,
     );
+  return React.useCallback(
+    async (monster: SelectedMonster): Promise<string | null> => {
+      if (!monster.tokenUrl) {
+        return null;
+      }
+      try {
+        const response = await createTokenImage({
+          variables: { input: { monsterUid: monster.uid } },
+        });
+        return response.compendiumMonsterTokenImageCreate.id;
+      } catch (error) {
+        console.error(error);
+        toast.error(`Could not download the token image of ${monster.name}.`);
+        return null;
+      }
+    },
+    [createTokenImage],
+  );
+};
+
+/** Builds the token changes for linking a monster, downloading its token art when asked to. */
+export const useMonsterLinkChanges = () => {
+  const createTokenImage = useCreateMonsterTokenImage();
   return React.useCallback(
     async (
       monster: SelectedMonster,
@@ -88,16 +115,11 @@ export const useMonsterLinkChanges = () => {
       if (radius !== null) {
         changes.radius = radius;
       }
-      if (options.setImage && monster.tokenUrl) {
-        try {
-          const response = await createTokenImage({
-            variables: { input: { monsterUid: monster.uid } },
-          });
-          changes.tokenImageId = response.compendiumMonsterTokenImageCreate.id;
-        } catch (error) {
-          console.error(error);
-          toast.error(`Could not download the token image of ${monster.name}.`);
-        }
+      const tokenImageId = options.setImage
+        ? await createTokenImage(monster)
+        : null;
+      if (tokenImageId !== null) {
+        changes.tokenImageId = tokenImageId;
       }
       return changes;
     },

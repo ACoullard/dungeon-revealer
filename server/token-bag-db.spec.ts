@@ -14,6 +14,7 @@ const props: lib.TokenBagItemProps = {
   tokenImageId: null,
   notes: "HP 7",
   noteReferenceId: "note-1",
+  monsterId: "goblin|mm",
   isVisibleForPlayers: true,
   isMovableByPlayers: false,
   isLocked: false,

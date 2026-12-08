@@ -26,7 +26,18 @@ import { TokenImagePicker } from "../../token-image-picker";
 import { useConfirmationDialog } from "../../hooks/use-confirmation-dialog";
 import { useRequiredContext } from "../../hooks/use-required-context";
 import { TokenStampContext } from "../../map-tools/token-stamp";
-import { TokenBagContext, type TokenBagItemKind } from "./token-bag-context";
+import { useCompendiumEdition } from "../../compendium/compendium-edition";
+import {
+  getSizeInCells,
+  useCreateMonsterTokenImage,
+  useSelectMonsterDialog,
+} from "../../compendium/link-monster";
+import { useStatBlockWindowActions } from "../../compendium/stat-block-windows";
+import {
+  TokenBagContext,
+  type TokenBagItemKind,
+  type TokenBagItemValues,
+} from "./token-bag-context";
 import { TokenBagItemAvatar } from "./token-bag-window";
 import type { tokenBagItemEditorQuery } from "./__generated__/tokenBagItemEditorQuery.graphql";
 import type { tokenBagItemEditor_TokenBagItemFragment$key } from "./__generated__/tokenBagItemEditor_TokenBagItemFragment.graphql";
@@ -34,20 +45,9 @@ import type { tokenBagItemEditorImageQuery } from "./__generated__/tokenBagItemE
 import type { tokenBagItemEditorCreateMutation } from "./__generated__/tokenBagItemEditorCreateMutation.graphql";
 import type { tokenBagItemEditorUpdateMutation } from "./__generated__/tokenBagItemEditorUpdateMutation.graphql";
 import type { tokenBagItemEditorDeleteMutation } from "./__generated__/tokenBagItemEditorDeleteMutation.graphql";
+import type { tokenBagItemEditorMonsterQuery } from "./__generated__/tokenBagItemEditorMonsterQuery.graphql";
 
-type FormValues = {
-  title: string;
-  label: string;
-  color: string;
-  sizeInCells: number;
-  tokenImageId: string | null;
-  notes: string;
-  referenceId: string | null;
-  isVisibleForPlayers: boolean;
-  isMovableByPlayers: boolean;
-  isLocked: boolean;
-  numberCopies: boolean;
-};
+type FormValues = TokenBagItemValues;
 
 const TokenBagItemQuery = graphql`
   query tokenBagItemEditorQuery($id: ID!) {
@@ -67,6 +67,18 @@ const TokenImageQuery = graphql`
   }
 `;
 
+const MonsterQuery = graphql`
+  query tokenBagItemEditorMonsterQuery(
+    $uid: String!
+    $edition: CompendiumEdition
+  ) {
+    compendiumMonster(uid: $uid, edition: $edition) {
+      id
+      name
+    }
+  }
+`;
+
 const TokenBagItemFragment = graphql`
   fragment tokenBagItemEditor_TokenBagItemFragment on TokenBagItem {
     id
@@ -81,6 +93,7 @@ const TokenBagItemFragment = graphql`
     }
     notes
     referenceId
+    monsterId
     isVisibleForPlayers
     isMovableByPlayers
     isLocked
@@ -129,6 +142,7 @@ const createDefaultValues = (kind: TokenBagItemKind): FormValues => ({
   tokenImageId: null,
   notes: "",
   referenceId: null,
+  monsterId: null,
   isVisibleForPlayers: false,
   isMovableByPlayers: false,
   isLocked: false,
@@ -157,7 +171,11 @@ export const TokenBagItemEditorDialog = (): React.ReactElement | null => {
             {editor.type === "edit" ? (
               <EditTokenBagItem key={editor.id} id={editor.id} close={close} />
             ) : (
-              <CreateTokenBagItem kind={editor.kind} close={close} />
+              <CreateTokenBagItem
+                kind={editor.kind}
+                initialValues={editor.initialValues}
+                close={close}
+              />
             )}
           </React.Suspense>
         </ErrorBoundary>
@@ -168,6 +186,7 @@ export const TokenBagItemEditorDialog = (): React.ReactElement | null => {
 
 const CreateTokenBagItem = (props: {
   kind: TokenBagItemKind;
+  initialValues?: Partial<FormValues>;
   close: () => void;
 }) => {
   const [create, isInFlight] = useMutation<tokenBagItemEditorCreateMutation>(
@@ -176,7 +195,10 @@ const CreateTokenBagItem = (props: {
   return (
     <TokenBagItemForm
       kind={props.kind}
-      initialValues={createDefaultValues(props.kind)}
+      initialValues={{
+        ...createDefaultValues(props.kind),
+        ...props.initialValues,
+      }}
       placementCount={0}
       isSaving={isInFlight}
       onSave={(values) =>
@@ -226,6 +248,7 @@ const EditTokenBagItem = (props: { id: string; close: () => void }) => {
           tokenImageId: item.tokenImage?.id ?? null,
           notes: item.notes,
           referenceId: item.referenceId ?? null,
+          monsterId: item.monsterId ?? null,
           isVisibleForPlayers: item.isVisibleForPlayers,
           isMovableByPlayers: item.isMovableByPlayers,
           isLocked: item.isLocked,
@@ -297,8 +320,8 @@ const TokenBagItemForm = (props: {
         <DialogDescription>
           {isUnique
             ? props.placementCount
-              ? `Name, label, color, image and notes are shared by this token on ${props.placementCount === 1 ? "1 map" : `${props.placementCount} maps`}. Position, size, visibility and locks are set per map.`
-              : "Name, label, color, image and notes are shared by this token on every map it is placed on."
+              ? `Name, label, color, image, notes and stat block are shared by this token on ${props.placementCount === 1 ? "1 map" : `${props.placementCount} maps`}. Position, size, visibility and locks are set per map.`
+              : "Name, label, color, image, notes and stat block are shared by this token on every map it is placed on."
             : "Each stamped copy starts with these properties and can then be changed on its own."}
         </DialogDescription>
       </DialogHeader>
@@ -407,6 +430,12 @@ const TokenBagItemForm = (props: {
           value={values.referenceId}
           onChange={(referenceId) => change({ referenceId })}
         />
+        <span className="font-normal">Stat block</span>
+        <MonsterField
+          monsterId={values.monsterId}
+          label={values.label}
+          onChange={change}
+        />
         <Label htmlFor={`${idPrefix}-visible`} className="font-normal">
           Visible to players
         </Label>
@@ -467,6 +496,86 @@ const TokenBagItemForm = (props: {
       </DialogFooter>
     </form>
   );
+};
+
+/** Links a compendium monster; linking can also take over its name, size and token art. */
+const MonsterField = (props: {
+  monsterId: string | null;
+  label: string;
+  onChange: (changes: Partial<FormValues>) => void;
+}) => {
+  const windowActions = useStatBlockWindowActions();
+  const [selectMonsterDialog, showSelectMonsterDialog] =
+    useSelectMonsterDialog();
+  const createTokenImage = useCreateMonsterTokenImage();
+  const showDialog = () =>
+    showSelectMonsterDialog(1, props.label.trim(), async (monster, options) => {
+      const changes: Partial<FormValues> = { monsterId: monster.uid };
+      if (options.setLabel) {
+        changes.label = monster.name;
+      }
+      const sizeInCells = options.setSize ? getSizeInCells(monster.size) : null;
+      if (sizeInCells !== null) {
+        changes.sizeInCells = sizeInCells;
+      }
+      const tokenImageId = options.setImage
+        ? await createTokenImage(monster)
+        : null;
+      if (tokenImageId !== null) {
+        changes.tokenImageId = tokenImageId;
+      }
+      props.onChange(changes);
+    });
+  const monsterId = props.monsterId;
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
+      {monsterId ? (
+        <>
+          <span className="mr-1 min-w-0 truncate">
+            <ErrorBoundary fallback={monsterId}>
+              <React.Suspense fallback={monsterId}>
+                <MonsterName uid={monsterId} />
+              </React.Suspense>
+            </ErrorBoundary>
+          </span>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => windowActions.open(monsterId)}
+          >
+            Open
+          </Button>
+        </>
+      ) : null}
+      <Button type="button" size="xs" variant="outline" onClick={showDialog}>
+        {monsterId ? "Change" : "Link"}
+      </Button>
+      {monsterId ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={() => props.onChange({ monsterId: null })}
+        >
+          Remove
+        </Button>
+      ) : null}
+      {selectMonsterDialog}
+    </div>
+  );
+};
+
+const MonsterName = (props: { uid: string }) => {
+  const [edition] = useCompendiumEdition();
+  const { compendiumMonster } =
+    useLazyLoadQuery<tokenBagItemEditorMonsterQuery>(
+      MonsterQuery,
+      { uid: props.uid, edition },
+      { fetchPolicy: "store-or-network" },
+    );
+  return <>{compendiumMonster?.name ?? "Not in the compendium"}</>;
 };
 
 const AvatarPreview = (props: {

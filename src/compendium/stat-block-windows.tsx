@@ -3,6 +3,7 @@ import { DraggableWindow } from "../draggable-window";
 import { ErrorBoundary } from "../error-boundary";
 import { useViewerRole } from "../authenticated-app-shell";
 import { MonsterName, MonsterStatBlock } from "./monster-stat-block";
+import { AddToTokenBagContextMenu } from "../dm-area/token-bag/add-to-token-bag-menu";
 
 type StatBlockWindow = {
   uid: string;
@@ -106,25 +107,29 @@ export const StatBlockWindows = (): React.ReactElement | null => {
           }}
           close={() => actions.close(window.uid)}
           bodyContent={
-            <div className="h-full overflow-y-auto bg-stat-block">
-              <ErrorBoundary
-                fallback={
-                  <p className="p-4 text-sm text-destructive">
-                    The stat block could not be loaded.
-                  </p>
-                }
-              >
-                <React.Suspense
+            <AddToTokenBagContextMenu
+              source={{ type: "monster", uid: window.uid }}
+            >
+              <div className="h-full overflow-y-auto bg-stat-block">
+                <ErrorBoundary
                   fallback={
-                    <p className="p-4 text-sm text-muted-foreground">
-                      Loading…
+                    <p className="p-4 text-sm text-destructive">
+                      The stat block could not be loaded.
                     </p>
                   }
                 >
-                  <MonsterStatBlock uid={window.uid} />
-                </React.Suspense>
-              </ErrorBoundary>
-            </div>
+                  <React.Suspense
+                    fallback={
+                      <p className="p-4 text-sm text-muted-foreground">
+                        Loading…
+                      </p>
+                    }
+                  >
+                    <MonsterStatBlock uid={window.uid} />
+                  </React.Suspense>
+                </ErrorBoundary>
+              </div>
+            </AddToTokenBagContextMenu>
           }
         />
       ))}

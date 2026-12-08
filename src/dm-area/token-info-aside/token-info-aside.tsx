@@ -37,6 +37,7 @@ import { tokenInfoAside_NoteDeleteMutation } from "./__generated__/tokenInfoAsid
 import { useConfirmationDialog } from "../../hooks/use-confirmation-dialog";
 import { useViewerRole } from "../../authenticated-app-shell";
 import { tokenInfoAside_noteUpdateIsEntryPointMutation } from "./__generated__/tokenInfoAside_noteUpdateIsEntryPointMutation.graphql";
+import { AddToTokenBagContextMenu } from "../token-bag/add-to-token-bag-menu";
 
 const TokenInfoAside_permissionsPopUpFragment = graphql`
   fragment tokenInfoAside_permissionsPopUpFragment on Note {
@@ -50,6 +51,7 @@ const TokenInfoAside_nodeQuery = graphql`
   query tokenInfoAside_nodeQuery($documentId: ID!) @live {
     note(documentId: $documentId) {
       id
+      documentId
       title
       viewerCanEdit
       viewerCanShare
@@ -385,7 +387,15 @@ const WindowRenderer = (props: {
                 key={node.id}
               />
             ) : (
-              node.title
+              <AddToTokenBagContextMenu
+                source={{
+                  type: "note",
+                  id: node.documentId,
+                  title: node.title,
+                }}
+              >
+                <span>{node.title}</span>
+              </AddToTokenBagContextMenu>
             )
           ) : isLoading ? (
             "Loading…"
@@ -395,22 +405,27 @@ const WindowRenderer = (props: {
         }
         bodyContent={
           node ? (
-            <>
-              <NoteEditorActiveItem
-                key={node.id}
-                isEditMode={isEditMode}
-                toggleIsEditMode={() =>
-                  setIsEditMode((isEditMode) => !isEditMode)
-                }
-                nodeRef={node}
-                sideBarRef={sideBarRef}
-                editorOnResizeRef={editorOnResizeRef}
-              />
-              <div
-                ref={sideBarRef}
-                className="absolute top-1/4 left-full ml-3 w-[300px] rounded-lg border bg-background shadow-lg empty:hidden"
-              />
-            </>
+            <AddToTokenBagContextMenu
+              source={{ type: "note", id: node.documentId, title: node.title }}
+              disabled={isEditMode}
+            >
+              <div className="h-full">
+                <NoteEditorActiveItem
+                  key={node.id}
+                  isEditMode={isEditMode}
+                  toggleIsEditMode={() =>
+                    setIsEditMode((isEditMode) => !isEditMode)
+                  }
+                  nodeRef={node}
+                  sideBarRef={sideBarRef}
+                  editorOnResizeRef={editorOnResizeRef}
+                />
+                <div
+                  ref={sideBarRef}
+                  className="absolute top-1/4 left-full ml-3 w-[300px] rounded-lg border bg-background shadow-lg empty:hidden"
+                />
+              </div>
+            </AddToTokenBagContextMenu>
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
               {isLoading ? (

@@ -114,10 +114,7 @@ import {
   TokenStampContext,
   TokenStampContextValue,
 } from "../map-tools/token-stamp";
-import {
-  TokenBagContext,
-  TokenBagContextProvider,
-} from "./token-bag/token-bag-context";
+import { TokenBagContext } from "./token-bag/token-bag-context";
 import { TokenBagWindow } from "./token-bag/token-bag-window";
 import { TokenBagItemEditorDialog } from "./token-bag/token-bag-item-editor";
 import { TokenBagDropTarget } from "./token-bag/token-bag-drop-target";
@@ -651,9 +648,6 @@ export const DmMap = (props: {
         >,
         [SharedTokenStateProvider, {}] as ComponentWithPropsTuple<
           React.ComponentProps<typeof SharedTokenStateProvider>
-        >,
-        [TokenBagContextProvider, {}] as ComponentWithPropsTuple<
-          React.ComponentProps<typeof TokenBagContextProvider>
         >,
         [
           TokenStampContext.Provider,

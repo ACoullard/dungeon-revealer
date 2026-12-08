@@ -92,6 +92,11 @@ export const GraphQLTokenBagItemType = t.objectType<lib.TokenBagItemModelType>({
       type: t.ID,
       resolve: (source) => source.noteReferenceId,
     }),
+    t.field({
+      name: "monsterId",
+      description: "Uid of the linked compendium monster.",
+      type: t.String,
+    }),
     t.field({ name: "isVisibleForPlayers", type: t.NonNull(t.Boolean) }),
     t.field({ name: "isMovableByPlayers", type: t.NonNull(t.Boolean) }),
     t.field({ name: "isLocked", type: t.NonNull(t.Boolean) }),
@@ -120,6 +125,10 @@ const GraphQLTokenBagItemPropsInput = t.inputObjectType({
     tokenImageId: { type: t.ID },
     notes: { type: t.NonNullInput(t.String) },
     referenceId: { type: t.ID, description: "The id of the linked note." },
+    monsterId: {
+      type: t.String,
+      description: "Uid of the linked compendium monster.",
+    },
     isVisibleForPlayers: { type: t.NonNullInput(t.Boolean) },
     isMovableByPlayers: { type: t.NonNullInput(t.Boolean) },
     isLocked: { type: t.NonNullInput(t.Boolean) },
@@ -207,6 +216,7 @@ type PropsInput = {
   tokenImageId?: string | null;
   notes: string;
   referenceId?: string | null;
+  monsterId?: string | null;
   isVisibleForPlayers: boolean;
   isMovableByPlayers: boolean;
   isLocked: boolean;
@@ -225,6 +235,7 @@ const decodePropsInput = (input: PropsInput): lib.TokenBagItemProps => {
     tokenImageId: input.tokenImageId ?? null,
     notes: input.notes,
     noteReferenceId: input.referenceId ?? null,
+    monsterId: input.monsterId ?? null,
     isVisibleForPlayers: input.isVisibleForPlayers,
     isMovableByPlayers: input.isMovableByPlayers,
     isLocked: input.isLocked,

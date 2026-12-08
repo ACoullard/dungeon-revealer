@@ -13,6 +13,7 @@ import { SplashScreen } from "../splash-screen";
 import { fetchApi, FetchContext } from "./fetch-context";
 import { ISendRequestTask, sendRequest } from "../http-request";
 import { AuthenticatedAppShell } from "../authenticated-app-shell";
+import { TokenBagContextProvider } from "./token-bag/token-bag-context";
 import { usePersistedState } from "../hooks/use-persisted-state";
 import { DmMap } from "./dm-map";
 import { Socket } from "socket.io-client";
@@ -460,14 +461,17 @@ const DmAreaRenderer = ({
   const socket = useSocket();
 
   return (
-    <AuthenticatedAppShell
-      socket={socket}
-      password={password}
-      isMapOnly={false}
-      role="DM"
-    >
-      <Content socket={socket} password={password} />
-    </AuthenticatedAppShell>
+    // Above the app shell, so that note and stat block windows can add to the Token Bag.
+    <TokenBagContextProvider>
+      <AuthenticatedAppShell
+        socket={socket}
+        password={password}
+        isMapOnly={false}
+        role="DM"
+      >
+        <Content socket={socket} password={password} />
+      </AuthenticatedAppShell>
+    </TokenBagContextProvider>
   );
 };
 

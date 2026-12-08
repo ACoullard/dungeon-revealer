@@ -32,6 +32,7 @@ const props: lib.TokenBagItemProps = {
   tokenImageId: null,
   notes: "Vampire",
   noteReferenceId: null,
+  monsterId: null,
   isVisibleForPlayers: true,
   isMovableByPlayers: false,
   isLocked: false,
@@ -156,6 +157,22 @@ describe("templates", () => {
     expect(getToken(deps.maps, mapA, onA.mapTokenId).radius).toBe(45);
     expect(getToken(deps.maps, mapB, onB.mapTokenId).radius).toBe(90);
   });
+
+  it("links copies to the compendium monster of the template", async () => {
+    const template = await lib.createTokenBagItem(deps, {
+      kind: "template",
+      source: { type: "props", props: { ...props, monsterId: "goblin|mm" } },
+    });
+    const copy = await lib.placeTokenBagItem(deps, {
+      id: template.id,
+      mapId: mapA,
+      x: 0,
+      y: 0,
+    });
+    expect(getToken(deps.maps, mapA, copy.mapTokenId).monsterId).toBe(
+      "goblin|mm",
+    );
+  });
 });
 
 describe("unique tokens", () => {
@@ -186,7 +203,13 @@ describe("unique tokens", () => {
     await lib.updateMapTokensSyncingBag(deps, {
       mapId: mapA,
       tokenIds: new Set([onA]),
-      changes: { label: "Count", notes: "Lord", isLocked: true, radius: 70 },
+      changes: {
+        label: "Count",
+        notes: "Lord",
+        monsterId: "vampire|mm",
+        isLocked: true,
+        radius: 70,
+      },
     });
 
     expect(getToken(deps.maps, mapA, onA)).toMatchObject({
@@ -198,6 +221,7 @@ describe("unique tokens", () => {
     expect(getToken(deps.maps, mapB, onB)).toMatchObject({
       label: "Count",
       notes: "Lord",
+      monsterId: "vampire|mm",
       isLocked: false,
       radius: 67.5,
       x: 3,

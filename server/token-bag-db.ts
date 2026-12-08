@@ -15,6 +15,8 @@ export type TokenBagItemProps = {
   tokenImageId: string | null;
   notes: string;
   noteReferenceId: string | null;
+  /** Uid of the linked compendium monster. */
+  monsterId: string | null;
   isVisibleForPlayers: boolean;
   isMovableByPlayers: boolean;
   isLocked: boolean;
@@ -39,6 +41,7 @@ const TokenBagItemRow = z
     token_image_id: z.string().nullable(),
     notes: z.string(),
     note_reference_id: z.string().nullable(),
+    monster_id: z.string().nullable(),
     is_visible_for_players: z.number(),
     is_movable_by_players: z.number(),
     is_locked: z.number(),
@@ -56,6 +59,7 @@ const TokenBagItemRow = z
     tokenImageId: row.token_image_id,
     notes: row.notes,
     noteReferenceId: row.note_reference_id,
+    monsterId: row.monster_id,
     isVisibleForPlayers: row.is_visible_for_players === 1,
     isMovableByPlayers: row.is_movable_by_players === 1,
     isLocked: row.is_locked === 1,
@@ -81,6 +85,7 @@ const selectTokenBagItems = /* SQL */ `
     "token_image_id",
     "notes",
     "note_reference_id",
+    "monster_id",
     "is_visible_for_players",
     "is_movable_by_players",
     "is_locked",
@@ -114,6 +119,7 @@ export const createTokenBagItem = (
       "token_image_id",
       "notes",
       "note_reference_id",
+      "monster_id",
       "is_visible_for_players",
       "is_movable_by_players",
       "is_locked",
@@ -131,6 +137,7 @@ export const createTokenBagItem = (
       $tokenImageId,
       $notes,
       $noteReferenceId,
+      $monsterId,
       $isVisibleForPlayers,
       $isMovableByPlayers,
       $isLocked,
@@ -164,6 +171,7 @@ export const updateTokenBagItem = (
       "token_image_id" = $tokenImageId,
       "notes" = $notes,
       "note_reference_id" = $noteReferenceId,
+      "monster_id" = $monsterId,
       "is_visible_for_players" = $isVisibleForPlayers,
       "is_movable_by_players" = $isMovableByPlayers,
       "is_locked" = $isLocked,
@@ -213,6 +221,7 @@ const toRowParameters = (props: TokenBagItemProps) => ({
   $tokenImageId: props.tokenImageId,
   $notes: props.notes,
   $noteReferenceId: props.noteReferenceId,
+  $monsterId: props.monsterId,
   $isVisibleForPlayers: props.isVisibleForPlayers ? 1 : 0,
   $isMovableByPlayers: props.isMovableByPlayers ? 1 : 0,
   $isLocked: props.isLocked ? 1 : 0,

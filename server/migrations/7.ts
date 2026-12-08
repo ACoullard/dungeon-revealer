@@ -14,6 +14,7 @@ export const migrate = (deps: { db: DatabaseSync }) => {
       "token_image_id" TEXT,
       "notes" TEXT NOT NULL,
       "note_reference_id" TEXT,
+      "monster_id" TEXT,
       "is_visible_for_players" INTEGER NOT NULL,
       "is_movable_by_players" INTEGER NOT NULL,
       "is_locked" INTEGER NOT NULL,

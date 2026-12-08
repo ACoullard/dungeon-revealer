@@ -2,8 +2,28 @@ import * as React from "react";
 
 export type TokenBagItemKind = "TEMPLATE" | "UNIQUE";
 
+export type TokenBagItemValues = {
+  title: string;
+  label: string;
+  color: string;
+  sizeInCells: number;
+  tokenImageId: string | null;
+  notes: string;
+  referenceId: string | null;
+  monsterId: string | null;
+  isVisibleForPlayers: boolean;
+  isMovableByPlayers: boolean;
+  isLocked: boolean;
+  numberCopies: boolean;
+};
+
 export type TokenBagEditorState =
-  { type: "create"; kind: TokenBagItemKind } | { type: "edit"; id: string };
+  | {
+      type: "create";
+      kind: TokenBagItemKind;
+      initialValues?: Partial<TokenBagItemValues>;
+    }
+  | { type: "edit"; id: string };
 
 type TokenBagContextValue = {
   isOpen: boolean;

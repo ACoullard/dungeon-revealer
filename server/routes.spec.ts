@@ -173,6 +173,7 @@ describe("map routes", () => {
         tokenImageId: null,
         notes: "",
         noteReferenceId: null,
+        monsterId: null,
         isVisibleForPlayers: true,
         isMovableByPlayers: false,
         isLocked: false,
