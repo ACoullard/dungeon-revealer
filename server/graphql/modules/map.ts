@@ -6,6 +6,8 @@ import { MapEntity, MapGridEntity, MapTokenEntity } from "../../maps";
 import type { MapImageInfo, TileManifest } from "../../map-tiles";
 import { decodeImageId, GraphQLTokenImageType } from "./token-image";
 import { getTokenImageById } from "../../token-image-lib";
+import { getTokenBagItemById } from "../../token-bag-lib";
+import { GraphQLTokenBagItemType } from "./token-bag";
 import { randomUUID } from "crypto";
 import {
   GraphQLCompendiumEditionType,
@@ -544,6 +546,16 @@ const GraphQLMapTokenType = t.objectType<MapTokenEntity>({
       resolve: (source, args, context) =>
         context.session.role === "admin" && source.monsterId
           ? getMonsterById(context, source.monsterId, args.edition ?? null)
+          : null,
+    }),
+    t.field({
+      name: "tokenBagItem",
+      description:
+        "The Token Bag item this token is linked to or was copied from. Is 'null' for players.",
+      type: GraphQLTokenBagItemType,
+      resolve: (source, _, context) =>
+        context.session.role === "admin" && source.bagItemId
+          ? getTokenBagItemById(context, source.bagItemId)
           : null,
     }),
   ],

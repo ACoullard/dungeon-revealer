@@ -11,6 +11,7 @@ export type MapToken = {
   tokenImageId: string | null;
   notes: string;
   monsterId: string | null;
+  bagItemId: string | null;
 };
 
 export type StoredMap = {

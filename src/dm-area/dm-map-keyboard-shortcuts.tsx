@@ -24,6 +24,8 @@ export const DmMapKeyboardShortcuts = (props: {
   map: mapTokenActions_MapFragment$key;
   tools: ReadonlyArray<{ tool: MapTool; shortcut: Shortcut }>;
   onSelectTool: (tool: MapTool) => void;
+  /** `null` while no Token Bag template is armed. */
+  onStopStamping: (() => void) | null;
   onSendToPlayers: () => void;
   controlRef: React.RefObject<MapControlInterface | null>;
   isEnabled: boolean;
@@ -95,6 +97,15 @@ export const DmMapKeyboardShortcuts = (props: {
       },
     },
     { shortcut: shortcuts.sendToPlayers, onPress: props.onSendToPlayers },
+    {
+      shortcut: shortcuts.stopStamping,
+      onPress: () => {
+        if (!props.onStopStamping) {
+          return false;
+        }
+        props.onStopStamping();
+      },
+    },
   ];
   useKeyboardShortcuts(bindings, props.isEnabled);
 

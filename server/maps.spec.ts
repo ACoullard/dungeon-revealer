@@ -174,6 +174,11 @@ describe("Maps", () => {
     expect(tokens.every((token) => token.notes === "")).toBe(true);
   });
 
+  it("loads tokens stored without a Token Bag link as unlinked", () => {
+    const tokens = createMaps().get(mapA)!.tokens;
+    expect(tokens.every((token) => token.bagItemId === null)).toBe(true);
+  });
+
   it("stores token notes", async () => {
     await createMaps().updateToken(mapA, goblinToken, { notes: "HP 7/12" });
     const goblin = createMaps()
@@ -201,8 +206,9 @@ describe("Maps", () => {
     expect(tokens.map((token) => token.id)).toContain(goblinToken);
     expect(tokens.map((token) => token.id)).not.toContain(hiddenToken);
     expect(tokens.every((token) => !("notes" in token))).toBe(true);
+    expect(tokens.every((token) => !("bagItemId" in token))).toBe(true);
     expect(
-      maps.get(mapA)!.tokens.find((token) => token.id === goblinToken).notes,
+      maps.get(mapA)!.tokens.find((token) => token.id === goblinToken)?.notes,
     ).toBe("HP 7/12");
   });
 });
@@ -220,19 +226,14 @@ describe("Token monster links", () => {
     const maps = createMaps();
     await maps.updateToken(mapA, goblinToken, { monsterId: "goblin|mm" });
     await maps.addTokens(mapA, [{ label: "Copy", monsterId: "orc|mm" }]);
-    await maps.updateManyTokens(mapA, new Set([hiddenToken]), {
-      color: undefined,
-      isVisibleForPlayers: undefined,
-      isMovableByPlayers: undefined,
-      tokenImageId: undefined,
-      rotation: undefined,
+    await maps.updateTokens(mapA, new Set([hiddenToken]), {
       label: "Ogre",
       radius: 45,
       monsterId: "ogre|mm",
     });
     const tokens = createMaps().get(mapA)!.tokens;
     const find = (id: string) => tokens.find((token) => token.id === id);
-    expect(find(goblinToken).monsterId).toBe("goblin|mm");
+    expect(find(goblinToken)?.monsterId).toBe("goblin|mm");
     expect(tokens.find((token) => token.label === "Copy")?.monsterId).toBe(
       "orc|mm",
     );

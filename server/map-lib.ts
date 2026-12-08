@@ -5,6 +5,10 @@ import type { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store"
 import type { MapEntity, MapGridEntity, Maps } from "./maps";
 import * as auth from "./auth";
 import type { Settings } from "./settings";
+import {
+  updateMapTokensSyncingBag,
+  type TokenBagSyncDependencies,
+} from "./token-bag-lib";
 
 type MapsDependency = auth.SessionDependency & { maps: Maps };
 
@@ -13,7 +17,7 @@ type MapWriteDependencies = MapsDependency & {
 };
 
 export const updateManyMapToken = async (
-  deps: MapWriteDependencies,
+  deps: MapWriteDependencies & TokenBagSyncDependencies,
   params: {
     mapId: string;
     tokenIds: Set<string>;
@@ -30,8 +34,11 @@ export const updateManyMapToken = async (
   },
 ) => {
   auth.requireAdmin(deps);
-  await deps.maps.updateManyTokens(params.mapId, params.tokenIds, params.props);
-  await deps.liveQueryStore.invalidate([`Map:${params.mapId}`]);
+  await updateMapTokensSyncingBag(deps, {
+    mapId: params.mapId,
+    tokenIds: params.tokenIds,
+    changes: params.props,
+  });
   return null;
 };
 

@@ -6,14 +6,14 @@ import type { MapTiles } from "./map-tiles";
 
 const isDirectory = (source: string) => fs.lstatSync(source).isDirectory();
 
-const prepareToken = (token: { [key: string]: unknown }) => {
+const prepareToken = (token: { [key: string]: unknown }): MapTokenEntity => {
   if (typeof token.type !== "string") {
     token.type = "entity";
   }
   if (typeof token.title !== "string") {
     token.title = "";
   }
-  if (typeof token.title !== "string") {
+  if (typeof token.description !== "string") {
     token.description = "";
   }
   if (token.isLocked === undefined) {
@@ -37,8 +37,11 @@ const prepareToken = (token: { [key: string]: unknown }) => {
   if (typeof token.monsterId !== "string") {
     token.monsterId = null;
   }
+  if (typeof token.bagItemId !== "string") {
+    token.bagItemId = null;
+  }
 
-  return token;
+  return token as MapTokenEntity;
 };
 
 export type MapGridEntity = {
@@ -51,6 +54,9 @@ export type MapGridEntity = {
 
 export type MapTokenEntity = {
   id: string;
+  type: string;
+  title: string;
+  description: string;
   radius: number;
   rotation: number;
   color: string;
@@ -61,7 +67,7 @@ export type MapTokenEntity = {
   isMovableByPlayers: boolean;
   isLocked: boolean;
   reference: null | {
-    type: "note";
+    type: string;
     id: string;
   };
   tokenImageId: string | null;
@@ -69,6 +75,29 @@ export type MapTokenEntity = {
   notes: string;
   /** Uid of the linked compendium monster; only the DM can see it. */
   monsterId: string | null;
+  /** The Token Bag item a unique token is linked to, or the template a copy was made from. */
+  bagItemId: string | null;
+};
+
+export type MapTokenReference = MapTokenEntity["reference"];
+
+/** Token properties to change; `undefined` leaves a property untouched. */
+export type MapTokenChanges = {
+  [Key in keyof Omit<MapTokenEntity, "id">]?: MapTokenEntity[Key] | undefined;
+};
+
+const applyTokenChanges = (
+  token: MapTokenEntity,
+  { reference, ...changes }: MapTokenChanges,
+) => {
+  for (const [key, value] of Object.entries(changes)) {
+    if (value !== undefined) {
+      Object.assign(token, { [key]: value });
+    }
+  }
+  if (reference !== undefined) {
+    token.reference = reference && { type: reference.type, id: reference.id };
+  }
 };
 
 const prepareGrid = (
@@ -119,17 +148,24 @@ export type MapEntity = {
   showGrid: boolean;
   showGridToPlayers: boolean;
   grid: null | MapGridEntity;
-  tokens: Array<any>;
+  tokens: Array<MapTokenEntity>;
   fogLiveRevision: string;
   fogProgressRevision: string;
 };
 
 /** The map as players may see it: without hidden tokens and DM-only token fields. */
-export const toPlayerMap = (map: MapEntity): MapEntity => ({
+export const toPlayerMap = (map: MapEntity) => ({
   ...map,
   tokens: map.tokens
     .filter((token) => token.isVisibleForPlayers)
-    .map(({ notes: _notes, monsterId: _monsterId, ...token }) => token),
+    .map(
+      ({
+        notes: _notes,
+        monsterId: _monsterId,
+        bagItemId: _bagItemId,
+        ...token
+      }) => token,
+    ),
 });
 
 export class Maps {
@@ -370,20 +406,24 @@ export class Maps {
       rotation?: number | null;
       notes?: string | null;
       monsterId?: string | null;
+      reference?: MapTokenReference;
+      bagItemId?: string | null;
     }>,
   ) {
-    return await this._processTask<{ tokens: Array<any> }>(
+    return await this._processTask<{ tokens: Array<MapTokenEntity> }>(
       `map:${mapId}`,
       async () => {
         const map = this.get(mapId);
         if (!map) {
           throw new Error(`Map with id "${mapId}" not found.`);
         }
-        const newTokens = [];
+        const newTokens: Array<MapTokenEntity> = [];
 
         for (const props of tokens) {
-          const token = {
+          const token: MapTokenEntity = {
             id: randomUUID(),
+            title: "",
+            description: "",
             x: props.x ?? 0,
             y: props.y ?? 0,
             radius: props.radius ?? (map.grid?.columnWidth ?? 50) / 2,
@@ -397,6 +437,8 @@ export class Maps {
             rotation: props.rotation ?? 0,
             notes: props.notes ?? "",
             monsterId: props.monsterId ?? null,
+            reference: props.reference ?? null,
+            bagItemId: props.bagItemId ?? null,
           };
 
           newTokens.push(token);
@@ -414,196 +456,46 @@ export class Maps {
     );
   }
 
-  async updateToken(
-    mapId: string,
-    tokenId: string,
-    {
-      type,
-      x,
-      y,
-      radius,
-      color,
-      label,
-      isVisibleForPlayers,
-      isLocked,
-      isMovableByPlayers,
-      title,
-      description,
-      reference,
-      tokenImageId,
-      rotation,
-      notes,
-      monsterId,
-    }: {
-      type?: string;
-      x?: number;
-      y?: number;
-      radius?: number;
-      color?: number;
-      label?: string;
-      isVisibleForPlayers?: boolean;
-      isLocked?: boolean;
-      isMovableByPlayers?: boolean;
-      title?: string;
-      description?: string;
-      reference?:
-        | null
-        | undefined
-        | {
-            type: string;
-            id: string;
-          };
-      tokenImageId?: null | string;
-      rotation?: number;
-      notes?: string;
-      monsterId?: string | null;
-    },
-  ) {
-    return await this._processTask<{ map: MapEntity; token: unknown }>(
+  async updateToken(mapId: string, tokenId: string, changes: MapTokenChanges) {
+    return await this._processTask<{ map: MapEntity; token: MapTokenEntity }>(
       `map:${mapId}`,
       async () => {
         const map = this.get(mapId);
         if (!map) {
           throw new Error(`Map with id "${mapId}" not found.`);
         }
-        const token = (map.tokens || []).find((token) => token.id === tokenId);
-
+        const token = map.tokens.find((token) => token.id === tokenId);
         if (!token) {
           throw new Error(
             `Token with id "${tokenId}" does not exist on map with id "${mapId}".`,
           );
         }
-
-        if (type !== undefined) {
-          token.type = type;
-        }
-        if (isLocked !== undefined) {
-          token.isLocked = isLocked;
-        }
-        if (title !== undefined) {
-          token.title = title;
-        }
-        if (description !== undefined) {
-          token.description = description;
-        }
-        if (x !== undefined) {
-          token.x = x;
-        }
-        if (y !== undefined) {
-          token.y = y;
-        }
-        if (radius !== undefined) {
-          token.radius = radius;
-        }
-        if (color !== undefined) {
-          token.color = color;
-        }
-        if (label !== undefined) {
-          token.label = label;
-        }
-        if (isVisibleForPlayers !== undefined) {
-          token.isVisibleForPlayers = isVisibleForPlayers;
-        }
-        if (isMovableByPlayers !== undefined) {
-          token.isMovableByPlayers = isMovableByPlayers;
-        }
-        if (reference !== undefined) {
-          if (reference === null) {
-            token.reference = null;
-          } else {
-            token.reference = reference = {
-              type: reference.type,
-              id: reference.id,
-            };
-          }
-        }
-        if (tokenImageId !== undefined) {
-          token.tokenImageId = tokenImageId;
-        }
-        if (rotation !== undefined) {
-          token.rotation = rotation;
-        }
-        if (notes !== undefined) {
-          token.notes = notes;
-        }
-        if (monsterId !== undefined) {
-          token.monsterId = monsterId;
-        }
-
+        applyTokenChanges(token, changes);
         const updatedMap = await this._updateMapSettings(map, {
           tokens: map.tokens,
         });
-
-        return {
-          map: updatedMap,
-          token,
-        };
+        return { map: updatedMap, token };
       },
     );
   }
 
-  async updateManyTokens(
+  /** Applies the changes to the given tokens of a map, ignoring ids that are not on it. */
+  async updateTokens(
     mapId: string,
-    tokenIds: Set<string>,
-    props: {
-      color: string | undefined;
-      isVisibleForPlayers: boolean | undefined;
-      isMovableByPlayers: boolean | undefined;
-      tokenImageId: string | null | undefined;
-      rotation: number | undefined;
-      label: string | undefined;
-      radius: number | undefined;
-      monsterId: string | null | undefined;
-    },
+    tokenIds: ReadonlySet<string>,
+    changes: MapTokenChanges,
   ) {
     return await this._processTask(`map:${mapId}`, async () => {
       const map = this.get(mapId);
       if (!map) {
+        throw new Error(`Map with id "${mapId}" not found.`);
+      }
+      const tokens = map.tokens.filter((token) => tokenIds.has(token.id));
+      if (tokens.length === 0) {
         return;
       }
-
-      const affectedTokens: Array<any> = [];
-
-      (map.tokens || []).forEach((token) => {
-        if (tokenIds.has(token.id)) {
-          affectedTokens.push(token);
-        }
-      });
-
-      if (affectedTokens.length === 0) {
-        return;
-      }
-
-      for (const token of affectedTokens) {
-        if (props.color != null) {
-          token.color = props.color;
-        }
-        if (props.isVisibleForPlayers != null) {
-          token.isVisibleForPlayers = props.isVisibleForPlayers;
-        }
-        if (props.isMovableByPlayers != null) {
-          token.isMovableByPlayers = props.isMovableByPlayers;
-        }
-        if (props.tokenImageId !== undefined) {
-          token.tokenImageId = props.tokenImageId;
-        }
-        if (props.rotation !== undefined) {
-          token.rotation = props.rotation;
-        }
-        if (props.label !== undefined) {
-          token.label = props.label;
-        }
-        if (props.radius !== undefined) {
-          token.radius = props.radius;
-        }
-        if (props.monsterId !== undefined) {
-          token.monsterId = props.monsterId;
-        }
-      }
-
-      await this._updateMapSettings(map, {
-        tokens: map.tokens,
-      });
+      tokens.forEach((token) => applyTokenChanges(token, changes));
+      await this._updateMapSettings(map, { tokens: map.tokens });
     });
   }
 
@@ -639,6 +531,46 @@ export class Maps {
       await this._updateMapSettings(map, { tokens });
       return tokenIds;
     });
+  }
+
+  findTokensByBagItemId(bagItemId: string) {
+    return this._maps.flatMap((map) =>
+      map.tokens
+        .filter((token) => token.bagItemId === bagItemId)
+        .map((token) => ({ map, token })),
+    );
+  }
+
+  /** Applies the props to every token linked to the bag item and returns the ids of the changed maps. */
+  async updateTokensByBagItemId(
+    bagItemId: string,
+    props: Partial<
+      Pick<
+        MapTokenEntity,
+        "label" | "color" | "tokenImageId" | "notes" | "reference" | "bagItemId"
+      >
+    >,
+  ) {
+    const mapIds = [
+      ...new Set(
+        this.findTokensByBagItemId(bagItemId).map(({ map }) => map.id),
+      ),
+    ];
+    await Promise.all(
+      mapIds.map((mapId) =>
+        this._processTask(`map:${mapId}`, async () => {
+          const map = this.get(mapId);
+          if (!map) {
+            return;
+          }
+          const tokens = map.tokens.map((token) =>
+            token.bagItemId === bagItemId ? { ...token, ...props } : token,
+          );
+          await this._updateMapSettings(map, { tokens });
+        }),
+      ),
+    );
+    return mapIds;
   }
 
   async deleteMap(id: string) {

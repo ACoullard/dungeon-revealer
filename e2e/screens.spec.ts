@@ -179,6 +179,26 @@ test.describe("dm", () => {
     await capture(page, "dm-token-context-menu");
   });
 
+  test("token bag", async ({ page }) => {
+    await clickOnMap(page, mapA, tokens.goblin.center, { button: "right" });
+    await page
+      .getByRole("menuitem", { name: "Add to Token Bag as Template" })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Edit Template" }),
+    ).toBeVisible();
+    await capture(page, "dm-token-bag-editor");
+    await page.getByRole("button", { name: "Save" }).click();
+    await capture(page, "dm-token-bag");
+    await page
+      .getByRole("dialog", { name: "Token Bag" })
+      .getByRole("button", { name: /Goblin/ })
+      .first()
+      .click();
+    await page.mouse.move(...(await imageToScreen(page, mapA, emptyMapPoint)));
+    await capture(page, "dm-token-bag-stamp");
+  });
+
   test("map context menu", async ({ page }) => {
     await clickOnMap(page, mapA, emptyMapPoint, { button: "right" });
     await capture(page, "dm-map-context-menu");

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { animated, to } from "@react-spring/web";
 import {
   BookMarked,
+  Backpack,
   BookOpen,
   Check,
   Circle,
@@ -24,6 +25,7 @@ import {
   Send,
   Settings,
   Square,
+  Stamp,
   Target,
   X,
 } from "lucide-react";
@@ -107,6 +109,18 @@ import { shortcuts, Shortcut } from "../keyboard-shortcuts";
 import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from "../map-tools/brush-size";
 import { DmMapKeyboardShortcuts } from "./dm-map-keyboard-shortcuts";
 import { CompendiumDialog } from "../compendium/compendium-dialog";
+import {
+  TokenStamp,
+  TokenStampContext,
+  TokenStampContextValue,
+} from "../map-tools/token-stamp";
+import {
+  TokenBagContext,
+  TokenBagContextProvider,
+} from "./token-bag/token-bag-context";
+import { TokenBagWindow } from "./token-bag/token-bag-window";
+import { TokenBagItemEditorDialog } from "./token-bag/token-bag-item-editor";
+import { TokenBagDropTarget } from "./token-bag/token-bag-drop-target";
 
 type ToolMapRecord = {
   name: string;
@@ -527,6 +541,7 @@ const DMMapFragment = graphql`
     ...pixiMapView_MapFragment
     ...sharedTokenMenu_MapFragment
     ...mapTokenActions_MapFragment
+    ...mapContextMenuRenderer_MapFragment
     ...dmMap_GridSettingButton_MapFragment
     ...dmMap_GridConfigurator_MapFragment
   }
@@ -563,6 +578,16 @@ export const DmMap = (props: {
 
   const [toolOverride, setToolOverride] = React.useState<null | MapTool>(null);
   const activeTool = toolOverride ?? userSelectedTool;
+
+  const [tokenStamp, setTokenStamp] = React.useState<TokenStamp | null>(null);
+  const tokenStampContext = React.useMemo<TokenStampContextValue>(
+    () => ({ stamp: tokenStamp, setStamp: setTokenStamp }),
+    [tokenStamp],
+  );
+  const selectTool = (tool: MapTool) => {
+    setTokenStamp(null);
+    setActiveToolId(tool.id);
+  };
 
   const isCurrentMapLive = map.id !== null && map.id === props.liveMapId;
   const isOtherMapLive = props.liveMapId !== null;
@@ -627,6 +652,15 @@ export const DmMap = (props: {
         [SharedTokenStateProvider, {}] as ComponentWithPropsTuple<
           React.ComponentProps<typeof SharedTokenStateProvider>
         >,
+        [TokenBagContextProvider, {}] as ComponentWithPropsTuple<
+          React.ComponentProps<typeof TokenBagContextProvider>
+        >,
+        [
+          TokenStampContext.Provider,
+          { value: tokenStampContext },
+        ] as ComponentWithPropsTuple<
+          React.ComponentProps<typeof TokenStampContext.Provider>
+        >,
         [
           MarkAreaToolContext.Provider,
           {
@@ -675,17 +709,20 @@ export const DmMap = (props: {
         >,
       ]}
     >
-      <PixiMapView
-        map={map}
-        activeTool={activeTool}
-        controlRef={controlRef}
-        fogOpacity={0.5}
-        onFogChange={props.saveFogProgress}
-      />
+      <TokenBagDropTarget mapId={map.id} controlRef={controlRef}>
+        <PixiMapView
+          map={map}
+          activeTool={activeTool}
+          controlRef={controlRef}
+          fogOpacity={0.5}
+          onFogChange={props.saveFogProgress}
+        />
+      </TokenBagDropTarget>
       <DmMapKeyboardShortcuts
         map={map}
         tools={dmTools}
-        onSelectTool={(tool) => setActiveToolId(tool.id)}
+        onSelectTool={selectTool}
+        onStopStamping={tokenStamp ? () => setTokenStamp(null) : null}
         onSendToPlayers={sendLiveMap}
         controlRef={controlRef}
         isEnabled={toolOverride !== ConfigureGridMapTool}
@@ -701,9 +738,7 @@ export const DmMap = (props: {
                   key={record.tool.id}
                   record={record}
                   isActive={record.tool === userSelectedTool}
-                  setActiveTool={() => {
-                    setActiveToolId(record.tool.id);
-                  }}
+                  setActiveTool={() => selectTool(record.tool)}
                 />
               ))}
               <ToolbarSeparator />
@@ -770,6 +805,7 @@ export const DmMap = (props: {
                 label="Compendium"
                 onClick={() => setIsCompendiumOpen(true)}
               />
+              <TokenBagToolbarButton />
             </Toolbar>
             <Toolbar orientation="horizontal" aria-label="Sharing">
               <ToolbarButton
@@ -830,9 +866,75 @@ export const DmMap = (props: {
       {isCompendiumOpen ? (
         <CompendiumDialog close={() => setIsCompendiumOpen(false)} />
       ) : null}
+      {tokenStamp ? (
+        <StampingIndicator
+          stamp={tokenStamp}
+          onStop={() => setTokenStamp(null)}
+        />
+      ) : null}
+      <TokenBag mapId={map.id} controlRef={controlRef} />
       <SharedTokenMenu map={map} />
       <ContextMenuRenderer map={map} />
     </FlatContextProvider>
+  );
+};
+
+const TokenBagToolbarButton = (): React.ReactElement => {
+  const { isOpen, setIsOpen } = useRequiredContext(TokenBagContext);
+  return (
+    <ToolbarButton
+      icon={<Backpack />}
+      label="Token Bag"
+      aria-pressed={isOpen}
+      onClick={() => setIsOpen(!isOpen)}
+    />
+  );
+};
+
+const TokenBag = (props: {
+  mapId: string;
+  controlRef: React.RefObject<MapControlInterface | null>;
+}): React.ReactElement => {
+  const { isOpen } = useRequiredContext(TokenBagContext);
+  return (
+    <>
+      {isOpen ? (
+        <TokenBagWindow mapId={props.mapId} controlRef={props.controlRef} />
+      ) : null}
+      <TokenBagItemEditorDialog />
+    </>
+  );
+};
+
+const StampingIndicator = (props: {
+  stamp: TokenStamp;
+  onStop: () => void;
+}): React.ReactElement => {
+  const chatPosition = React.useContext(ChatPositionContext);
+  return (
+    <animated.div
+      className="pointer-events-none absolute top-3 left-0 z-10 flex justify-center"
+      style={{
+        right:
+          chatPosition !== null
+            ? to(chatPosition.x, (x) => chatPosition.width - x)
+            : 0,
+      }}
+    >
+      <div
+        role="status"
+        className="pointer-events-auto flex items-center gap-2 rounded-full border bg-background py-1 pr-1 pl-3 text-sm shadow-lg"
+      >
+        <Stamp className="size-4" />
+        <span>
+          Stamping <span className="font-medium">{props.stamp.title}</span>:
+          click the map to place copies
+        </span>
+        <Button size="xs" variant="ghost" onClick={props.onStop}>
+          Stop <kbd className="text-muted-foreground">Esc</kbd>
+        </Button>
+      </div>
+    </animated.div>
   );
 };
 

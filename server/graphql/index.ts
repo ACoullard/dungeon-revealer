@@ -10,6 +10,7 @@ import * as NotesModule from "./modules/notes";
 import * as TokenImageModule from "./modules/token-image";
 import * as MapModule from "./modules/map";
 import * as CompendiumModule from "./modules/compendium";
+import * as TokenBagModule from "./modules/token-bag";
 
 const nodeField = t.field({
   name: "node",
@@ -27,6 +28,8 @@ const nodeField = t.field({
         return NotesModule.resolveNote(context, id);
       case TokenImageModule.TOKEN_IMAGE_URI:
         return TokenImageModule.resolveTokenImage(context, id);
+      case TokenBagModule.TOKEN_BAG_ITEM_URI:
+        return TokenBagModule.resolveTokenBagItem(context, id);
     }
     return null;
   },
@@ -40,6 +43,7 @@ const Query = t.queryType({
     ...TokenImageModule.queryFields,
     ...MapModule.queryFields,
     ...CompendiumModule.queryFields,
+    ...TokenBagModule.queryFields,
     nodeField,
   ],
 });
@@ -62,6 +66,7 @@ const Mutation = t.mutationType({
     ...TokenImageModule.mutationFields,
     ...MapModule.mutationFields,
     ...CompendiumModule.mutationFields,
+    ...TokenBagModule.mutationFields,
   ],
 });
 

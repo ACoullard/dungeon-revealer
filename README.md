@@ -74,6 +74,11 @@ Monsters from books written for the 2024 rules ("5.5e") are shown in the layout 
 
 Tokens can be linked to a monster in the token panel. Linking can also set the token's title, size (from the creature size) and image (the creature's 5etools token art, downloaded once into the token image library). A linked token shows a summary in its panel and opens the full stat block in a movable window. Stat blocks are only visible to the DM. Monster art and token images are loaded from 5e.tools, so they need an internet connection.
 
+The "Token Bag" in the bottom toolbar holds tokens to reuse across maps. Right-click a token to add it to the bag, or create one with "New". There are two kinds:
+
+- **Templates** are stamps: click a template in the bag, then click the map to place as many independent copies as you like (optionally numbered, e.g. "Goblin 1", "Goblin 2"). Each copy can then be edited on its own. Press `Esc` to stop stamping.
+- **Unique tokens** are single figures, such as player characters or a recurring villain. Drag one from the bag onto a map to take it out; it can be on several maps, once per map. Its title, color, image, linked note and DM notes are the same on every map, so editing them on one map updates all others, while position, size, visibility and locks are set per map. "Unlink" in the token panel turns a token back into an ordinary one.
+
 ##### Shortcuts
 
 | Key                       | Functionality                                                |
@@ -96,6 +101,7 @@ Tokens can be linked to a monster in the token panel. Linking can also set the t
 | `Delete` / `Backspace`    | delete the selected tokens.                                  |
 | `Ctrl/Cmd + S`            | push map to players.                                         |
 | `Esc`                     | cancel the current brush stroke, area or box selection.      |
+| `Esc`                     | stop stamping a Token Bag template.                          |
 
 Shortcuts are ignored while typing in a text field or while a dialog is open. Toolbar tooltips show them too.
 

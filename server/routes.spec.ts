@@ -17,6 +17,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { bootstrapServer } from "./server";
 import type { Maps } from "./maps";
 import { getEnv } from "./env";
+import { createTokenBagItem } from "./token-bag-db";
 
 const fixtureDirectory = path.join(__dirname, "..", "e2e", "fixtures", "data");
 const mapA = "187a3ed1-2c29-419b-a79e-1d3f0fbe641e";
@@ -159,6 +160,39 @@ describe("map routes", () => {
     expect(
       (await app.patch(`/api/map/${mapA}/token/unknown`).send({ x: 1 })).status,
     ).toBe(404);
+  });
+
+  it("syncs DM edits of unique tokens to their other maps", async () => {
+    const bagItemId = createTokenBagItem(server, {
+      kind: "unique",
+      props: {
+        title: "Goblin",
+        label: "Goblin",
+        color: "red",
+        sizeInCells: 1,
+        tokenImageId: null,
+        notes: "",
+        noteReferenceId: null,
+        isVisibleForPlayers: true,
+        isMovableByPlayers: false,
+        isLocked: false,
+        numberCopies: false,
+      },
+    });
+    await server.maps.updateToken(mapA, goblinToken, { bagItemId });
+    const {
+      tokens: [onB],
+    } = await server.maps.addTokens(mapB, [{ label: "Goblin", bagItemId }]);
+
+    const app = request(server.httpServer);
+    await app
+      .patch(`/api/map/${mapA}/token/${goblinToken}`)
+      .send({ label: "Strahd", isLocked: true })
+      .expect(200);
+    const tokenOnB = (await app.get(`/api/map/${mapB}`)).body.data.tokens.find(
+      (token: { id: string }) => token.id === onB.id,
+    );
+    expect(tokenOnB).toMatchObject({ label: "Strahd", isLocked: false });
   });
 
   it("only accepts file uploads that were requested", async () => {
@@ -468,6 +502,7 @@ describe("authorization", () => {
       expect(tokenIds(tokens)).not.toContain(hiddenToken);
       expect(tokens.some((token) => "notes" in token)).toBe(false);
       expect(tokens.some((token) => "monsterId" in token)).toBe(false);
+      expect(tokens.some((token) => "bagItemId" in token)).toBe(false);
     }
 
     const dmActiveMap = (await app.get("/api/active-map").set(as("dm-secret")))

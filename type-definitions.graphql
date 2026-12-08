@@ -204,6 +204,11 @@ type Query {
     """
     edition: CompendiumEdition
   ): CompendiumMonsterFilterOptions!
+
+  """
+  The DM's Token Bag, ordered by title.
+  """
+  tokenBagItems(titleFilter: String): [TokenBagItem!]!
   node(id: ID!): Node
 }
 
@@ -430,6 +435,11 @@ type MapToken {
   The linked compendium monster, if it is imported. Is 'null' for players.
   """
   monster(edition: CompendiumEdition): CompendiumMonster
+
+  """
+  The Token Bag item this token is linked to or was copied from. Is 'null' for players.
+  """
+  tokenBagItem: TokenBagItem
 }
 
 """
@@ -489,6 +499,63 @@ enum CompendiumEdition {
   The 2024 revision of 5e ("5.5e").
   """
   RULES_2024
+}
+
+"""
+A token preset in the DM's Token Bag.
+"""
+type TokenBagItem implements Node {
+  id: ID!
+  kind: TokenBagItemKind!
+  title: String!
+  label: String!
+  color: String!
+
+  """
+  The diameter in grid cells of the map it is placed on.
+  """
+  sizeInCells: Float!
+  tokenImage: TokenImage
+  notes: String!
+
+  """
+  The id of the linked note.
+  """
+  referenceId: ID
+  isVisibleForPlayers: Boolean!
+  isMovableByPlayers: Boolean!
+  isLocked: Boolean!
+
+  """
+  Whether copies of a template get a running number.
+  """
+  numberCopies: Boolean!
+
+  """
+  The map tokens linked to a unique item, or the copies of a template.
+  """
+  placements: [TokenBagItemPlacement!]!
+}
+
+enum TokenBagItemKind {
+  """
+  Placing it creates an independent copy.
+  """
+  TEMPLATE
+
+  """
+  Placed at most once per map; its identity is shared across all maps.
+  """
+  UNIQUE
+}
+
+"""
+A map token linked to a Token Bag item.
+"""
+type TokenBagItemPlacement {
+  mapId: ID!
+  mapTitle: String!
+  tokenId: ID!
 }
 
 """
@@ -636,6 +703,23 @@ type Mutation {
   compendiumMonsterTokenImageCreate(
     input: CompendiumMonsterTokenImageCreateInput!
   ): TokenImage!
+  tokenBagItemCreate(input: TokenBagItemCreateInput!): TokenBagItemResult!
+  tokenBagItemUpdate(input: TokenBagItemUpdateInput!): TokenBagItemResult!
+
+  """
+  Delete an item. Tokens linked to it keep their properties.
+  """
+  tokenBagItemDelete(input: TokenBagItemDeleteInput!): Boolean
+
+  """
+  Take an item out of the bag onto a map. A unique item already on the map is moved there.
+  """
+  tokenBagItemPlace(input: TokenBagItemPlaceInput!): TokenBagItemPlaceResult!
+
+  """
+  Detach a map token from its Token Bag item. It keeps its properties.
+  """
+  mapTokenUnlink(input: MapTokenReferenceInput!): Boolean
 }
 
 type LogInResult {
@@ -1001,6 +1085,69 @@ type CompendiumDatasetRemoveResult {
 
 input CompendiumMonsterTokenImageCreateInput {
   monsterUid: String!
+}
+
+type TokenBagItemResult {
+  tokenBagItem: TokenBagItem!
+}
+
+"""
+Provide either 'props' or 'fromMapToken'.
+"""
+input TokenBagItemCreateInput {
+  kind: TokenBagItemKind!
+  props: TokenBagItemPropsInput
+
+  """
+  Copies the properties of this token. A unique item gets linked to it.
+  """
+  fromMapToken: MapTokenReferenceInput
+}
+
+input TokenBagItemPropsInput {
+  title: String!
+  label: String!
+  color: String!
+  sizeInCells: Float!
+  tokenImageId: ID
+  notes: String!
+
+  """
+  The id of the linked note.
+  """
+  referenceId: ID
+  isVisibleForPlayers: Boolean!
+  isMovableByPlayers: Boolean!
+  isLocked: Boolean!
+  numberCopies: Boolean!
+}
+
+input MapTokenReferenceInput {
+  mapId: ID!
+  tokenId: ID!
+}
+
+input TokenBagItemUpdateInput {
+  id: ID!
+  props: TokenBagItemPropsInput!
+}
+
+input TokenBagItemDeleteInput {
+  id: ID!
+}
+
+type TokenBagItemPlaceResult {
+  """
+  The id of the placed map token.
+  """
+  mapTokenId: ID!
+}
+
+input TokenBagItemPlaceInput {
+  id: ID!
+  mapId: ID!
+  x: Float!
+  y: Float!
 }
 
 type Subscription {

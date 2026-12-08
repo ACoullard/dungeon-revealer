@@ -26,6 +26,7 @@ import {
   TokenMarkerContext,
   TokenMarkerMapTool,
 } from "../map-tools/token-marker-map-tool";
+import { useTokenStampTool } from "../map-tools/token-stamp";
 import {
   useTokenSelectionActions,
   useTokenSelectionIds,
@@ -391,7 +392,12 @@ export const PixiMapView = (props: {
     isDungeonMaster,
   ]);
 
-  const tool = useEngineTool(isDungeonMaster ? props.activeTool : null, map.id);
+  const selectedTool = useEngineTool(
+    isDungeonMaster ? props.activeTool : null,
+    map.id,
+  );
+  const stampTool = useTokenStampTool(map.id, map.grid?.columnWidth ?? null);
+  const tool = (isDungeonMaster ? stampTool : null) ?? selectedTool;
   React.useEffect(() => {
     engine?.setTool(tool);
   }, [engine, tool]);

@@ -1,7 +1,6 @@
 import { Router, static as expressStatic } from "express";
 import path from "path";
 import fs from "fs-extra";
-import { EventEmitter } from "events";
 import type { Server as IOServer, Socket as IOSocket } from "socket.io";
 import { createPubSub, map } from "@graphql-yoga/subscription";
 import { schema, GraphQLContextType, PubSubConfig } from "../graphql";
@@ -18,7 +17,7 @@ import {
   subscribe as originalSubscribe,
 } from "graphql";
 import { registerSocketIOGraphQLServer } from "@n1ru4l/socket-io-graphql-server";
-import { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store";
+import type { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store";
 import { applyLiveQueryJSONDiffPatchGenerator } from "@n1ru4l/graphql-live-query-patch-jsondiffpatch";
 import { isAsyncIterable } from "@n1ru4l/push-pull-async-iterable-iterator";
 import { createSplashImageState } from "../splash-image-state";
@@ -39,7 +38,7 @@ type Dependencies = {
   publicUrl: string;
   maps: Maps;
   settings: Settings;
-  emitter: EventEmitter;
+  liveQueryStore: InMemoryLiveQueryStore;
 };
 
 export default ({
@@ -51,7 +50,7 @@ export default ({
   publicUrl,
   maps,
   settings,
-  emitter,
+  liveQueryStore,
 }: Dependencies) => {
   const pubSub = createPubSub<PubSubConfig>();
 
@@ -76,12 +75,6 @@ export default ({
     }
     return session;
   };
-
-  const liveQueryStore = new InMemoryLiveQueryStore();
-
-  emitter.on("invalidate", (ev) => {
-    liveQueryStore.invalidate(ev);
-  });
 
   const tokenImageUploadRegister = createTokenImageUploadRegister();
   const mapImageUploadRegister = createMapImageUploadRegister();

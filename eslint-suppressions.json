@@ -9,11 +9,6 @@
       "count": 4
     }
   },
-  "server/maps.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
   "server/notes-lib.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1

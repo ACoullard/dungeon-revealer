@@ -17,6 +17,7 @@ import { createResourceTaskProcessor, RequestWithRole } from "./util";
 import { initialize } from "./database";
 import { createSocketSessionStore } from "./socket-session-store";
 import { EventEmitter } from "events";
+import { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store";
 import type { getEnv } from "./env";
 import createGraphQLRouter from "./routes/graphql";
 import createNotesRouter from "./routes/notes";
@@ -44,6 +45,10 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
 
   const processTask = createResourceTaskProcessor();
   const emitter = new EventEmitter();
+  const liveQueryStore = new InMemoryLiveQueryStore();
+  emitter.on("invalidate", (key) => {
+    void liveQueryStore.invalidate(key);
+  });
   const tiles = new MapTiles({
     onTilesReady: (mapId) => emitter.emit("invalidate", `Map:${mapId}`),
   });
@@ -201,6 +206,8 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
     maps,
     settings,
     emitter,
+    db,
+    liveQueryStore,
   });
   const { router: fileRouter } = createFilesRouter({
     roleMiddleware,
@@ -219,7 +226,7 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
     publicUrl: env.PUBLIC_URL,
     maps,
     settings,
-    emitter,
+    liveQueryStore,
   });
   const notesImportRouter = createNotesRouter({ db, roleMiddleware });
 

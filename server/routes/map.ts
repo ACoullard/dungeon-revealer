@@ -1,7 +1,10 @@
 import express from "express";
 import * as path from "path";
 import type { EventEmitter } from "events";
-import { toPlayerMap, type Maps } from "../maps";
+import type { DatabaseSync } from "node:sqlite";
+import type { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store";
+import { toPlayerMap, type MapTokenChanges, type Maps } from "../maps";
+import { updateMapTokensSyncingBag } from "../token-bag-lib";
 import type { Settings } from "../settings";
 import { resolveTilePath } from "../map-tiles";
 import {
@@ -29,11 +32,15 @@ export default ({
   maps,
   settings,
   emitter,
+  db,
+  liveQueryStore,
 }: {
   roleMiddleware: RoleMiddleware;
   maps: Maps;
   settings: Settings;
   emitter: EventEmitter;
+  db: DatabaseSync;
+  liveQueryStore: InMemoryLiveQueryStore;
 }) => {
   const router = express.Router();
 
@@ -185,47 +192,45 @@ export default ({
       });
     }
 
-    let updates = {};
-
-    if (
-      role === "DM" ||
-      (role === "PC" &&
-        token.isLocked === false &&
-        token.isMovableByPlayers === true)
-    ) {
-      updates = { ...updates, x: req.body.x, y: req.body.y };
+    if (role === "PC") {
+      const updates =
+        token.isLocked === false && token.isMovableByPlayers === true
+          ? { x: req.body.x, y: req.body.y }
+          : {};
+      maps
+        .updateToken(map.id, token.id, updates)
+        .then(({ map }) => {
+          res.json({ error: null, data: { map: toPlayerMap(map) } });
+          emitter.emit("invalidate", `Map:${map.id}`);
+        })
+        .catch(handleUnexpectedError(res));
+      return;
     }
 
-    if (role === "DM") {
-      updates = {
-        ...updates,
-        type: req.body.type,
-        label: req.body.label,
-        color: req.body.color,
-        radius: req.body.radius,
-        rotation: req.body.rotation,
-        isVisibleForPlayers: req.body.isVisibleForPlayers,
-        isLocked: req.body.isLocked,
-        isMovableByPlayers: req.body.isMovableByPlayers,
-        title: req.body.title,
-        description: req.body.description,
-        reference: req.body.reference,
-        tokenImageId: req.body.tokenImageId,
-        notes: req.body.notes,
-        monsterId: req.body.monsterId,
-      };
-    }
-
-    maps
-      .updateToken(map.id, routeParam(req, "tokenId"), updates)
-      .then(({ map }) => {
-        res.json({
-          error: null,
-          data: {
-            map: role === "DM" ? map : toPlayerMap(map),
-          },
-        });
-        emitter.emit("invalidate", `Map:${map.id}`);
+    const changes: MapTokenChanges = {
+      x: req.body.x,
+      y: req.body.y,
+      type: req.body.type,
+      label: req.body.label,
+      color: req.body.color,
+      radius: req.body.radius,
+      rotation: req.body.rotation,
+      isVisibleForPlayers: req.body.isVisibleForPlayers,
+      isLocked: req.body.isLocked,
+      isMovableByPlayers: req.body.isMovableByPlayers,
+      title: req.body.title,
+      description: req.body.description,
+      reference: req.body.reference,
+      tokenImageId: req.body.tokenImageId,
+      notes: req.body.notes,
+      monsterId: req.body.monsterId,
+    };
+    updateMapTokensSyncingBag(
+      { db, maps, liveQueryStore },
+      { mapId: map.id, tokenIds: new Set([token.id]), changes },
+    )
+      .then(() => {
+        res.json({ error: null, data: { map: maps.get(map.id) } });
       })
       .catch(handleUnexpectedError(res));
   });

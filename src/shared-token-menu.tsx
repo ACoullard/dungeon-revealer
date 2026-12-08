@@ -30,7 +30,10 @@ import { ColorPickerInput } from "./color-picker-input";
 import { TokenImagePicker } from "./token-image-picker";
 import { HtmlContainer } from "./dm-area/components/html-container";
 import { useNoteWindowActions } from "./dm-area/token-info-aside";
-import { useShowSelectNoteModal } from "./dm-area/select-note-modal";
+import { NoteReferenceField } from "./note-reference-field";
+import { useRequiredContext } from "./hooks/use-required-context";
+import { TokenBagContext } from "./dm-area/token-bag/token-bag-context";
+import { useTokenBagLinkActions } from "./dm-area/token-bag/use-token-bag-link-actions";
 import { ChatPositionContext } from "./authenticated-app-shell";
 import { useSelectedItems } from "./shared-token-state";
 import { MonsterSummary } from "./compendium/monster-summary";
@@ -54,7 +57,10 @@ import type {
   sharedTokenMenu_MapFragment$data,
   sharedTokenMenu_MapFragment$key,
 } from "./__generated__/sharedTokenMenu_MapFragment.graphql";
-import type { sharedTokenMenu_TokenFragment$key } from "./__generated__/sharedTokenMenu_TokenFragment.graphql";
+import type {
+  sharedTokenMenu_TokenFragment$data,
+  sharedTokenMenu_TokenFragment$key,
+} from "./__generated__/sharedTokenMenu_TokenFragment.graphql";
 
 const TokenMenuExpandedStateModel = z.object({
   isTokenNoteDescriptionExpanded: z.boolean(),
@@ -175,6 +181,11 @@ const SharedTokenMenuTokenFragment = graphql`
     referenceId
     notes
     monsterId
+    tokenBagItem {
+      id
+      kind
+      title
+    }
   }
 `;
 
@@ -211,6 +222,7 @@ export const SharedTokenMenu = (props: {
           token={selectedTokens[0]}
           shortId={selectedTokens[0].id.slice(0, idLength)}
           columnWidth={map.grid?.columnWidth ?? null}
+          mapId={map.id}
         />
       ) : (
         <MultiTokenPanel
@@ -334,48 +346,6 @@ const NoteAsidePreview = (props: { noteId: string }) => {
         </Button>
       </div>
     </Panel>
-  );
-};
-
-const NoteReferenceField = (props: {
-  value: string | null;
-  onChange: (noteId: string | null) => void;
-}) => {
-  const noteWindowActions = useNoteWindowActions();
-  const [selectNoteModal, showSelectNoteModal] = useShowSelectNoteModal();
-  return (
-    <div className="flex gap-2">
-      {props.value ? (
-        <>
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() =>
-              props.value &&
-              noteWindowActions.focusOrShowNoteInNewWindow(props.value)
-            }
-          >
-            Open note
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => props.onChange(null)}
-          >
-            Remove
-          </Button>
-        </>
-      ) : (
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() => showSelectNoteModal(props.onChange)}
-        >
-          Link note
-        </Button>
-      )}
-      {selectNoteModal}
-    </div>
   );
 };
 
@@ -554,6 +524,7 @@ const SingleTokenPanels = (props: {
   token: sharedTokenMenu_TokenFragment$key;
   shortId: string;
   columnWidth: number | null;
+  mapId: string;
 }) => {
   const token = useFragment(SharedTokenMenuTokenFragment, props.token);
   const { change, flush } = useBufferedTokenChanges(token.id);
@@ -624,6 +595,13 @@ const SingleTokenPanels = (props: {
         headerEnd={<TokenId id={token.id} shortId={props.shortId} />}
       >
         <div className="flex flex-col gap-3">
+          {token.tokenBagItem ? (
+            <TokenBagLink
+              item={token.tokenBagItem}
+              mapId={props.mapId}
+              tokenId={token.id}
+            />
+          ) : null}
           <Field label="Position" htmlFor={`${idPrefix}-x`}>
             <div className="flex gap-1" {...editHandlers("position")}>
               <NumberInput
@@ -792,6 +770,45 @@ const SingleTokenPanels = (props: {
         </div>
       </Panel>
     </>
+  );
+};
+
+const TokenBagLink = (props: {
+  item: NonNullable<sharedTokenMenu_TokenFragment$data["tokenBagItem"]>;
+  mapId: string;
+  tokenId: string;
+}) => {
+  const { setEditor } = useRequiredContext(TokenBagContext);
+  const { unlink } = useTokenBagLinkActions(props.mapId);
+  const isUnique = props.item.kind === "UNIQUE";
+  return (
+    <div className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={0} className="min-w-0 flex-1 truncate">
+            {isUnique ? "Unique" : "From template"}:{" "}
+            <span className="font-medium">{props.item.title}</span>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64">
+          {isUnique
+            ? "Title, color, image, note and DM notes are the same on every map this token is on."
+            : "A copy of a Token Bag template. Changes only affect this token."}
+        </TooltipContent>
+      </Tooltip>
+      {isUnique ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={() => setEditor({ type: "edit", id: props.item.id })}
+        >
+          Edit
+        </Button>
+      ) : null}
+      <Button size="xs" variant="ghost" onClick={() => unlink(props.tokenId)}>
+        Unlink
+      </Button>
+    </div>
   );
 };
 
