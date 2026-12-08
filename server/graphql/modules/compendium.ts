@@ -6,12 +6,13 @@ import type {
   MonsterSummaryType,
 } from "../../compendium/compendium-db";
 import type { Edition } from "../../compendium/creature";
+import type { FolderListing } from "../../compendium/compendium-folder";
 import { t, type GraphQLContextType } from "../types-factory";
 import * as Relay from "./relay-spec";
 import { GraphQLTokenImageType } from "./token-image";
 
 export const COMPENDIUM_MONSTER_URI = "CompendiumMonster" as const;
-const COMPENDIUM_DATASET_URI = "CompendiumDataset" as const;
+const COMPENDIUM_SOURCE_URI = "CompendiumSource" as const;
 
 export const GraphQLCompendiumEditionType = t.enumType<Edition>({
   name: "CompendiumEdition",
@@ -30,27 +31,30 @@ export const GraphQLCompendiumEditionType = t.enumType<Edition>({
   ],
 });
 
-const GraphQLCompendiumDatasetType = t.objectType<lib.DatasetStatus>({
-  name: "CompendiumDataset",
+const GraphQLCompendiumSourceType = t.objectType<lib.SourceStatus>({
+  name: "CompendiumSource",
   description:
-    "A folder of 5etools-format data in the compendium directory, and its import status.",
+    "The server folder of 5etools-format data for a rules edition, and its import status.",
   fields: () => [
     t.field({
       name: "id",
       type: t.NonNull(t.ID),
-      resolve: (source) => Relay.encodeId(COMPENDIUM_DATASET_URI)(source.name),
+      resolve: (source) =>
+        Relay.encodeId(COMPENDIUM_SOURCE_URI)(source.edition),
     }),
-    t.field({ name: "name", type: t.NonNull(t.String) }),
     t.field({
       name: "edition",
-      description:
-        "RULES_2024 if any of its monsters is written for the 2024 rules; null if not imported.",
-      type: GraphQLCompendiumEditionType,
-      resolve: (source) => source.imported?.edition ?? null,
+      type: t.NonNull(GraphQLCompendiumEditionType),
     }),
     t.field({
-      name: "folderExists",
-      description: "False once the folder was removed after importing it.",
+      name: "path",
+      description:
+        "Absolute path on the server; null until a folder is chosen.",
+      type: t.String,
+    }),
+    t.field({
+      name: "pathExists",
+      description: "False once the chosen folder is missing.",
       type: t.NonNull(t.Boolean),
     }),
     t.field({
@@ -79,6 +83,43 @@ const GraphQLCompendiumDatasetType = t.objectType<lib.DatasetStatus>({
       description: "Problems found during the last import (capped).",
       type: t.NonNull(t.List(t.NonNull(t.String))),
       resolve: (source) => source.imported?.warnings ?? [],
+    }),
+  ],
+});
+
+const GraphQLCompendiumFolderEntryType = t.objectType<
+  FolderListing["folders"][number]
+>({
+  name: "CompendiumFolderEntry",
+  fields: () => [
+    t.field({ name: "name", type: t.NonNull(t.String) }),
+    t.field({ name: "path", type: t.NonNull(t.String) }),
+  ],
+});
+
+const GraphQLCompendiumFolderType = t.objectType<FolderListing>({
+  name: "CompendiumFolder",
+  description: "A folder on the server.",
+  fields: () => [
+    t.field({ name: "path", type: t.NonNull(t.String) }),
+    t.field({
+      name: "parent",
+      description: "Null for a root folder.",
+      type: t.String,
+    }),
+    t.field({
+      name: "folders",
+      type: t.NonNull(t.List(t.NonNull(GraphQLCompendiumFolderEntryType))),
+    }),
+    t.field({
+      name: "roots",
+      description: "The root folders of the server, e.g. its drives.",
+      type: t.NonNull(t.List(t.NonNull(t.String))),
+    }),
+    t.field({
+      name: "error",
+      description: "Why the folder cannot be listed, e.g. it does not exist.",
+      type: t.String,
     }),
   ],
 });
@@ -238,9 +279,19 @@ const editionArgument = t.arg(
 
 export const queryFields = [
   t.field({
-    name: "compendiumDatasets",
-    type: t.NonNull(t.List(t.NonNull(GraphQLCompendiumDatasetType))),
-    resolve: (_, __, context) => lib.listDatasets(context),
+    name: "compendiumSources",
+    description: "One source per rules edition.",
+    type: t.NonNull(t.List(t.NonNull(GraphQLCompendiumSourceType))),
+    resolve: (_, __, context) => lib.listSources(context),
+  }),
+  t.field({
+    name: "compendiumFolder",
+    description: "The subfolders of a server folder, for choosing a source.",
+    type: t.NonNull(GraphQLCompendiumFolderType),
+    args: {
+      path: t.arg(t.String, "Absolute path; the server's home folder if null."),
+    },
+    resolve: (_, args, context) => lib.browseFolder(context, args.path ?? null),
   }),
   t.field({
     name: "compendiumMonsters",
@@ -299,33 +350,22 @@ export const queryFields = [
   }),
 ];
 
-const GraphQLCompendiumDatasetInput = t.inputObjectType({
-  name: "CompendiumDatasetInput",
+const GraphQLCompendiumSourceUpdateInput = t.inputObjectType({
+  name: "CompendiumSourceUpdateInput",
   fields: () => ({
-    name: {
+    edition: { type: t.NonNullInput(GraphQLCompendiumEditionType) },
+    path: {
       type: t.NonNullInput(t.String),
-      description: "The folder name inside the compendium directory.",
+      description: "Absolute path of a folder on the server.",
     },
   }),
 });
 
-const GraphQLCompendiumDatasetRemoveResultType = t.objectType<{
-  name: string;
-  dataset: lib.DatasetStatus | null;
-}>({
-  name: "CompendiumDatasetRemoveResult",
-  fields: () => [
-    t.field({
-      name: "removedDatasetId",
-      type: t.NonNull(t.ID),
-      resolve: (source) => Relay.encodeId(COMPENDIUM_DATASET_URI)(source.name),
-    }),
-    t.field({
-      name: "dataset",
-      description: "The dataset, if its folder still exists.",
-      type: GraphQLCompendiumDatasetType,
-    }),
-  ],
+const GraphQLCompendiumSourceInput = t.inputObjectType({
+  name: "CompendiumSourceInput",
+  fields: () => ({
+    edition: { type: t.NonNullInput(GraphQLCompendiumEditionType) },
+  }),
 });
 
 const GraphQLCompendiumMonsterTokenImageCreateInput = t.inputObjectType({
@@ -337,26 +377,35 @@ const GraphQLCompendiumMonsterTokenImageCreateInput = t.inputObjectType({
 
 export const mutationFields = [
   t.field({
-    name: "compendiumDatasetImport",
+    name: "compendiumSourceUpdate",
     description:
-      "Imports (or re-imports) a folder of the compendium directory, replacing its previous data.",
-    type: t.NonNull(GraphQLCompendiumDatasetType),
+      "Chooses the folder of an edition; its data is kept until the next import.",
+    type: t.NonNull(GraphQLCompendiumSourceType),
     args: {
-      input: t.arg(t.NonNullInput(GraphQLCompendiumDatasetInput)),
+      input: t.arg(t.NonNullInput(GraphQLCompendiumSourceUpdateInput)),
     },
-    resolve: (_, { input }, context) => lib.importDataset(context, input.name),
+    resolve: (_, { input }, context) => lib.updateSourcePath(context, input),
   }),
   t.field({
-    name: "compendiumDatasetRemove",
-    description: "Removes the imported data of a dataset; its folder is kept.",
-    type: t.NonNull(GraphQLCompendiumDatasetRemoveResultType),
+    name: "compendiumSourceImport",
+    description:
+      "Imports (or re-imports) the folder of an edition, replacing its previous data.",
+    type: t.NonNull(GraphQLCompendiumSourceType),
     args: {
-      input: t.arg(t.NonNullInput(GraphQLCompendiumDatasetInput)),
+      input: t.arg(t.NonNullInput(GraphQLCompendiumSourceInput)),
     },
-    resolve: async (_, { input }, context) => ({
-      name: input.name,
-      dataset: await lib.removeDataset(context, input.name),
-    }),
+    resolve: (_, { input }, context) =>
+      lib.importSource(context, input.edition),
+  }),
+  t.field({
+    name: "compendiumSourceRemove",
+    description: "Removes the imported data of an edition; its folder is kept.",
+    type: t.NonNull(GraphQLCompendiumSourceType),
+    args: {
+      input: t.arg(t.NonNullInput(GraphQLCompendiumSourceInput)),
+    },
+    resolve: (_, { input }, context) =>
+      lib.removeSourceData(context, input.edition),
   }),
   t.field({
     name: "compendiumMonsterTokenImageCreate",

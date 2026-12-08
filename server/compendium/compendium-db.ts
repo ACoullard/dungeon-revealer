@@ -108,17 +108,15 @@ const deleteDatasetRows = (db: DatabaseSync, name: string) => {
   }
 };
 
-/**
- * Replaces everything stored for the dataset. Monsters whose id is already
- * owned by another dataset of the same edition are skipped with a warning.
- */
+/** Replaces everything stored for the dataset of the edition. */
 export const replaceDataset = (
   { db }: Dependencies,
-  params: { name: string; dataset: BuiltDataset; importedAt: number },
+  params: { edition: Edition; dataset: BuiltDataset; importedAt: number },
 ) =>
   transaction(db, () => {
-    deleteDatasetRows(db, params.name);
-    const warnings = [...params.dataset.warnings];
+    const name = params.edition;
+    deleteDatasetRows(db, name);
+    const { warnings } = params.dataset;
 
     const insertEntity = db.prepare(/* SQL */ `
       INSERT INTO "compendium_entities" ("dataset", "type", "source", "name", "file", "data")
@@ -126,7 +124,7 @@ export const replaceDataset = (
     `);
     for (const entity of params.dataset.entities) {
       insertEntity.run({
-        $dataset: params.name,
+        $dataset: name,
         $type: entity.type,
         $source: entity.source,
         $name: entity.name,
@@ -135,12 +133,6 @@ export const replaceDataset = (
       });
     }
 
-    const findMonsterOwner = db.prepare(/* SQL */ `
-      SELECT "m"."dataset"
-      FROM "compendium_monsters" AS "m"
-      JOIN "compendium_datasets" AS "d" ON "d"."name" = "m"."dataset"
-      WHERE "m"."id" = $id AND "d"."edition" = $edition
-    `);
     const insertMonster = db.prepare(/* SQL */ `
       INSERT INTO "compendium_monsters" (
         "dataset", "id", "name", "source", "edition", "is_reprinted", "cr",
@@ -153,21 +145,10 @@ export const replaceDataset = (
         $legendaryGroup
       )
     `);
-    let monsterCount = 0;
     for (const monster of params.dataset.monsters) {
-      const owner = findMonsterOwner.get({
-        $id: monster.id,
-        $edition: params.dataset.edition,
-      });
-      if (owner) {
-        warnings.push(
-          `${monster.name} (${monster.source}) is already imported from "${String(owner.dataset)}"`,
-        );
-        continue;
-      }
       insertMonster.run({
         $id: monster.id,
-        $dataset: params.name,
+        $dataset: name,
         $name: monster.name,
         $source: monster.source,
         $edition: monster.edition,
@@ -182,7 +163,6 @@ export const replaceDataset = (
         $fluff: monster.fluff,
         $legendaryGroup: monster.legendaryGroup,
       });
-      monsterCount++;
     }
 
     db.prepare(
@@ -197,21 +177,47 @@ export const replaceDataset = (
       )
     `,
     ).run({
-      $name: params.name,
-      $edition: params.dataset.edition,
+      $name: name,
+      $edition: params.edition,
       $importedAt: params.importedAt,
       $entityCount: params.dataset.entities.length,
-      $monsterCount: monsterCount,
+      $monsterCount: params.dataset.monsters.length,
       $warningCount: warnings.length,
       $warnings: JSON.stringify(warnings.slice(0, MAX_STORED_WARNINGS)),
     });
   });
 
-export const removeDataset = ({ db }: Dependencies, name: string) =>
+export const removeDataset = ({ db }: Dependencies, edition: Edition) =>
   transaction(db, () => {
-    deleteDatasetRows(db, name);
-    db.prepare(`DELETE FROM "compendium_datasets" WHERE "name" = ?`).run(name);
+    deleteDatasetRows(db, edition);
+    db.prepare(`DELETE FROM "compendium_datasets" WHERE "name" = ?`).run(
+      edition,
+    );
   });
+
+export const getSourcePaths = ({ db }: Dependencies) =>
+  new Map(
+    z
+      .array(z.object({ edition: EditionModel, path: z.string() }))
+      .parse(
+        db.prepare(`SELECT "edition", "path" FROM "compendium_sources"`).all(),
+      )
+      .map((row) => [row.edition, row.path]),
+  );
+
+export const setSourcePath = (
+  { db }: Dependencies,
+  params: { edition: Edition; path: string },
+) =>
+  db
+    .prepare(
+      /* SQL */ `
+      INSERT INTO "compendium_sources" ("edition", "path")
+      VALUES ($edition, $path)
+      ON CONFLICT ("edition") DO UPDATE SET "path" = "excluded"."path"
+    `,
+    )
+    .run({ $edition: params.edition, $path: params.path });
 
 /**
  * The monsters a request for an edition sees. With datasets of both editions

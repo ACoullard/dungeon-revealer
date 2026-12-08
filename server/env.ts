@@ -1,5 +1,4 @@
 import path from "path";
-import { COMPENDIUM_DIRECTORY_NAME } from "./compendium/compendium-folder";
 import * as VERSION from "./version";
 
 export const getEnv = (env: NodeJS.ProcessEnv) => {
@@ -11,13 +10,9 @@ export const getEnv = (env: NodeJS.ProcessEnv) => {
   const DM_PASSWORD = env.DM_PASSWORD ?? null;
   const DATA_DIRECTORY =
     env.DATA_DIRECTORY ?? path.resolve(__dirname, "..", "data");
-  const COMPENDIUM_DIRECTORY =
-    env.COMPENDIUM_DIRECTORY ??
-    path.join(DATA_DIRECTORY, COMPENDIUM_DIRECTORY_NAME);
 
   return {
     DATA_DIRECTORY,
-    COMPENDIUM_DIRECTORY,
     PUBLIC_PATH,
     PUBLIC_URL,
     PORT,

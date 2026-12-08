@@ -41,8 +41,6 @@ export type MonsterRow = {
 };
 
 export type BuiltDataset = {
-  /** "2024" if any of its monsters is written for the 2024 rules. */
-  edition: Edition;
   entities: EntityRow[];
   monsters: MonsterRow[];
   warnings: string[];
@@ -219,9 +217,6 @@ export const buildDataset = async (
   }
 
   return {
-    edition: monsters.some((monster) => monster.edition === "2024")
-      ? "2024"
-      : "2014",
     entities,
     monsters,
     warnings,

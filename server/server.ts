@@ -220,7 +220,6 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
     roleMiddleware,
     db,
     fileStoragePath: path.join(env.DATA_DIRECTORY, "files"),
-    compendiumPath: env.COMPENDIUM_DIRECTORY,
     publicUrl: env.PUBLIC_URL,
     maps,
     settings,

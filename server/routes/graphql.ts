@@ -34,7 +34,6 @@ type Dependencies = {
   db: DatabaseSync;
   socketServer: IOServer;
   fileStoragePath: string;
-  compendiumPath: string;
   publicUrl: string;
   maps: Maps;
   settings: Settings;
@@ -46,7 +45,6 @@ export default ({
   socketSessionStore,
   db,
   fileStoragePath,
-  compendiumPath,
   publicUrl,
   maps,
   settings,
@@ -130,7 +128,6 @@ export default ({
         socketServer,
         pubSub,
         fileStoragePath,
-        compendiumPath,
         tokenImageUploadRegister,
         publicUrl,
         maps,

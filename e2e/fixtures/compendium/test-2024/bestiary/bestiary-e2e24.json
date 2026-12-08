@@ -3,17 +3,10 @@
     {
       "name": "Test Ogre",
       "source": "E2E",
-      "size": [
-        "L"
-      ],
+      "size": ["L"],
       "type": "giant",
-      "alignment": [
-        "C",
-        "E"
-      ],
-      "ac": [
-        11
-      ],
+      "alignment": ["C", "E"],
+      "ac": [11],
       "hp": {
         "average": 59,
         "formula": "7d10 + 21"
@@ -29,23 +22,15 @@
       "cha": 7,
       "passive": 8,
       "cr": "2",
-      "reprintedAs": [
-        "Test Ogre Brute|E2E24"
-      ]
+      "reprintedAs": ["Test Ogre Brute|E2E24"]
     },
     {
       "name": "Test Rat",
       "source": "E2E",
-      "size": [
-        "T"
-      ],
+      "size": ["T"],
       "type": "beast",
-      "alignment": [
-        "U"
-      ],
-      "ac": [
-        10
-      ],
+      "alignment": ["U"],
+      "ac": [10],
       "hp": {
         "average": 1,
         "formula": "1d4 - 1"
@@ -65,17 +50,10 @@
     {
       "name": "Test Ogre Brute",
       "source": "E2E24",
-      "size": [
-        "L"
-      ],
+      "size": ["L"],
       "type": "giant",
-      "alignment": [
-        "C",
-        "E"
-      ],
-      "ac": [
-        11
-      ],
+      "alignment": ["C", "E"],
+      "ac": [11],
       "hp": {
         "average": 68,
         "formula": "8d10 + 24"

@@ -6,6 +6,7 @@ import {
   ImagePoint,
   uploadMapImage as image,
 } from "./support/fixture";
+import { importCompendiumFolder } from "./support/compendium";
 import {
   clickOnMap,
   imageToScreen,
@@ -142,7 +143,9 @@ test("the DM takes a unique token out of the Token Bag onto several maps", async
   const { id: mapB } = await findMapByTitle(request, titleB);
   const bag = page.getByRole("dialog", { name: "Token Bag" });
   const row = bag.getByRole("listitem").filter({ hasText: uniqueName });
-  await expect(row).toContainText(titleA);
+  await expect(
+    row.getByRole("button", { name: `Place ${uniqueName} on this map` }),
+  ).toBeVisible();
 
   const canvas = page.locator("canvas").first();
   const canvasBox = (await canvas.boundingBox())!;
@@ -156,7 +159,9 @@ test("the DM takes a unique token out of the Token Bag onto several maps", async
   const [onB] = (await getMap(request, mapB)).tokens;
   expect(onB.bagItemId).toBe(onA.bagItemId);
   expect(Math.abs(onB.x - 800)).toBeLessThan(15);
-  await expect(row).toContainText(titleB);
+  await expect(
+    row.getByRole("button", { name: `Select ${uniqueName} on the map` }),
+  ).toBeVisible();
 
   // The dropped token is selected; shared properties sync to the other map.
   const panel = page.getByRole("region", { name: "Token Properties" });
@@ -223,12 +228,12 @@ test("the DM adds a compendium monster to the Token Bag as a template", async ({
 
   await page.getByText("Compendium", { exact: true }).click();
   const compendium = page.getByRole("dialog", { name: "Compendium" });
-  await compendium.getByRole("tab", { name: "Data" }).click();
-  const folder = compendium
-    .getByRole("listitem")
-    .filter({ hasText: compendiumDataset.name });
-  await folder.getByRole("button", { name: /^(Re-)?import$/i }).click();
-  await expect(folder).toContainText("Imported");
+  await importCompendiumFolder(
+    page,
+    compendium,
+    "5e (2014)",
+    compendiumDataset.path,
+  );
   await compendium.getByRole("tab", { name: "Monsters" }).click();
   await compendium.getByLabel("Search monsters").fill("Test");
   const monster = compendium

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
-import { BookMarked, ExternalLink, Loader2 } from "lucide-react";
+import { BookMarked, ExternalLink, FolderOpen, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,23 +19,43 @@ import { MonsterSearch, type SelectedMonster } from "./monster-search";
 import { MonsterStatBlock } from "./monster-stat-block";
 import { useStatBlockWindowActions } from "./stat-block-windows";
 import { AddToTokenBagContextMenu } from "../dm-area/token-bag/add-to-token-bag-menu";
+import { ServerFolderDialog } from "./server-folder-dialog";
 import {
   EDITION_LABELS,
   parseEdition,
   useCompendiumEdition,
   type Edition,
 } from "./compendium-edition";
-import type { compendiumDialogDatasetsQuery } from "./__generated__/compendiumDialogDatasetsQuery.graphql";
+import type { compendiumDialogSourcesQuery } from "./__generated__/compendiumDialogSourcesQuery.graphql";
+import type { compendiumDialogUpdateMutation } from "./__generated__/compendiumDialogUpdateMutation.graphql";
 import type { compendiumDialogImportMutation } from "./__generated__/compendiumDialogImportMutation.graphql";
 import type { compendiumDialogRemoveMutation } from "./__generated__/compendiumDialogRemoveMutation.graphql";
 
-const DatasetsQuery = graphql`
-  query compendiumDialogDatasetsQuery {
-    compendiumDatasets {
+const SourcesQuery = graphql`
+  query compendiumDialogSourcesQuery {
+    compendiumSources {
       id
-      name
-      folderExists
       edition
+      path
+      pathExists
+      importedAt
+      entityCount
+      monsterCount
+      warningCount
+      warnings
+    }
+  }
+`;
+
+const UpdateMutation = graphql`
+  mutation compendiumDialogUpdateMutation(
+    $input: CompendiumSourceUpdateInput!
+  ) {
+    compendiumSourceUpdate(input: $input) {
+      id
+      edition
+      path
+      pathExists
       importedAt
       entityCount
       monsterCount
@@ -46,10 +66,12 @@ const DatasetsQuery = graphql`
 `;
 
 const ImportMutation = graphql`
-  mutation compendiumDialogImportMutation($input: CompendiumDatasetInput!) {
-    compendiumDatasetImport(input: $input) {
+  mutation compendiumDialogImportMutation($input: CompendiumSourceInput!) {
+    compendiumSourceImport(input: $input) {
       id
       edition
+      path
+      pathExists
       importedAt
       entityCount
       monsterCount
@@ -60,18 +82,17 @@ const ImportMutation = graphql`
 `;
 
 const RemoveMutation = graphql`
-  mutation compendiumDialogRemoveMutation($input: CompendiumDatasetInput!) {
-    compendiumDatasetRemove(input: $input) {
-      removedDatasetId
-      dataset {
-        id
-        edition
-        importedAt
-        entityCount
-        monsterCount
-        warningCount
-        warnings
-      }
+  mutation compendiumDialogRemoveMutation($input: CompendiumSourceInput!) {
+    compendiumSourceRemove(input: $input) {
+      id
+      edition
+      path
+      pathExists
+      importedAt
+      entityCount
+      monsterCount
+      warningCount
+      warnings
     }
   }
 `;
@@ -83,21 +104,19 @@ const getErrorMessage = (error: unknown) =>
       ? error.message
       : "Unknown error.";
 
-type Dataset =
-  compendiumDialogDatasetsQuery["response"]["compendiumDatasets"][number];
+type Source = Omit<
+  compendiumDialogSourcesQuery["response"]["compendiumSources"][number],
+  "edition"
+> & { edition: Edition };
 
-const formatImportStatus = (dataset: Dataset) => {
-  if (dataset.importedAt == null) return "Not imported";
-  const edition = parseEdition(dataset.edition);
-  return [
-    edition ? EDITION_LABELS[edition] : null,
-    `Imported ${new Date(dataset.importedAt).toLocaleString()}`,
-    `${dataset.monsterCount.toLocaleString()} monsters`,
-    `${dataset.entityCount.toLocaleString()} entries`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-};
+const formatImportStatus = (source: Source) =>
+  source.importedAt == null
+    ? "Not imported"
+    : [
+        `Imported ${new Date(source.importedAt).toLocaleString()}`,
+        `${source.monsterCount.toLocaleString()} monsters`,
+        `${source.entityCount.toLocaleString()} entries`,
+      ].join(" · ");
 
 const EditionToggle = () => {
   const [edition, setEdition] = useCompendiumEdition();
@@ -129,29 +148,32 @@ const EditionToggle = () => {
   );
 };
 
-const DatasetList = (props: {
-  fetchKey: number;
-  onChanged: () => void;
-}): React.ReactElement => {
-  const { compendiumDatasets: datasets } =
-    useLazyLoadQuery<compendiumDialogDatasetsQuery>(
-      DatasetsQuery,
-      {},
-      { fetchPolicy: "store-and-network", fetchKey: props.fetchKey },
-    );
-  const [importDataset] =
+const SourceList = (props: { onChanged: () => void }): React.ReactElement => {
+  const data = useLazyLoadQuery<compendiumDialogSourcesQuery>(
+    SourcesQuery,
+    {},
+    { fetchPolicy: "store-and-network" },
+  );
+  const sources = data.compendiumSources.flatMap((source): Source[] => {
+    const edition = parseEdition(source.edition);
+    return edition ? [{ ...source, edition }] : [];
+  });
+  const [updateSource, isUpdating] =
+    useAsyncMutation<compendiumDialogUpdateMutation>(UpdateMutation);
+  const [importSource] =
     useAsyncMutation<compendiumDialogImportMutation>(ImportMutation);
-  const [removeDataset] =
+  const [removeSource] =
     useAsyncMutation<compendiumDialogRemoveMutation>(RemoveMutation);
-  const [pending, setPending] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState<Edition | null>(null);
+  const [choosing, setChoosing] = React.useState<Source | null>(null);
   const [confirmationDialog, showConfirmationDialog] = useConfirmationDialog();
 
   const run = async (
-    name: string,
+    edition: Edition,
     action: () => Promise<unknown>,
     success: string,
   ) => {
-    setPending(name);
+    setPending(edition);
     try {
       await action();
       toast.success(success);
@@ -163,99 +185,134 @@ const DatasetList = (props: {
     }
   };
 
-  if (datasets.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        No compendium folders found. Put folders of 5etools-format data into the{" "}
-        <code>compendium_data</code> folder of the data directory, then reopen
-        this dialog.
-      </p>
-    );
-  }
+  const chooseFolder = async (source: Source, path: string) => {
+    try {
+      await updateSource({
+        variables: { input: { edition: source.edition, path } },
+      });
+      setChoosing(null);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
 
-  const importedEditions = new Set(
-    datasets.map((dataset) => parseEdition(dataset.edition)).filter(Boolean),
-  );
+  const importedCount = sources.filter(
+    (source) => source.importedAt != null,
+  ).length;
 
   return (
     <>
-      {importedEditions.size > 1 ? <EditionToggle /> : null}
+      <p className="mb-4 text-sm text-muted-foreground">
+        Choose a folder of 5etools-format data on the server for each edition,
+        e.g. the data folder of a copy of 5etools, then import it. Re-import
+        after changing its files.
+      </p>
+      {importedCount > 1 ? <EditionToggle /> : null}
       <ul className="flex flex-col divide-y rounded-md border">
-        {datasets.map((dataset) => (
-          <li key={dataset.id} className="flex flex-col gap-2 p-4">
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate font-medium">{dataset.name}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {formatImportStatus(dataset)}
-                  {dataset.folderExists ? "" : " · folder missing"}
-                </p>
-              </div>
-              {pending === dataset.name ? (
-                <Loader2 className="size-4 animate-spin text-muted-foreground" />
-              ) : null}
-              {dataset.folderExists ? (
+        {sources.map((source) => {
+          const label = EDITION_LABELS[source.edition];
+          return (
+            <li
+              key={source.id}
+              aria-label={label}
+              className="flex flex-col gap-2 p-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-medium">{label}</h3>
+                  <p className="text-xs break-all text-muted-foreground">
+                    {source.path ?? "No folder chosen"}
+                    {source.path && !source.pathExists
+                      ? " · folder missing"
+                      : ""}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatImportStatus(source)}
+                  </p>
+                </div>
+                {pending === source.edition ? (
+                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                ) : null}
                 <Button
                   size="sm"
-                  variant={dataset.importedAt == null ? "default" : "outline"}
+                  variant="outline"
                   disabled={pending !== null}
+                  onClick={() => setChoosing(source)}
+                >
+                  <FolderOpen /> Choose Folder
+                </Button>
+                <Button
+                  size="sm"
+                  variant={source.importedAt == null ? "default" : "outline"}
+                  disabled={pending !== null || !source.pathExists}
                   onClick={() =>
                     run(
-                      dataset.name,
+                      source.edition,
                       () =>
-                        importDataset({
-                          variables: { input: { name: dataset.name } },
+                        importSource({
+                          variables: { input: { edition: source.edition } },
                         }),
-                      `Imported "${dataset.name}".`,
+                      `Imported the ${label} data.`,
                     )
                   }
                 >
-                  {dataset.importedAt == null ? "Import" : "Re-import"}
+                  {source.importedAt == null ? "Import" : "Re-import"}
                 </Button>
+                {source.importedAt != null ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    disabled={pending !== null}
+                    onClick={() =>
+                      showConfirmationDialog({
+                        header: `Remove the ${label} data?`,
+                        body: "Its imported data is deleted; the folder stays. Tokens keep their links and show the stat block again after a new import.",
+                        confirmButtonText: "Remove",
+                        onConfirm: () =>
+                          run(
+                            source.edition,
+                            () =>
+                              removeSource({
+                                variables: {
+                                  input: { edition: source.edition },
+                                },
+                              }),
+                            `Removed the ${label} data.`,
+                          ),
+                      })
+                    }
+                  >
+                    Remove
+                  </Button>
+                ) : null}
+              </div>
+              {source.warningCount > 0 ? (
+                <details className="text-xs">
+                  <summary className="cursor-pointer text-amber-700">
+                    {source.warningCount} warning
+                    {source.warningCount === 1 ? "" : "s"}
+                  </summary>
+                  <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-muted-foreground">
+                    {source.warnings.map((warning, index) => (
+                      <li key={index}>{warning}</li>
+                    ))}
+                  </ul>
+                </details>
               ) : null}
-              {dataset.importedAt != null ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive hover:text-destructive"
-                  disabled={pending !== null}
-                  onClick={() =>
-                    showConfirmationDialog({
-                      header: `Remove "${dataset.name}"?`,
-                      body: "Its imported data is deleted; the folder stays. Tokens keep their links and show the stat block again after a new import.",
-                      confirmButtonText: "Remove",
-                      onConfirm: () =>
-                        run(
-                          dataset.name,
-                          () =>
-                            removeDataset({
-                              variables: { input: { name: dataset.name } },
-                            }),
-                          `Removed "${dataset.name}".`,
-                        ),
-                    })
-                  }
-                >
-                  Remove
-                </Button>
-              ) : null}
-            </div>
-            {dataset.warningCount > 0 ? (
-              <details className="text-xs">
-                <summary className="cursor-pointer text-amber-700">
-                  {dataset.warningCount} warning
-                  {dataset.warningCount === 1 ? "" : "s"}
-                </summary>
-                <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-muted-foreground">
-                  {dataset.warnings.map((warning, index) => (
-                    <li key={index}>{warning}</li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
+      {choosing ? (
+        <ServerFolderDialog
+          title={`Choose the ${EDITION_LABELS[choosing.edition]} Folder`}
+          initialPath={choosing.path ?? null}
+          isSaving={isUpdating}
+          onSelect={(path) => void chooseFolder(choosing, path)}
+          close={() => setChoosing(null)}
+        />
+      ) : null}
       {confirmationDialog}
     </>
   );
@@ -355,10 +412,7 @@ export const CompendiumDialog = (props: {
               }
             >
               <React.Suspense fallback={null}>
-                <DatasetList
-                  fetchKey={fetchKey}
-                  onChanged={() => setFetchKey((key) => key + 1)}
-                />
+                <SourceList onChanged={() => setFetchKey((key) => key + 1)} />
               </React.Suspense>
             </ErrorBoundary>
           </TabsContent>

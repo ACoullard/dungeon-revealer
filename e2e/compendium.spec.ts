@@ -5,6 +5,7 @@ import {
   compendiumDataset2024 as dataset2024,
   uploadMapImage as image,
 } from "./support/fixture";
+import { importCompendiumFolder } from "./support/compendium";
 import {
   clickOnMap,
   openDm,
@@ -25,12 +26,16 @@ test("the DM imports a compendium folder and links a token to a stat block", asy
   await page.getByText("Compendium", { exact: true }).click();
   const compendium = page.getByRole("dialog", { name: "Compendium" });
   await compendium.getByRole("tab", { name: "Data" }).click();
-  const folder = compendium
-    .getByRole("listitem")
-    .filter({ hasText: dataset.name });
-  await expect(folder).toContainText("Not imported");
-  await folder.getByRole("button", { name: "Import" }).click();
-  await expect(folder).toContainText("2 monsters");
+  await expect(
+    compendium.getByRole("listitem", { name: "5e (2014)" }),
+  ).toContainText("No folder chosen");
+  const source = await importCompendiumFolder(
+    page,
+    compendium,
+    "5e (2014)",
+    dataset.path,
+  );
+  await expect(source).toContainText("2 monsters");
 
   await compendium.getByRole("tab", { name: "Monsters" }).click();
   await compendium.getByLabel("Search monsters").fill("ogre");
@@ -84,15 +89,13 @@ test("the DM switches between the 2014 and 2024 rules", async ({ page }) => {
   await openDm(page);
   await page.getByText("Compendium", { exact: true }).click();
   const compendium = page.getByRole("dialog", { name: "Compendium" });
-  await compendium.getByRole("tab", { name: "Data" }).click();
-  for (const name of [dataset.name, dataset2024.name]) {
-    const folder = compendium.getByRole("listitem").filter({ hasText: name });
-    await folder.getByRole("button", { name: /^(Re-)?import$/i }).click();
-    await expect(folder).toContainText("Imported");
-  }
-  await expect(
-    compendium.getByRole("listitem").filter({ hasText: dataset2024.name }),
-  ).toContainText("5.5e (2024)");
+  await importCompendiumFolder(page, compendium, "5e (2014)", dataset.path);
+  await importCompendiumFolder(
+    page,
+    compendium,
+    "5.5e (2024)",
+    dataset2024.path,
+  );
   const edition = compendium.getByRole("radiogroup", { name: "Rules edition" });
   await expect(
     edition.getByRole("radio", { name: "5.5e (2024)" }),

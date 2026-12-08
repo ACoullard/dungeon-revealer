@@ -100,7 +100,6 @@ const TokenBagItemFragment = graphql`
     numberCopies
     placements {
       mapId
-      mapTitle
       tokenId
     }
   }

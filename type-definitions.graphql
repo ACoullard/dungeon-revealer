@@ -169,7 +169,21 @@ type Query {
   Get a map by id.
   """
   map(id: ID!): Map
-  compendiumDatasets: [CompendiumDataset!]!
+
+  """
+  One source per rules edition.
+  """
+  compendiumSources: [CompendiumSource!]!
+
+  """
+  The subfolders of a server folder, for choosing a source.
+  """
+  compendiumFolder(
+    """
+    Absolute path; the server's home folder if null.
+    """
+    path: String
+  ): CompendiumFolder!
   compendiumMonsters(
     first: Int
     after: String
@@ -559,26 +573,25 @@ A map token linked to a Token Bag item.
 """
 type TokenBagItemPlacement {
   mapId: ID!
-  mapTitle: String!
   tokenId: ID!
 }
 
 """
-A folder of 5etools-format data in the compendium directory, and its import status.
+The server folder of 5etools-format data for a rules edition, and its import status.
 """
-type CompendiumDataset {
+type CompendiumSource {
   id: ID!
-  name: String!
+  edition: CompendiumEdition!
 
   """
-  RULES_2024 if any of its monsters is written for the 2024 rules; null if not imported.
+  Absolute path on the server; null until a folder is chosen.
   """
-  edition: CompendiumEdition
+  path: String
 
   """
-  False once the folder was removed after importing it.
+  False once the chosen folder is missing.
   """
-  folderExists: Boolean!
+  pathExists: Boolean!
 
   """
   Milliseconds since epoch; null if never imported.
@@ -592,6 +605,34 @@ type CompendiumDataset {
   Problems found during the last import (capped).
   """
   warnings: [String!]!
+}
+
+"""
+A folder on the server.
+"""
+type CompendiumFolder {
+  path: String!
+
+  """
+  Null for a root folder.
+  """
+  parent: String
+  folders: [CompendiumFolderEntry!]!
+
+  """
+  The root folders of the server, e.g. its drives.
+  """
+  roots: [String!]!
+
+  """
+  Why the folder cannot be listed, e.g. it does not exist.
+  """
+  error: String
+}
+
+type CompendiumFolderEntry {
+  name: String!
+  path: String!
 }
 
 type CompendiumMonsterConnection {
@@ -691,16 +732,19 @@ type Mutation {
   mapPing(input: MapPingInput!): Boolean
 
   """
-  Imports (or re-imports) a folder of the compendium directory, replacing its previous data.
+  Chooses the folder of an edition; its data is kept until the next import.
   """
-  compendiumDatasetImport(input: CompendiumDatasetInput!): CompendiumDataset!
+  compendiumSourceUpdate(input: CompendiumSourceUpdateInput!): CompendiumSource!
 
   """
-  Removes the imported data of a dataset; its folder is kept.
+  Imports (or re-imports) the folder of an edition, replacing its previous data.
   """
-  compendiumDatasetRemove(
-    input: CompendiumDatasetInput!
-  ): CompendiumDatasetRemoveResult!
+  compendiumSourceImport(input: CompendiumSourceInput!): CompendiumSource!
+
+  """
+  Removes the imported data of an edition; its folder is kept.
+  """
+  compendiumSourceRemove(input: CompendiumSourceInput!): CompendiumSource!
 
   """
   Downloads the monster's token art into the token image library.
@@ -1072,20 +1116,17 @@ input MapPingInput {
   y: Float!
 }
 
-input CompendiumDatasetInput {
+input CompendiumSourceUpdateInput {
+  edition: CompendiumEdition!
+
   """
-  The folder name inside the compendium directory.
+  Absolute path of a folder on the server.
   """
-  name: String!
+  path: String!
 }
 
-type CompendiumDatasetRemoveResult {
-  removedDatasetId: ID!
-
-  """
-  The dataset, if its folder still exists.
-  """
-  dataset: CompendiumDataset
+input CompendiumSourceInput {
+  edition: CompendiumEdition!
 }
 
 input CompendiumMonsterTokenImageCreateInput {

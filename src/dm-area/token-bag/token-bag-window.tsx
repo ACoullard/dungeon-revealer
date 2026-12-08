@@ -42,7 +42,6 @@ const TokenBagItemsQuery = graphql`
       }
       placements {
         mapId
-        mapTitle
         tokenId
       }
     }
@@ -289,7 +288,6 @@ const UniqueRow = (props: {
   const placementOnMap = item.placements.find(
     (placement) => placement.mapId === props.mapId,
   );
-  const mapTitles = item.placements.map((placement) => placement.mapTitle);
 
   const placeInView = () => {
     const control = props.controlRef.current;
@@ -317,18 +315,8 @@ const UniqueRow = (props: {
           color={item.color}
           imageUrl={item.tokenImage?.url ?? null}
         />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">
-            {item.title}
-          </span>
-          <span
-            className="block truncate text-xs text-muted-foreground"
-            title={mapTitles.join(", ")}
-          >
-            {mapTitles.length === 0
-              ? "In the bag"
-              : `On ${mapTitles.join(", ")}`}
-          </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          {item.title}
         </span>
       </div>
       {placementOnMap ? (

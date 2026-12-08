@@ -56,19 +56,22 @@ export const goblinLairNote = {
   title: "Goblin Lair",
 };
 
-/** `compendium_data/test-homebrew`: a compendium folder that is not imported yet. */
+const compendiumPath = (folder: string) =>
+  path.join(__dirname, "..", "fixtures", "compendium", folder);
+
+/** `compendium/test-homebrew`: 2014-rules compendium data. */
 export const compendiumDataset = {
-  name: "test-homebrew",
+  path: compendiumPath("test-homebrew"),
   ogre: { uid: "test ogre|e2e", name: "Test Ogre", size: "L" },
 };
 
 /**
- * `compendium_data/test-2024`: a 2024-rules folder. It holds its own copies of
- * the Test Ogre, reprinted as the Test Ogre Brute, and of the Test Rat, which
- * stays a legacy (2014) creature.
+ * `compendium/test-2024`: 2024-rules compendium data. It holds its own copies
+ * of the Test Ogre, reprinted as the Test Ogre Brute, and of the Test Rat,
+ * which stays a legacy (2014) creature.
  */
 export const compendiumDataset2024 = {
-  name: "test-2024",
+  path: compendiumPath("test-2024"),
   ogreBrute: { uid: "test ogre brute|e2e24", name: "Test Ogre Brute" },
 };
 

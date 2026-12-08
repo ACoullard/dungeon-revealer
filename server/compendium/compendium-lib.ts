@@ -1,81 +1,99 @@
 import * as fs from "fs-extra";
+import * as os from "os";
 import * as path from "path";
 import { createHash } from "crypto";
 import * as auth from "../auth";
 import * as tokenImageDb from "../token-image-db";
 import * as db from "./compendium-db";
 import { buildDataset } from "./compendium-import";
-import { listDatasetFolders, resolveDatasetPath } from "./compendium-folder";
-import type { Edition } from "./creature";
+import { folderExists, listFolder, requireFolder } from "./compendium-folder";
+import { EDITIONS, type Edition } from "./creature";
 
-export type CompendiumDependencies = db.Dependencies &
-  auth.SessionDependency & {
-    compendiumPath: string;
-  };
+export type CompendiumDependencies = db.Dependencies & auth.SessionDependency;
 
-export type DatasetStatus = {
-  name: string;
-  folderExists: boolean;
+export type SourceStatus = {
+  edition: Edition;
+  path: string | null;
+  pathExists: boolean;
   imported: db.DatasetType | null;
 };
 
-const importsInProgress = new Set<string>();
+const importsInProgress = new Set<Edition>();
 
-export const listDatasets = async (
+export const listSources = async (
   deps: CompendiumDependencies,
-): Promise<DatasetStatus[]> => {
+): Promise<SourceStatus[]> => {
   auth.requireAdmin(deps);
-  const folders = new Set(await listDatasetFolders(deps.compendiumPath));
+  const paths = db.getSourcePaths(deps);
   const imported = new Map(
-    db.listDatasets(deps).map((dataset) => [dataset.name, dataset]),
+    db.listDatasets(deps).map((dataset) => [dataset.edition, dataset]),
   );
-  return [...new Set([...folders, ...imported.keys()])]
-    .sort((a, b) => a.localeCompare(b))
-    .map((name) => ({
-      name,
-      folderExists: folders.has(name),
-      imported: imported.get(name) ?? null,
-    }));
+  return Promise.all(
+    EDITIONS.map(async (edition) => {
+      const sourcePath = paths.get(edition) ?? null;
+      return {
+        edition,
+        path: sourcePath,
+        pathExists: sourcePath !== null && (await folderExists(sourcePath)),
+        imported: imported.get(edition) ?? null,
+      };
+    }),
+  );
 };
 
-const getDatasetStatus = async (deps: CompendiumDependencies, name: string) => {
-  const status = (await listDatasets(deps)).find(
-    (dataset) => dataset.name === name,
-  );
-  if (!status) {
-    throw new Error(`Compendium dataset "${name}" does not exist.`);
-  }
-  return status;
-};
+const getSource = async (deps: CompendiumDependencies, edition: Edition) =>
+  (await listSources(deps)).find((source) => source.edition === edition)!;
 
-export const importDataset = async (
+export const updateSourcePath = async (
   deps: CompendiumDependencies,
-  name: string,
-): Promise<DatasetStatus> => {
+  params: { edition: Edition; path: string },
+): Promise<SourceStatus> => {
   auth.requireAdmin(deps);
-  const datasetPath = await resolveDatasetPath(deps.compendiumPath, name);
-  if (importsInProgress.has(name)) {
-    throw new Error(`Compendium dataset "${name}" is already being imported.`);
+  db.setSourcePath(deps, {
+    edition: params.edition,
+    path: await requireFolder(params.path),
+  });
+  return getSource(deps, params.edition);
+};
+
+export const importSource = async (
+  deps: CompendiumDependencies,
+  edition: Edition,
+): Promise<SourceStatus> => {
+  auth.requireAdmin(deps);
+  const sourcePath = db.getSourcePaths(deps).get(edition);
+  if (sourcePath === undefined) {
+    throw new Error("Choose a folder first.");
   }
-  importsInProgress.add(name);
+  if (importsInProgress.has(edition)) {
+    throw new Error("The folder is already being imported.");
+  }
+  importsInProgress.add(edition);
   try {
-    const dataset = await buildDataset(datasetPath);
-    db.replaceDataset(deps, { name, dataset, importedAt: Date.now() });
+    const dataset = await buildDataset(await requireFolder(sourcePath));
+    db.replaceDataset(deps, { edition, dataset, importedAt: Date.now() });
   } finally {
-    importsInProgress.delete(name);
+    importsInProgress.delete(edition);
   }
-  return getDatasetStatus(deps, name);
+  return getSource(deps, edition);
 };
 
-export const removeDataset = async (
+export const removeSourceData = async (
   deps: CompendiumDependencies,
-  name: string,
-): Promise<DatasetStatus | null> => {
+  edition: Edition,
+): Promise<SourceStatus> => {
   auth.requireAdmin(deps);
-  db.removeDataset(deps, name);
-  return (
-    (await listDatasets(deps)).find((dataset) => dataset.name === name) ?? null
-  );
+  db.removeDataset(deps, edition);
+  return getSource(deps, edition);
+};
+
+/** Lists the subfolders of a folder on the server, the user's home folder by default. */
+export const browseFolder = (
+  deps: CompendiumDependencies,
+  folderPath: string | null,
+) => {
+  auth.requireAdmin(deps);
+  return listFolder(folderPath ?? os.homedir());
 };
 
 export const getPaginatedMonsters = (

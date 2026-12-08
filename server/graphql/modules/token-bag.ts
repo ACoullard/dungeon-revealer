@@ -42,11 +42,6 @@ const GraphQLTokenBagItemPlacementType = t.objectType<{
       resolve: (source) => source.map.id,
     }),
     t.field({
-      name: "mapTitle",
-      type: t.NonNull(t.String),
-      resolve: (source) => source.map.title,
-    }),
-    t.field({
       name: "tokenId",
       type: t.NonNull(t.ID),
       resolve: (source) => source.tokenId,

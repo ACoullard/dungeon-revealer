@@ -9,6 +9,7 @@ import { schema } from "../graphql";
 import type { ViewerRole } from "../auth";
 import { buildDataset } from "./compendium-import";
 import * as lib from "./compendium-lib";
+import type { Edition } from "./creature";
 
 const fixturePath = path.join(__dirname, "__fixtures__", "compendium_data");
 
@@ -18,9 +19,16 @@ let db: DatabaseSync;
 const deps = (role: ViewerRole = "admin") => ({
   db,
   session: { id: "test", role },
-  compendiumPath: fixturePath,
   fileStoragePath: path.join(directory, "files"),
 });
+
+const importFixture = async (edition: Edition, folder: string) => {
+  await lib.updateSourcePath(deps(), {
+    edition,
+    path: path.join(fixturePath, folder),
+  });
+  return lib.importSource(deps(), edition);
+};
 
 beforeEach(() => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), "dr-compendium-"));
@@ -85,6 +93,7 @@ describe("buildDataset", () => {
     expect(dataset.monsters.map((monster) => monster.id).sort()).toEqual([
       "giant test brute|hb",
       "orphan copy|hb",
+      "other creature|oth",
       "test brute captain|hb",
       "test brute|hb",
     ]);
@@ -148,7 +157,6 @@ describe("buildDataset", () => {
 
   it("detects the rules edition per source", async () => {
     const modern = await buildDataset(path.join(fixturePath, "modern"));
-    expect(modern.edition).toBe("2024");
     expect(
       Object.fromEntries(
         modern.monsters.map((monster) => [
@@ -167,9 +175,6 @@ describe("buildDataset", () => {
       // A 2014 book; reprinted in a source the dataset does not have.
       "lonely relic|mm": ["2014", false],
     });
-    expect(
-      (await buildDataset(path.join(fixturePath, "homebrew"))).edition,
-    ).toBe("2014");
   });
 
   it("does not treat Foundry exports as monsters", async () => {
@@ -182,32 +187,72 @@ describe("buildDataset", () => {
 });
 
 describe("compendium library", () => {
-  it("lists dataset folders with their import status", async () => {
-    await lib.importDataset(deps(), "homebrew");
-    const datasets = await lib.listDatasets(deps());
-    expect(datasets.map((dataset) => dataset.name)).toEqual([
-      "homebrew",
-      "modern",
-      "other",
-    ]);
-    expect(datasets[0].imported).toMatchObject({
-      monsterCount: 4,
-      edition: "2014",
+  it("lists a source per edition with its import status", async () => {
+    await importFixture("2014", "homebrew");
+    await lib.updateSourcePath(deps(), {
+      edition: "2024",
+      path: path.join(fixturePath, "modern"),
     });
-    expect(datasets[1].imported).toBe(null);
+    expect(await lib.listSources(deps())).toMatchObject([
+      {
+        edition: "2014",
+        path: path.join(fixturePath, "homebrew"),
+        pathExists: true,
+        imported: { name: "2014", edition: "2014", monsterCount: 5 },
+      },
+      {
+        edition: "2024",
+        path: path.join(fixturePath, "modern"),
+        pathExists: true,
+        imported: null,
+      },
+    ]);
   });
 
-  it("rejects folders outside the compendium directory", async () => {
+  it("only accepts absolute paths of existing folders", async () => {
+    const update = (folderPath: string) =>
+      lib.updateSourcePath(deps(), { edition: "2014", path: folderPath });
+    await expect(update("homebrew")).rejects.toThrow("must be absolute");
+    await expect(update(path.join(fixturePath, "missing"))).rejects.toThrow(
+      "does not exist",
+    );
     await expect(
-      lib.importDataset(deps(), "../compendium_data"),
-    ).rejects.toThrow("does not exist");
+      update(path.join(fixturePath, "modern", "books.json")),
+    ).rejects.toThrow("is not a folder");
+    await expect(lib.importSource(deps(), "2014")).rejects.toThrow(
+      "Choose a folder first",
+    );
+  });
+
+  it("lists the subfolders of a server folder", async () => {
+    const listing = await lib.browseFolder(deps(), fixturePath);
+    expect(listing).toMatchObject({
+      path: fixturePath,
+      parent: path.dirname(fixturePath),
+      folders: [
+        { name: "homebrew", path: path.join(fixturePath, "homebrew") },
+        { name: "modern", path: path.join(fixturePath, "modern") },
+      ],
+      error: null,
+    });
+    expect(listing.roots).toContain(path.parse(fixturePath).root);
+    expect(
+      await lib.browseFolder(deps(), path.join(fixturePath, "missing")),
+    ).toMatchObject({
+      parent: fixturePath,
+      folders: [],
+      error: expect.stringContaining("does not exist"),
+    });
   });
 
   it("is only available to the DM", async () => {
-    await expect(lib.listDatasets(deps("user"))).rejects.toThrow(
+    await expect(lib.listSources(deps("user"))).rejects.toThrow(
       "Insufficient permissions",
     );
-    await expect(lib.importDataset(deps("user"), "homebrew")).rejects.toThrow(
+    await expect(lib.importSource(deps("user"), "2014")).rejects.toThrow(
+      "Insufficient permissions",
+    );
+    expect(() => lib.browseFolder(deps("user"), fixturePath)).toThrow(
       "Insufficient permissions",
     );
     expect(() =>
@@ -215,48 +260,39 @@ describe("compendium library", () => {
     ).toThrow("Insufficient permissions");
   });
 
-  it("keeps monsters of the dataset that imported them first", async () => {
-    await lib.importDataset(deps(), "homebrew");
-    const other = await lib.importDataset(deps(), "other");
-    expect(other.imported?.monsterCount).toBe(1);
-    expect(other.imported?.warnings).toContain(
-      'Test Brute (HB) is already imported from "homebrew"',
-    );
-    expect(lib.getMonsterById(deps(), "test brute|hb", null)?.dataset).toBe(
-      "homebrew",
-    );
-  });
-
-  it("lets datasets of different editions import the same monster", async () => {
-    await lib.importDataset(deps(), "homebrew");
-    const modern = await lib.importDataset(deps(), "modern");
+  it("lets both editions import the same monster", async () => {
+    await importFixture("2014", "homebrew");
+    const modern = await importFixture("2024", "modern");
     expect(modern.imported).toMatchObject({
       edition: "2024",
       monsterCount: 5,
       warnings: [],
     });
     expect(lib.getMonsterById(deps(), "test brute|hb", "2024")?.dataset).toBe(
-      "modern",
+      "2024",
     );
     expect(lib.getMonsterById(deps(), "test brute|hb", "2014")?.dataset).toBe(
-      "homebrew",
+      "2014",
     );
     // A monster only one edition has is found from either.
     expect(
       lib.getMonsterById(deps(), "giant test brute|hb", "2024")?.dataset,
-    ).toBe("homebrew");
+    ).toBe("2014");
   });
 
-  it("replaces a dataset on re-import and deletes it on removal", async () => {
-    await lib.importDataset(deps(), "homebrew");
-    await lib.importDataset(deps(), "homebrew");
+  it("replaces the data on re-import and deletes it on removal", async () => {
+    await importFixture("2014", "homebrew");
+    await lib.importSource(deps(), "2014");
     expect(
       db.prepare(`SELECT COUNT(*) AS "count" FROM "compendium_monsters"`).get()
         ?.count,
-    ).toBe(4);
+    ).toBe(5);
 
-    const removed = await lib.removeDataset(deps(), "homebrew");
-    expect(removed).toMatchObject({ name: "homebrew", imported: null });
+    const removed = await lib.removeSourceData(deps(), "2014");
+    expect(removed).toMatchObject({
+      path: path.join(fixturePath, "homebrew"),
+      imported: null,
+    });
     expect(lib.getMonsterById(deps(), "test brute|hb", null)).toBe(null);
     expect(
       db.prepare(`SELECT COUNT(*) AS "count" FROM "compendium_entities"`).get()
@@ -265,7 +301,7 @@ describe("compendium library", () => {
   });
 
   it("downloads token art once into the token image library", async () => {
-    await lib.importDataset(deps(), "homebrew");
+    await importFixture("2014", "homebrew");
     const fetchMock = vi.fn(
       async () =>
         new Response(new Uint8Array([1, 2, 3]), {
@@ -316,8 +352,7 @@ describe("compendiumMonsters", () => {
   };
 
   beforeEach(async () => {
-    await lib.importDataset(deps(), "homebrew");
-    await lib.importDataset(deps(), "other");
+    await importFixture("2014", "homebrew");
   });
 
   it("filters by name, challenge rating, type and source", async () => {
@@ -458,8 +493,8 @@ describe("compendium editions", () => {
   };
 
   it("searches only the datasets of the chosen edition, without reprinted monsters in 2024", async () => {
-    await lib.importDataset(deps(), "homebrew");
-    await lib.importDataset(deps(), "modern");
+    await importFixture("2014", "homebrew");
+    await importFixture("2024", "modern");
     expect(await names("RULES_2024")).toEqual({
       monsters: [
         "Lonely Relic (MM, RULES_2014)",
@@ -479,14 +514,14 @@ describe("compendium editions", () => {
   });
 
   it("ignores the edition when only one is imported", async () => {
-    await lib.importDataset(deps(), "modern");
+    await importFixture("2024", "modern");
     expect((await names("RULES_2014")).monsters).toHaveLength(4);
     expect((await names(null)).monsters).toHaveLength(4);
   });
 
   it("returns the linked monster of the chosen edition", async () => {
-    await lib.importDataset(deps(), "homebrew");
-    await lib.importDataset(deps(), "modern");
+    await importFixture("2014", "homebrew");
+    await importFixture("2024", "modern");
     const monster = async (edition: string) => {
       const result = await graphql({
         schema,
@@ -502,7 +537,7 @@ describe("compendium editions", () => {
     };
     const classic = await monster("RULES_2014");
     const modern = await monster("RULES_2024");
-    expect([classic.dataset, modern.dataset]).toEqual(["homebrew", "modern"]);
+    expect([classic.dataset, modern.dataset]).toEqual(["2014", "2024"]);
     expect(classic.id).not.toBe(modern.id);
   });
 });
