@@ -1,5 +1,5 @@
 import * as lib from "../../token-bag-lib";
-import type { MapEntity, MapTokenEntity } from "../../maps";
+import type { MapEntity } from "../../maps";
 import { getTokenImageById } from "../../token-image-lib";
 import { t, type GraphQLContextType } from "../types-factory";
 import * as Relay from "./relay-spec";
@@ -31,7 +31,7 @@ const GraphQLTokenBagItemKindEnum = t.enumType<lib.TokenBagItemKind>({
 
 const GraphQLTokenBagItemPlacementType = t.objectType<{
   map: MapEntity;
-  token: MapTokenEntity;
+  tokenId: string;
 }>({
   name: "TokenBagItemPlacement",
   description: "A map token linked to a Token Bag item.",
@@ -49,7 +49,7 @@ const GraphQLTokenBagItemPlacementType = t.objectType<{
     t.field({
       name: "tokenId",
       type: t.NonNull(t.ID),
-      resolve: (source) => source.token.id,
+      resolve: (source) => source.tokenId,
     }),
   ],
 });

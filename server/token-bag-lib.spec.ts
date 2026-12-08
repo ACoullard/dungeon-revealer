@@ -16,6 +16,7 @@ const fixtureDirectory = path.join(__dirname, "..", "e2e", "fixtures", "data");
 const mapA = "187a3ed1-2c29-419b-a79e-1d3f0fbe641e";
 const mapB = "59e838db-c4ce-435e-8318-d7ab569b142a";
 const goblinToken = "a98aa9e9-e014-44fc-b530-4ff035d6cc58";
+const hiddenToken = "e95842f3-741b-464e-9f76-3126431cf602";
 const goblinNote = "ccfdd140-1102-46e4-9aa4-a3dec0b9f698";
 
 let dataDirectory: string;
@@ -47,10 +48,17 @@ const reloadMaps = () =>
   });
 
 const getToken = (maps: Maps, mapId: string, tokenId: string) => {
-  const token = maps.get(mapId)?.tokens.find((token) => token.id === tokenId);
+  const map = maps.get(mapId);
+  if (!map) throw new Error("Map not found.");
+  const token = lib
+    .getMapView(deps, map)
+    .tokens.find((token) => token.id === tokenId);
   if (!token) throw new Error("Token not found.");
   return token;
 };
+
+const readSettings = (mapId: string) =>
+  fs.readJsonSync(path.join(dataDirectory, "maps", mapId, "settings.json"));
 
 beforeEach(() => {
   dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "dr-token-bag-"));
@@ -116,7 +124,7 @@ describe("templates", () => {
     });
     expect(getToken(deps.maps, mapA, second.mapTokenId).label).toBe("Goblin 2");
 
-    await lib.updateMapTokensSyncingBag(deps, {
+    await lib.updateMapTokens(deps, {
       mapId: mapA,
       tokenIds: new Set([first.mapTokenId]),
       changes: { notes: "HP 2", label: "Boss" },
@@ -200,7 +208,7 @@ describe("unique tokens", () => {
     const { item, onA, onB } = await placeOnBothMaps();
     deps.invalidated.length = 0;
 
-    await lib.updateMapTokensSyncingBag(deps, {
+    await lib.updateMapTokens(deps, {
       mapId: mapA,
       tokenIds: new Set([onA]),
       changes: {
@@ -241,6 +249,30 @@ describe("unique tokens", () => {
     expect(getToken(reloadMaps(), mapB, onB).label).toBe("Count");
   });
 
+  it("stores the shared properties only in the bag item", async () => {
+    const { item, onB } = await placeOnBothMaps();
+    const settings = readSettings(mapB);
+    expect(settings.tokens).toEqual([]);
+    expect(settings.placements).toEqual([
+      {
+        id: onB,
+        bagItemId: item.id,
+        x: 3,
+        y: 4,
+        radius: 67.5,
+        rotation: 0,
+        isVisibleForPlayers: true,
+        isMovableByPlayers: false,
+        isLocked: false,
+      },
+    ]);
+    expect(getToken(reloadMaps(), mapB, onB)).toMatchObject({
+      label: "S",
+      notes: "Vampire",
+      bagItemId: item.id,
+    });
+  });
+
   it("pushes edits of the bag item to every map", async () => {
     const { item, onA, onB } = await placeOnBothMaps();
     await lib.updateTokenBagItem(deps, {
@@ -276,7 +308,34 @@ describe("unique tokens", () => {
       kind: "unique",
       source: { type: "mapToken", mapId: mapA, tokenId: goblinToken },
     });
-    expect(getToken(deps.maps, mapA, goblinToken).bagItemId).toBe(item.id);
+    expect(getToken(deps.maps, mapA, goblinToken)).toMatchObject({
+      bagItemId: item.id,
+      label: "Goblin",
+      radius: 100,
+    });
+    expect(
+      readSettings(mapA).tokens.map((token: { id: string }) => token.id),
+    ).not.toContain(goblinToken);
+    await expect(
+      lib.createTokenBagItem(deps, {
+        kind: "unique",
+        source: { type: "mapToken", mapId: mapA, tokenId: goblinToken },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("moves, resizes and removes placements like tokens", async () => {
+    const { onA } = await placeOnBothMaps();
+    await deps.maps.moveTokens(mapA, [{ id: onA, x: 7, y: 8 }]);
+    await deps.maps.updateToken(mapA, onA, { radius: 40, label: "Ignored" });
+    expect(getToken(deps.maps, mapA, onA)).toMatchObject({
+      x: 7,
+      y: 8,
+      radius: 40,
+      label: "S",
+    });
+    await deps.maps.removeTokensById(mapA, new Set([onA]));
+    expect(deps.maps.get(mapA)?.placements).toEqual([]);
   });
 
   it("leaves tokens with their properties when unlinked or deleted", async () => {
@@ -301,7 +360,7 @@ describe("unique tokens", () => {
 
   it("applies multi-selection edits of shared properties to the bag", async () => {
     const { item, onA, onB } = await placeOnBothMaps();
-    await lib.updateMapTokensSyncingBag(deps, {
+    await lib.updateMapTokens(deps, {
       mapId: mapA,
       tokenIds: new Set([onA, goblinToken]),
       changes: { color: "#123456", isVisibleForPlayers: false },
@@ -357,5 +416,31 @@ describe("access", () => {
       kind: "UNIQUE",
     });
     expect(await queryLink("user")).toBe(null);
+  });
+
+  it("shows players only the visible placements, without DM fields", async () => {
+    for (const tokenId of [goblinToken, hiddenToken]) {
+      await lib.createTokenBagItem(deps, {
+        kind: "unique",
+        source: { type: "mapToken", mapId: mapA, tokenId },
+      });
+    }
+    const result = await graphql({
+      schema,
+      source: `{ activeMap { tokens { id label notes } } }`,
+      contextValue: {
+        ...deps,
+        session: { id: "test", role: "user" },
+        settings: new Settings({ dataDirectory }),
+      },
+    });
+    const { tokens } = (
+      result.data as {
+        activeMap: { tokens: Array<{ id: string; notes: unknown }> };
+      }
+    ).activeMap;
+    expect(tokens.map((token) => token.id)).toContain(goblinToken);
+    expect(tokens.map((token) => token.id)).not.toContain(hiddenToken);
+    expect(tokens.every((token) => token.notes === null)).toBe(true);
   });
 });

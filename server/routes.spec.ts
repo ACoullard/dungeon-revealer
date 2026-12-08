@@ -180,10 +180,17 @@ describe("map routes", () => {
         numberCopies: false,
       },
     });
-    await server.maps.updateToken(mapA, goblinToken, { bagItemId });
-    const {
-      tokens: [onB],
-    } = await server.maps.addTokens(mapB, [{ label: "Goblin", bagItemId }]);
+    await server.maps.replaceTokenWithPlacement(mapA, goblinToken, bagItemId);
+    const onB = await server.maps.addPlacement(mapB, {
+      bagItemId,
+      x: 0,
+      y: 0,
+      radius: 50,
+      rotation: 0,
+      isVisibleForPlayers: true,
+      isMovableByPlayers: false,
+      isLocked: false,
+    });
 
     const app = request(server.httpServer);
     await app

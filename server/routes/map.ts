@@ -4,7 +4,7 @@ import type { EventEmitter } from "events";
 import type { DatabaseSync } from "node:sqlite";
 import type { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store";
 import { toPlayerMap, type MapTokenChanges, type Maps } from "../maps";
-import { updateMapTokensSyncingBag } from "../token-bag-lib";
+import { getMapView, updateMapTokens } from "../token-bag-lib";
 import type { Settings } from "../settings";
 import { resolveTilePath } from "../map-tiles";
 import {
@@ -156,7 +156,10 @@ export default ({
       error: null,
       data: {
         currentMapId: settings.get("currentMapId"),
-        maps: role === "DM" ? maps.getAll() : maps.getAll().map(toPlayerMap),
+        maps: maps
+          .getAll()
+          .map((map) => getMapView({ db }, map))
+          .map((map) => (role === "DM" ? map : toPlayerMap(map))),
       },
     });
   });
@@ -168,7 +171,7 @@ export default ({
     }
 
     return res.status(200).json({
-      data: map,
+      data: getMapView({ db }, map),
     });
   });
 
@@ -179,7 +182,7 @@ export default ({
       return respondMapDoesNotExist(res, routeParam(req, "id"));
     }
 
-    const token = map.tokens.find(
+    const token = getMapView({ db }, map).tokens.find(
       (token) => token.id === routeParam(req, "tokenId"),
     );
     if (!token || (role === "PC" && token.isVisibleForPlayers === false)) {
@@ -200,7 +203,10 @@ export default ({
       maps
         .updateToken(map.id, token.id, updates)
         .then(({ map }) => {
-          res.json({ error: null, data: { map: toPlayerMap(map) } });
+          res.json({
+            error: null,
+            data: { map: toPlayerMap(getMapView({ db }, map)) },
+          });
           emitter.emit("invalidate", `Map:${map.id}`);
         })
         .catch(handleUnexpectedError(res));
@@ -225,12 +231,12 @@ export default ({
       notes: req.body.notes,
       monsterId: req.body.monsterId,
     };
-    updateMapTokensSyncingBag(
+    updateMapTokens(
       { db, maps, liveQueryStore },
       { mapId: map.id, tokenIds: new Set([token.id]), changes },
     )
       .then(() => {
-        res.json({ error: null, data: { map: maps.get(map.id) } });
+        res.json({ error: null, data: { map: getMapView({ db }, map) } });
       })
       .catch(handleUnexpectedError(res));
   });

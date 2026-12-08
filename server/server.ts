@@ -10,6 +10,7 @@ import once from "lodash/once";
 import createFilesRouter from "./routes/files";
 import createMapRouter from "./routes/map";
 import { Maps, toPlayerMap } from "./maps";
+import { getMapView } from "./token-bag-lib";
 import { MapTiles } from "./map-tiles";
 import { Settings } from "./settings";
 import { FileStorage } from "./file-storage";
@@ -161,14 +162,11 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
   });
 
   apiRouter.get("/active-map", requiresPcRole, (req, res) => {
-    let activeMap = null;
     const activeMapId = settings.get("currentMapId");
-    if (activeMapId) {
-      activeMap = maps.get(activeMapId);
-    }
-    if (activeMap && (req as RequestWithRole).role !== "DM") {
-      activeMap = toPlayerMap(activeMap);
-    }
+    const map = activeMapId ? maps.get(activeMapId) : null;
+    const view = map ? getMapView({ db }, map) : null;
+    const activeMap =
+      view && (req as RequestWithRole).role !== "DM" ? toPlayerMap(view) : view;
 
     res.status(200).json({
       error: null,

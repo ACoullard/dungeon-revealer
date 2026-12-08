@@ -6,7 +6,7 @@ import { MapEntity, MapGridEntity, MapTokenEntity } from "../../maps";
 import type { MapImageInfo, TileManifest } from "../../map-tiles";
 import { decodeImageId, GraphQLTokenImageType } from "./token-image";
 import { getTokenImageById } from "../../token-image-lib";
-import { getTokenBagItemById } from "../../token-bag-lib";
+import { getMapView, getTokenBagItemById } from "../../token-bag-lib";
 import { GraphQLTokenBagItemType } from "./token-bag";
 import { randomUUID } from "crypto";
 import {
@@ -692,10 +692,12 @@ const GraphQLMapType = t.objectType<MapEntity>({
     t.field({
       name: "tokens",
       type: t.NonNull(t.List(t.NonNull(GraphQLMapTokenType))),
-      resolve: (source, _, context) =>
-        context.session.role === "admin"
-          ? source.tokens
-          : source.tokens.filter((token) => token.isVisibleForPlayers),
+      resolve: (source, _, context) => {
+        const { tokens } = getMapView(context, source);
+        return context.session.role === "admin"
+          ? tokens
+          : tokens.filter((token) => token.isVisibleForPlayers);
+      },
     }),
   ],
 });

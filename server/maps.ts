@@ -44,6 +44,20 @@ const prepareToken = (token: { [key: string]: unknown }): MapTokenEntity => {
   return token as MapTokenEntity;
 };
 
+const preparePlacement = (placement: {
+  [key: string]: unknown;
+}): MapTokenPlacementEntity => ({
+  id: String(placement.id),
+  bagItemId: String(placement.bagItemId),
+  x: Number(placement.x ?? 0),
+  y: Number(placement.y ?? 0),
+  radius: Number(placement.radius ?? 25),
+  rotation: Number(placement.rotation ?? 0),
+  isVisibleForPlayers: placement.isVisibleForPlayers === true,
+  isMovableByPlayers: placement.isMovableByPlayers === true,
+  isLocked: placement.isLocked === true,
+});
+
 export type MapGridEntity = {
   color: string;
   offsetX: number;
@@ -75,11 +89,34 @@ export type MapTokenEntity = {
   notes: string;
   /** Uid of the linked compendium monster; only the DM can see it. */
   monsterId: string | null;
-  /** The Token Bag item a unique token is linked to, or the template a copy was made from. */
+  /** The Token Bag item of a unique token, or the template a copy was made from. */
   bagItemId: string | null;
 };
 
 export type MapTokenReference = MapTokenEntity["reference"];
+
+/** The properties of a placement, which a unique token has on each map it is on. */
+export const placementKeys = [
+  "x",
+  "y",
+  "radius",
+  "rotation",
+  "isVisibleForPlayers",
+  "isMovableByPlayers",
+  "isLocked",
+] as const;
+
+/** A unique Token Bag token on a map; its other properties are stored in the Token Bag item. */
+export type MapTokenPlacementEntity = Pick<
+  MapTokenEntity,
+  "id" | (typeof placementKeys)[number]
+> & { bagItemId: string };
+
+/** The properties a unique token shares across all maps. */
+export type MapTokenSharedProps = Pick<
+  MapTokenEntity,
+  "label" | "color" | "tokenImageId" | "notes" | "reference" | "monsterId"
+>;
 
 /** Token properties to change; `undefined` leaves a property untouched. */
 export type MapTokenChanges = {
@@ -99,6 +136,29 @@ const applyTokenChanges = (
     token.reference = reference && { type: reference.type, id: reference.id };
   }
 };
+
+const applyPlacementChanges = (
+  placement: MapTokenPlacementEntity,
+  changes: MapTokenChanges,
+) => {
+  for (const key of placementKeys) {
+    const value = changes[key];
+    if (value !== undefined) {
+      Object.assign(placement, { [key]: value });
+    }
+  }
+};
+
+const toMapToken = (
+  placement: MapTokenPlacementEntity,
+  shared: MapTokenSharedProps,
+): MapTokenEntity => ({
+  ...placement,
+  ...shared,
+  type: "entity",
+  title: "",
+  description: "",
+});
 
 const prepareGrid = (
   grid: null | undefined | { [key: string]: unknown },
@@ -149,12 +209,32 @@ export type MapEntity = {
   showGridToPlayers: boolean;
   grid: null | MapGridEntity;
   tokens: Array<MapTokenEntity>;
+  /** Unique Token Bag tokens on the map; `MapView` resolves them into tokens. */
+  placements: Array<MapTokenPlacementEntity>;
   fogLiveRevision: string;
   fogProgressRevision: string;
 };
 
+/** A map as it is read: its tokens include the unique tokens placed on it. */
+export type MapView = Omit<MapEntity, "placements">;
+
+/** Resolves the placements of a map into tokens, with the shared properties of their Token Bag items. */
+export const toMapView = (
+  { placements, ...map }: MapEntity,
+  getSharedProps: (bagItemId: string) => MapTokenSharedProps | null,
+): MapView => ({
+  ...map,
+  tokens: [
+    ...map.tokens,
+    ...placements.flatMap((placement) => {
+      const shared = getSharedProps(placement.bagItemId);
+      return shared ? [toMapToken(placement, shared)] : [];
+    }),
+  ],
+});
+
 /** The map as players may see it: without hidden tokens and DM-only token fields. */
-export const toPlayerMap = (map: MapEntity) => ({
+export const toPlayerMap = (map: MapView) => ({
   ...map,
   tokens: map.tokens
     .filter((token) => token.isVisibleForPlayers)
@@ -226,6 +306,8 @@ export class Maps {
           "gridColor" in rawMap ? rawMap.gridColor : null,
         ),
         tokens: "tokens" in rawMap ? rawMap.tokens.map(prepareToken) : [],
+        placements:
+          "placements" in rawMap ? rawMap.placements.map(preparePlacement) : [],
         fogProgressRevision:
           "fogProgressRevision" in rawMap
             ? rawMap.fogProgressRevision
@@ -284,6 +366,7 @@ export class Maps {
         showGrid: false,
         showGridToPlayers: false,
         tokens: [],
+        placements: [],
         fogProgressRevision: randomUUID(),
         fogLiveRevision: randomUUID(),
       };
@@ -456,46 +539,50 @@ export class Maps {
     );
   }
 
+  /** Changes a token or placement; placements only take their own properties. */
   async updateToken(mapId: string, tokenId: string, changes: MapTokenChanges) {
-    return await this._processTask<{ map: MapEntity; token: MapTokenEntity }>(
+    return await this._processTask<{ map: MapEntity }>(
       `map:${mapId}`,
       async () => {
-        const map = this.get(mapId);
-        if (!map) {
-          throw new Error(`Map with id "${mapId}" not found.`);
-        }
+        const map = this._requireMap(mapId);
         const token = map.tokens.find((token) => token.id === tokenId);
-        if (!token) {
+        const placement = map.placements.find(
+          (placement) => placement.id === tokenId,
+        );
+        if (token) {
+          applyTokenChanges(token, changes);
+        } else if (placement) {
+          applyPlacementChanges(placement, changes);
+        } else {
           throw new Error(
             `Token with id "${tokenId}" does not exist on map with id "${mapId}".`,
           );
         }
-        applyTokenChanges(token, changes);
-        const updatedMap = await this._updateMapSettings(map, {
-          tokens: map.tokens,
-        });
-        return { map: updatedMap, token };
+        return { map: await this._updateMapSettings(map, {}) };
       },
     );
   }
 
-  /** Applies the changes to the given tokens of a map, ignoring ids that are not on it. */
+  /** Applies the changes to the given tokens and placements of a map, ignoring ids that are not on it. */
   async updateTokens(
     mapId: string,
     tokenIds: ReadonlySet<string>,
     changes: MapTokenChanges,
   ) {
     return await this._processTask(`map:${mapId}`, async () => {
-      const map = this.get(mapId);
-      if (!map) {
-        throw new Error(`Map with id "${mapId}" not found.`);
-      }
+      const map = this._requireMap(mapId);
       const tokens = map.tokens.filter((token) => tokenIds.has(token.id));
-      if (tokens.length === 0) {
+      const placements = map.placements.filter((placement) =>
+        tokenIds.has(placement.id),
+      );
+      if (tokens.length === 0 && placements.length === 0) {
         return;
       }
       tokens.forEach((token) => applyTokenChanges(token, changes));
-      await this._updateMapSettings(map, { tokens: map.tokens });
+      placements.forEach((placement) =>
+        applyPlacementChanges(placement, changes),
+      );
+      await this._updateMapSettings(map, {});
     });
   }
 
@@ -504,79 +591,173 @@ export class Maps {
     positions: ReadonlyArray<{ id: string; x: number; y: number }>,
   ) {
     return await this._processTask(`map:${mapId}`, async () => {
-      const map = this.get(mapId);
-      if (!map) {
-        throw new Error(`Map with id "${mapId}" not found.`);
-      }
+      const map = this._requireMap(mapId);
       const positionsById = new Map(
         positions.map((position) => [position.id, position]),
       );
-      const tokens = map.tokens.map((token) => {
+      const move = <T extends { id: string; x: number; y: number }>(
+        token: T,
+      ): T => {
         const position = positionsById.get(token.id);
         return position ? { ...token, x: position.x, y: position.y } : token;
+      };
+      await this._updateMapSettings(map, {
+        tokens: map.tokens.map(move),
+        placements: map.placements.map(move),
       });
-      await this._updateMapSettings(map, { tokens });
     });
   }
 
   async removeTokensById(mapId: string, tokenIds: Set<string>) {
     return await this._processTask<Set<string>>(`map:${mapId}`, async () => {
-      const map = this.get(mapId);
-      if (!map) {
-        throw new Error(`Map with id "${mapId}" not found.`);
-      }
-      const tokens = (map.tokens || []).filter(
-        (token) => tokenIds.has(token.id) === false,
-      );
-      await this._updateMapSettings(map, { tokens });
+      const map = this._requireMap(mapId);
+      await this._updateMapSettings(map, {
+        tokens: map.tokens.filter((token) => !tokenIds.has(token.id)),
+        placements: map.placements.filter(
+          (placement) => !tokenIds.has(placement.id),
+        ),
+      });
       return tokenIds;
     });
   }
 
-  findTokensByBagItemId(bagItemId: string) {
-    return this._maps.flatMap((map) =>
-      map.tokens
-        .filter((token) => token.bagItemId === bagItemId)
-        .map((token) => ({ map, token })),
+  async addPlacement(
+    mapId: string,
+    props: Omit<MapTokenPlacementEntity, "id">,
+  ) {
+    return await this._processTask<MapTokenPlacementEntity>(
+      `map:${mapId}`,
+      async () => {
+        const map = this._requireMap(mapId);
+        const placement = { id: randomUUID(), ...props };
+        await this._updateMapSettings(map, {
+          placements: [...map.placements, placement],
+        });
+        return placement;
+      },
     );
   }
 
-  /** Applies the props to every token linked to the bag item and returns the ids of the changed maps. */
-  async updateTokensByBagItemId(
+  /** Turns a token into a placement of a unique Token Bag item; the placement keeps the token's id. */
+  async replaceTokenWithPlacement(
+    mapId: string,
+    tokenId: string,
     bagItemId: string,
-    props: Partial<
-      Pick<
-        MapTokenEntity,
-        | "label"
-        | "color"
-        | "tokenImageId"
-        | "notes"
-        | "reference"
-        | "monsterId"
-        | "bagItemId"
-      >
-    >,
   ) {
+    return await this._processTask(`map:${mapId}`, async () => {
+      const map = this._requireMap(mapId);
+      const token = map.tokens.find((token) => token.id === tokenId);
+      if (!token) {
+        throw new Error(
+          `Token with id "${tokenId}" does not exist on map with id "${mapId}".`,
+        );
+      }
+      const placement: MapTokenPlacementEntity = {
+        id: token.id,
+        bagItemId,
+        x: token.x,
+        y: token.y,
+        radius: token.radius,
+        rotation: token.rotation,
+        isVisibleForPlayers: token.isVisibleForPlayers,
+        isMovableByPlayers: token.isMovableByPlayers,
+        isLocked: token.isLocked,
+      };
+      await this._updateMapSettings(map, {
+        tokens: map.tokens.filter((other) => other !== token),
+        placements: [...map.placements, placement],
+      });
+    });
+  }
+
+  /**
+   * Turns placements of a unique Token Bag item into ordinary tokens with the given
+   * shared properties, keeping their ids. Without a placement id, it does so on every
+   * map. Returns the ids of the changed maps.
+   */
+  async replacePlacementsWithTokens(
+    bagItemId: string,
+    shared: MapTokenSharedProps,
+    only?: { mapId: string; placementId: string },
+  ) {
+    const mapIds = only
+      ? [only.mapId]
+      : this.findBagItemReferences(bagItemId)
+          .filter(({ isPlacement }) => isPlacement)
+          .map(({ map }) => map.id);
+    await Promise.all(
+      [...new Set(mapIds)].map((mapId) =>
+        this._processTask(`map:${mapId}`, async () => {
+          const map = this._requireMap(mapId);
+          const isReplaced = (placement: MapTokenPlacementEntity) =>
+            placement.bagItemId === bagItemId &&
+            (!only || placement.id === only.placementId);
+          await this._updateMapSettings(map, {
+            tokens: [
+              ...map.tokens,
+              ...map.placements.filter(isReplaced).map((placement) => ({
+                ...toMapToken(placement, shared),
+                bagItemId: null,
+              })),
+            ],
+            placements: map.placements.filter(
+              (placement) => !isReplaced(placement),
+            ),
+          });
+        }),
+      ),
+    );
+    return [...new Set(mapIds)];
+  }
+
+  /** Clears the template of every copy made from it and returns the ids of the changed maps. */
+  async clearTemplateOfCopies(bagItemId: string) {
     const mapIds = [
       ...new Set(
-        this.findTokensByBagItemId(bagItemId).map(({ map }) => map.id),
+        this.findBagItemReferences(bagItemId)
+          .filter(({ isPlacement }) => !isPlacement)
+          .map(({ map }) => map.id),
       ),
     ];
     await Promise.all(
       mapIds.map((mapId) =>
         this._processTask(`map:${mapId}`, async () => {
-          const map = this.get(mapId);
-          if (!map) {
-            return;
-          }
-          const tokens = map.tokens.map((token) =>
-            token.bagItemId === bagItemId ? { ...token, ...props } : token,
-          );
-          await this._updateMapSettings(map, { tokens });
+          const map = this._requireMap(mapId);
+          await this._updateMapSettings(map, {
+            tokens: map.tokens.map((token) =>
+              token.bagItemId === bagItemId
+                ? { ...token, bagItemId: null }
+                : token,
+            ),
+          });
         }),
       ),
     );
     return mapIds;
+  }
+
+  /** The placements of a unique Token Bag item and the copies of a template, on every map. */
+  findBagItemReferences(bagItemId: string) {
+    return this._maps.flatMap((map) => [
+      ...map.tokens
+        .filter((token) => token.bagItemId === bagItemId)
+        .map((token) => ({ map, tokenId: token.id, isPlacement: false })),
+      ...map.placements
+        .filter((placement) => placement.bagItemId === bagItemId)
+        .map((placement) => ({
+          map,
+          tokenId: placement.id,
+          isPlacement: true,
+        })),
+    ]);
+  }
+
+  private _requireMap(mapId: string) {
+    const map = this.get(mapId);
+    if (!map) {
+      throw new Error(`Map with id "${mapId}" not found.`);
+    }
+    return map;
   }
 
   async deleteMap(id: string) {

@@ -6,7 +6,7 @@ import type { MapEntity, MapGridEntity, Maps } from "./maps";
 import * as auth from "./auth";
 import type { Settings } from "./settings";
 import {
-  updateMapTokensSyncingBag,
+  updateMapTokens,
   type TokenBagSyncDependencies,
 } from "./token-bag-lib";
 
@@ -34,7 +34,7 @@ export const updateManyMapToken = async (
   },
 ) => {
   auth.requireAdmin(deps);
-  await updateMapTokensSyncingBag(deps, {
+  await updateMapTokens(deps, {
     mapId: params.mapId,
     tokenIds: params.tokenIds,
     changes: params.props,
