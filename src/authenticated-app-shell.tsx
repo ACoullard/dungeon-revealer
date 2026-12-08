@@ -163,7 +163,7 @@ const AuthenticatedAppShellRenderer: React.FC<
                       pointerEvents: "none",
                     }}
                   >
-                    <div className="pointer-events-auto mt-2.5 mr-2.5 flex gap-2">
+                    <div className="pointer-events-auto mt-2.5 mr-2.5 flex gap-2 self-start">
                       <Button
                         variant="outline"
                         size="icon"
