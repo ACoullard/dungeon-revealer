@@ -1,10 +1,50 @@
 import * as React from "react";
-import { useMutation, UseMutationConfig } from "react-relay";
+import {
+  useMutation,
+  useQueryLoader,
+  type PreloadedQuery,
+  type PreloadFetchPolicy,
+  type UseMutationConfig,
+} from "react-relay";
 import type {
   GraphQLTaggedNode,
   MutationParameters,
+  OperationType,
   RecordProxy,
+  VariablesOf,
 } from "relay-runtime";
+
+/**
+ * Loads `query` whenever `variables` (or `fetchKey`) change, and disposes it
+ * while `variables` is null. Loads run in a transition, so the previous
+ * results stay visible until the new ones are ready.
+ *
+ * Prefer this over `useLazyLoadQuery`: each load gets its own query reference,
+ * which retains its data until a newer one is rendered.
+ */
+export const useQueryReference = <TQuery extends OperationType>(
+  query: GraphQLTaggedNode,
+  variables: VariablesOf<TQuery> | null,
+  options: { fetchPolicy?: PreloadFetchPolicy; fetchKey?: number } = {},
+): [queryReference: PreloadedQuery<TQuery> | null, isPending: boolean] => {
+  const [queryReference, loadQuery, disposeQuery] =
+    useQueryLoader<TQuery>(query);
+  const [isPending, startTransition] = React.useTransition();
+  const fetchPolicy = options.fetchPolicy ?? "store-and-network";
+  const variablesKey = JSON.stringify(variables);
+  const { fetchKey } = options;
+
+  React.useEffect(() => {
+    const variables = JSON.parse(variablesKey) as VariablesOf<TQuery> | null;
+    if (variables === null) {
+      disposeQuery();
+      return;
+    }
+    startTransition(() => loadQuery(variables, { fetchPolicy }));
+  }, [variablesKey, fetchKey, fetchPolicy, loadQuery, disposeQuery]);
+
+  return [queryReference ?? null, isPending];
+};
 
 /**
  * Helper for resolving the wrapped GraphQL type of interfaces and unions

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql, usePreloadedQuery, type PreloadedQuery } from "react-relay";
 import { ArrowUp, Folder, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,7 @@ import {
 import { IconButton } from "@/components/icon-button";
 import { cn } from "@/lib/utils";
 import { ErrorBoundary } from "../error-boundary";
+import { useQueryReference } from "../relay-utilities";
 import type { serverFolderDialogQuery } from "./__generated__/serverFolderDialogQuery.graphql";
 
 const FolderQuery = graphql`
@@ -40,7 +41,7 @@ const FolderQuery = graphql`
 `;
 
 const FolderBrowser = (props: {
-  path: string | null;
+  queryReference: PreloadedQuery<serverFolderDialogQuery>;
   isPending: boolean;
   isSaving: boolean;
   onNavigate: (path: string) => void;
@@ -48,10 +49,9 @@ const FolderBrowser = (props: {
   onCancel: () => void;
 }) => {
   const { compendiumFolder: folder } =
-    useLazyLoadQuery<serverFolderDialogQuery>(
+    usePreloadedQuery<serverFolderDialogQuery>(
       FolderQuery,
-      { path: props.path },
-      { fetchPolicy: "store-and-network" },
+      props.queryReference,
     );
   const root = folder.roots.find((root) =>
     folder.path.toLowerCase().startsWith(root.toLowerCase()),
@@ -167,7 +167,11 @@ export const ServerFolderDialog = (props: {
   close: () => void;
 }): React.ReactElement => {
   const [path, setPath] = React.useState(props.initialPath);
-  const deferredPath = React.useDeferredValue(path);
+  const [queryReference, isPending] =
+    useQueryReference<serverFolderDialogQuery>(FolderQuery, { path });
+  const spinner = (
+    <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />
+  );
   return (
     <Dialog open onOpenChange={(open) => !open && props.close()}>
       <DialogContent className="flex h-[70vh] flex-col sm:max-w-2xl">
@@ -185,19 +189,19 @@ export const ServerFolderDialog = (props: {
             </p>
           }
         >
-          <React.Suspense
-            fallback={
-              <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />
-            }
-          >
-            <FolderBrowser
-              path={deferredPath}
-              isPending={path !== deferredPath}
-              isSaving={props.isSaving}
-              onNavigate={setPath}
-              onSelect={props.onSelect}
-              onCancel={props.close}
-            />
+          <React.Suspense fallback={spinner}>
+            {queryReference ? (
+              <FolderBrowser
+                queryReference={queryReference}
+                isPending={isPending}
+                isSaving={props.isSaving}
+                onNavigate={setPath}
+                onSelect={props.onSelect}
+                onCancel={props.close}
+              />
+            ) : (
+              spinner
+            )}
           </React.Suspense>
         </ErrorBoundary>
       </DialogContent>

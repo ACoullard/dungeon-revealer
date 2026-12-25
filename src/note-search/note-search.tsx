@@ -1,5 +1,5 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql, usePreloadedQuery, type PreloadedQuery } from "react-relay";
 import { Search } from "lucide-react";
 import {
   Dialog,
@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorBoundary } from "../error-boundary";
+import { useQueryReference } from "../relay-utilities";
 import { noteSearch_SearchQuery } from "./__generated__/noteSearch_SearchQuery.graphql";
 import { useNoteWindowActions } from "../dm-area/token-info-aside";
 
@@ -44,15 +45,17 @@ const Preview = (props: { text: string }): React.ReactElement => (
 );
 
 const NoteSearchResults = (props: {
-  query: string;
+  queryReference: PreloadedQuery<noteSearch_SearchQuery>;
   onSelect: (documentId: string) => void;
 }) => {
-  const { notesSearch } = useLazyLoadQuery<noteSearch_SearchQuery>(
+  const { notesSearch } = usePreloadedQuery<noteSearch_SearchQuery>(
     NoteSearch_SearchQuery,
-    { query: props.query },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
-  if (props.query !== "" && notesSearch.edges.length === 0) {
+  if (
+    props.queryReference.variables.query !== "" &&
+    notesSearch.edges.length === 0
+  ) {
     return (
       <p className="px-4 py-6 text-center text-sm text-muted-foreground">
         No notes found.
@@ -84,9 +87,10 @@ export const NoteSearch = (props: {
 }): React.ReactElement => {
   const [query, setQuery] = React.useState("");
   const noteWindowActions = useNoteWindowActions();
-
-  // Previous results stay visible while new ones load.
-  const searchedQuery = React.useDeferredValue(query);
+  const [queryReference] = useQueryReference<noteSearch_SearchQuery>(
+    NoteSearch_SearchQuery,
+    { query },
+  );
 
   return (
     <Dialog
@@ -120,13 +124,15 @@ export const NoteSearch = (props: {
         <div className="max-h-[60vh] overflow-y-auto">
           <ErrorBoundary fallback={null}>
             <React.Suspense fallback={null}>
-              <NoteSearchResults
-                query={searchedQuery}
-                onSelect={(documentId) => {
-                  noteWindowActions.focusOrShowNoteInNewWindow(documentId);
-                  props.close();
-                }}
-              />
+              {queryReference ? (
+                <NoteSearchResults
+                  queryReference={queryReference}
+                  onSelect={(documentId) => {
+                    noteWindowActions.focusOrShowNoteInNewWindow(documentId);
+                    props.close();
+                  }}
+                />
+              ) : null}
             </React.Suspense>
           </ErrorBoundary>
         </div>

@@ -32,8 +32,14 @@ import { buildApiUrl } from "../../public-url";
 import { SelectLibraryImageModal } from "./select-library-image-modal";
 import { useSelectFileDialog } from "../../hooks/use-select-file-dialog";
 import { useAccessToken } from "../../hooks/use-access-token";
-import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
+import {
+  graphql,
+  useMutation,
+  usePreloadedQuery,
+  type PreloadedQuery,
+} from "react-relay";
 import { ErrorBoundary } from "../../error-boundary";
+import { useQueryReference } from "../../relay-utilities";
 import { markdownEditor_noteCreateMutation } from "./__generated__/markdownEditor_noteCreateMutation.graphql";
 import { markdownEditor_asideNoteQuery } from "./__generated__/markdownEditor_asideNoteQuery.graphql";
 import { useNoteWindowActions } from "../token-info-aside";
@@ -543,16 +549,15 @@ const NoLinkedNote = (props: {
 };
 
 const LinkedNote = (props: {
-  noteId: string;
+  queryReference: PreloadedQuery<markdownEditor_asideNoteQuery>;
   onSelect: (id: string) => void;
   linkNote: () => void;
 }) => {
   const actions = useNoteWindowActions();
   const windowId = useWindowContext();
-  const { asideNote } = useLazyLoadQuery<markdownEditor_asideNoteQuery>(
+  const { asideNote } = usePreloadedQuery<markdownEditor_asideNoteQuery>(
     MarkdownEditor_AsideNoteQuery,
-    { documentId: props.noteId },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
 
   if (!asideNote) {
@@ -572,7 +577,10 @@ const LinkedNote = (props: {
         <Button
           size="sm"
           onClick={() => {
-            actions.showNoteInWindow(props.noteId, windowId);
+            actions.showNoteInWindow(
+              props.queryReference.variables.documentId,
+              windowId,
+            );
           }}
         >
           Open
@@ -588,6 +596,10 @@ const AsideSelectNote = (props: {
 }): React.ReactElement => {
   const [selectNoteModalNode, showSelectNoteModal] = useShowSelectNoteModal();
   const linkNote = () => showSelectNoteModal(props.onSelect);
+  const [queryReference] = useQueryReference<markdownEditor_asideNoteQuery>(
+    MarkdownEditor_AsideNoteQuery,
+    props.noteId ? { documentId: props.noteId } : null,
+  );
 
   return (
     <>
@@ -595,11 +607,13 @@ const AsideSelectNote = (props: {
       {props.noteId ? (
         <ErrorBoundary fallback={null}>
           <React.Suspense fallback={null}>
-            <LinkedNote
-              noteId={props.noteId}
-              onSelect={props.onSelect}
-              linkNote={linkNote}
-            />
+            {queryReference ? (
+              <LinkedNote
+                queryReference={queryReference}
+                onSelect={props.onSelect}
+                linkNote={linkNote}
+              />
+            ) : null}
           </React.Suspense>
         </ErrorBoundary>
       ) : (

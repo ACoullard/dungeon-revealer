@@ -1,5 +1,10 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
+import {
+  graphql,
+  usePaginationFragment,
+  usePreloadedQuery,
+  type PreloadedQuery,
+} from "react-relay";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,6 +20,7 @@ import {
   SelectableListItem,
 } from "@/components/selectable-list";
 import { ErrorBoundary } from "../error-boundary";
+import { useQueryReference } from "../relay-utilities";
 import { useCompendiumEdition } from "./compendium-edition";
 import { LegacyBadge } from "./legacy-badge";
 import type { monsterSearch_MonstersFragment$key } from "./__generated__/monsterSearch_MonstersFragment.graphql";
@@ -220,22 +226,18 @@ const MonsterList = (props: {
 };
 
 const MonsterResults = (props: {
+  queryReference: PreloadedQuery<monsterSearchQuery>;
   filter: Filter;
   setFilter: React.Dispatch<React.SetStateAction<Filter>>;
-  fetchKey: number;
   selectedUid: string | null;
   onSelect: (monster: SelectedMonster) => void;
   onActivate?: (monster: SelectedMonster) => void;
   wrapItem?: WrapItem;
   emptyMessage: React.ReactNode;
 }) => {
-  // Previous results stay visible while new ones load.
-  const filter = React.useDeferredValue(props.filter);
-  const [edition] = useCompendiumEdition();
-  const data = useLazyLoadQuery<monsterSearchQuery>(
+  const data = usePreloadedQuery<monsterSearchQuery>(
     MonsterSearchQuery,
-    { filter: toQueryFilter(filter), edition },
-    { fetchPolicy: "store-and-network", fetchKey: props.fetchKey },
+    props.queryReference,
   );
   const options = data.compendiumMonsterFilterOptions;
   const update = (changes: Partial<Filter>) =>
@@ -300,6 +302,12 @@ export const MonsterSearch = (props: {
     ...emptyFilter,
     name: props.initialName ?? "",
   }));
+  const [edition] = useCompendiumEdition();
+  const [queryReference] = useQueryReference<monsterSearchQuery>(
+    MonsterSearchQuery,
+    { filter: toQueryFilter(filter), edition },
+    { fetchKey: props.fetchKey },
+  );
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="relative px-3">
@@ -338,16 +346,20 @@ export const MonsterSearch = (props: {
         }
       >
         <React.Suspense fallback={<div className="flex-1" />}>
-          <MonsterResults
-            filter={filter}
-            setFilter={setFilter}
-            fetchKey={props.fetchKey ?? 0}
-            selectedUid={props.selectedUid}
-            onSelect={props.onSelect}
-            onActivate={props.onActivate}
-            wrapItem={props.wrapItem}
-            emptyMessage={props.emptyMessage ?? "No monsters found."}
-          />
+          {queryReference ? (
+            <MonsterResults
+              queryReference={queryReference}
+              filter={filter}
+              setFilter={setFilter}
+              selectedUid={props.selectedUid}
+              onSelect={props.onSelect}
+              onActivate={props.onActivate}
+              wrapItem={props.wrapItem}
+              emptyMessage={props.emptyMessage ?? "No monsters found."}
+            />
+          ) : (
+            <div className="flex-1" />
+          )}
         </React.Suspense>
       </ErrorBoundary>
     </div>

@@ -1,11 +1,13 @@
 import * as React from "react";
 import {
   graphql,
-  useLazyLoadQuery,
   usePaginationFragment,
+  usePreloadedQuery,
   useSubscription,
+  type PreloadedQuery,
 } from "react-relay";
 import { ErrorBoundary } from "../../error-boundary";
+import { useQueryReference } from "../../relay-utilities";
 import { ConnectionHandler } from "relay-runtime";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -238,15 +240,14 @@ const TokenInfoSideBar_NotesUpdatesSubscription = graphql`
 `;
 
 const SearchResults = (props: {
-  query: string;
+  queryReference: PreloadedQuery<tokenInfoSideBar_SearchQuery>;
   windowId: string;
   activeNoteId: string | null;
 }) => {
   const actions = useNoteWindowActions();
-  const { notesSearch } = useLazyLoadQuery<tokenInfoSideBar_SearchQuery>(
+  const { notesSearch } = usePreloadedQuery<tokenInfoSideBar_SearchQuery>(
     TokenInfoSideBar_SearchQuery,
-    { query: props.query },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
   return (
     <SelectableList>
@@ -270,20 +271,15 @@ const SearchResults = (props: {
 };
 
 const Notes = (props: {
+  queryReference: PreloadedQuery<tokenInfoSideBar_NotesQuery>;
   windowId: string;
   activeNoteId: string | null;
   showAll: boolean;
   setShowAll: (showAll: boolean) => void;
 }) => {
-  // The current list stays visible while the other one loads.
-  const showAll = React.useDeferredValue(props.showAll);
-  const notes = useLazyLoadQuery<tokenInfoSideBar_NotesQuery>(
+  const notes = usePreloadedQuery<tokenInfoSideBar_NotesQuery>(
     TokenInfoSideBar_NotesQuery,
-    {
-      filter: showAll ? "All" : "Entrypoint",
-      key: `window-${props.windowId}`,
-    },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
   return (
     <TokenInfoSideBarRenderer
@@ -302,8 +298,15 @@ export const TokenInfoSideBar = (props: {
 }): React.ReactElement => {
   const [filter, setFilter] = React.useState("");
   const [showAll, setShowAll] = React.useState(false);
-  // Previous results stay visible while new ones load.
-  const searchedFilter = React.useDeferredValue(filter);
+  const [searchQueryReference] =
+    useQueryReference<tokenInfoSideBar_SearchQuery>(
+      TokenInfoSideBar_SearchQuery,
+      filter === "" ? null : { query: filter },
+    );
+  const [notesQueryReference] = useQueryReference<tokenInfoSideBar_NotesQuery>(
+    TokenInfoSideBar_NotesQuery,
+    { filter: showAll ? "All" : "Entrypoint", key: `window-${props.windowId}` },
+  );
 
   return (
     <>
@@ -331,20 +334,21 @@ export const TokenInfoSideBar = (props: {
       </div>
       <ErrorBoundary fallback={null}>
         <React.Suspense fallback={null}>
-          {searchedFilter !== "" ? (
+          {filter !== "" && searchQueryReference ? (
             <SearchResults
-              query={searchedFilter}
+              queryReference={searchQueryReference}
               windowId={props.windowId}
               activeNoteId={props.activeNoteId}
             />
-          ) : (
+          ) : notesQueryReference ? (
             <Notes
+              queryReference={notesQueryReference}
               windowId={props.windowId}
               activeNoteId={props.activeNoteId}
               showAll={showAll}
               setShowAll={setShowAll}
             />
-          )}
+          ) : null}
         </React.Suspense>
       </ErrorBoundary>
     </>

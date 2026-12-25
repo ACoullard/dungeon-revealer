@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { MapToken, findMapByTitle, getMap, uniqueTitle } from "./support/api";
-import { ImagePoint, uploadMapImage as image } from "./support/fixture";
+import {
+  goblinLairNote,
+  ImagePoint,
+  uploadMapImage as image,
+} from "./support/fixture";
 import {
   clickOnMap,
   dragOnMap,
@@ -254,4 +258,48 @@ test("the DM drags a selection of tokens as a group", async ({
   await dragOnMap(page, image, [420, 420], [900, 750]);
   await page.keyboard.up("Shift");
   await expect(page.getByText("2 Tokens selected")).toBeVisible();
+});
+
+test("the DM links a note and picks an image in the token panel", async ({
+  page,
+  request,
+}) => {
+  const title = uniqueTitle("token-note");
+  await openDm(page);
+  await uploadMapViaLibrary(page, image.filePath, title);
+  const { id: mapId } = await findMapByTitle(request, title);
+  const token = async () => (await getMap(request, mapId)).tokens[0];
+
+  await selectDmTool(page, "Token");
+  await clickOnMap(page, image, [400, 300]);
+  await expect.poll(async () => (await token())?.id).toBeTruthy();
+  await selectDmTool(page, "Move");
+  await clickOnMap(page, image, [400, 340]);
+  const panel = page.getByRole("region", { name: "Token Properties" });
+
+  await panel.getByRole("button", { name: "Link note" }).click();
+  const linkDialog = page.getByRole("dialog", { name: "Link Note" });
+  await linkDialog.getByLabel("Search notes").fill("waterfall");
+  await linkDialog.getByRole("button", { name: goblinLairNote.title }).click();
+  await expect(
+    linkDialog.getByText("waterfall", { exact: false }).first(),
+  ).toBeVisible();
+  await linkDialog
+    .getByRole("button", { name: "Link Note", exact: true })
+    .click();
+  await expect(linkDialog).toBeHidden();
+  await expect
+    .poll(async () => (await token()).reference)
+    .toEqual({ type: "note", id: goblinLairNote.id });
+  await expect(
+    page.getByRole("region", { name: goblinLairNote.title }),
+  ).toBeVisible();
+
+  await panel.getByRole("button", { name: "Add", exact: true }).click();
+  const upload = page.getByRole("button", { name: "Upload new image" });
+  await expect(upload).toBeVisible();
+  await page.getByLabel("Filter token images").fill(uniqueTitle("no-match"));
+  await expect(upload).toBeVisible();
+  await page.getByLabel("Clear filter").click();
+  await expect(upload).toBeVisible();
 });

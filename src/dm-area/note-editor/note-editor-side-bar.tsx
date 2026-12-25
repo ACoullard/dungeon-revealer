@@ -1,6 +1,12 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
+import {
+  graphql,
+  usePaginationFragment,
+  usePreloadedQuery,
+  type PreloadedQuery,
+} from "react-relay";
 import { ErrorBoundary } from "../../error-boundary";
+import { useQueryReference } from "../../relay-utilities";
 import type { noteEditorSideBar_notesFragment$key } from "./__generated__/noteEditorSideBar_notesFragment.graphql";
 import { Input } from "@/components/ui/input";
 import {
@@ -95,14 +101,13 @@ const NoteEditorSideBar_SearchQuery = graphql`
 `;
 
 const NoteSearchResults = (props: {
-  query: string;
+  queryReference: PreloadedQuery<noteEditorSideBar_searchQuery>;
   setActiveNoteId: (activeItemId: { id: string; documentId: string }) => void;
   activeNoteId: { id: string; documentId: string } | null;
 }) => {
-  const { notesSearch } = useLazyLoadQuery<noteEditorSideBar_searchQuery>(
+  const { notesSearch } = usePreloadedQuery<noteEditorSideBar_searchQuery>(
     NoteEditorSideBar_SearchQuery,
-    { query: props.query },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
   return (
     <SelectableList>
@@ -132,8 +137,11 @@ export const NoteEditorSideBar = (props: {
   notesRef: noteEditorSideBar_notesFragment$key;
 }): React.ReactElement => {
   const [filter, setFilter] = React.useState("");
-  // Previous results stay visible while new ones load.
-  const searchedFilter = React.useDeferredValue(filter);
+  const [searchQueryReference] =
+    useQueryReference<noteEditorSideBar_searchQuery>(
+      NoteEditorSideBar_SearchQuery,
+      filter === "" ? null : { query: filter },
+    );
 
   const notes = (
     <NotesRenderer
@@ -159,13 +167,13 @@ export const NoteEditorSideBar = (props: {
           }}
         />
       </div>
-      {searchedFilter === "" ? (
+      {filter === "" || searchQueryReference === null ? (
         notes
       ) : (
         <ErrorBoundary fallback={notes}>
           <React.Suspense fallback={notes}>
             <NoteSearchResults
-              query={searchedFilter}
+              queryReference={searchQueryReference}
               setActiveNoteId={props.setActiveNoteId}
               activeNoteId={props.activeNoteId}
             />

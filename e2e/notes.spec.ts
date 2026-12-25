@@ -56,3 +56,31 @@ test("style blocks in notes style their content", async ({ page }) => {
     "rgb(255, 0, 0)",
   );
 });
+
+test("the DM finds a note with the note search", async ({ page }) => {
+  await openDm(page);
+  await page.getByRole("button", { name: "Search notes" }).click();
+  const search = page.getByRole("dialog", { name: "Search notes" });
+  const input = search.getByLabel("Search notes");
+  await input.fill(uniqueTitle("no-match"));
+  await expect(search.getByText("No notes found.")).toBeVisible();
+  await input.fill("waterfall");
+  await search
+    .getByRole("button", { name: new RegExp(goblinLairNote.title) })
+    .click();
+  await expect(search).toBeHidden();
+  await expect(
+    page.getByRole("dialog", { name: goblinLairNote.title }),
+  ).toBeVisible();
+});
+
+test("the DM lists all notes in the notes window", async ({ page }) => {
+  await openNotes(page);
+  const note = page.getByRole("button", { name: goblinLairNote.title });
+  await expect(note).toBeVisible();
+  await page.getByLabel("Show all notes").click();
+  await expect(page.getByLabel("Show all notes")).toBeChecked();
+  await expect(note).toBeVisible();
+  await page.getByLabel("Show all notes").click();
+  await expect(note).toBeVisible();
+});

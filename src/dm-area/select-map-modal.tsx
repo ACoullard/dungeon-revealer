@@ -2,9 +2,10 @@ import * as React from "react";
 import {
   graphql,
   useFragment,
-  useLazyLoadQuery,
   useMutation,
   usePaginationFragment,
+  usePreloadedQuery,
+  type PreloadedQuery,
 } from "react-relay";
 import { ConnectionHandler } from "relay-runtime";
 import { Check, MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
@@ -24,7 +25,7 @@ import {
   SelectableListItem,
 } from "@/components/selectable-list";
 import { ErrorBoundary } from "../error-boundary";
-import { useAsyncMutation } from "../relay-utilities";
+import { useAsyncMutation, useQueryReference } from "../relay-utilities";
 import { generateSHA256FileHash } from "../crypto";
 import { useSelectFileDialog } from "../hooks/use-select-file-dialog";
 import { useConfirmationDialog } from "../hooks/use-confirmation-dialog";
@@ -145,7 +146,6 @@ const MapList = (props: {
   activeMapId: string | null;
   liveMapId: string | null;
   setActiveMapId: (mapId: string) => void;
-  filter: string;
   maps: selectMapModal_MapList_MapsFragment$key;
   reportMapsConnectionId: (mapsConnectionId: string) => void;
 }): React.ReactElement => {
@@ -263,26 +263,27 @@ const SelectMapModal_ActiveMapQuery = graphql`
 `;
 
 const MapListQueryRenderer = (
-  props: Omit<React.ComponentProps<typeof MapList>, "maps">,
+  props: Omit<React.ComponentProps<typeof MapList>, "maps"> & {
+    queryReference: PreloadedQuery<selectMapModal_MapsQuery>;
+  },
 ): React.ReactElement => {
-  const maps = useLazyLoadQuery<selectMapModal_MapsQuery>(
+  const { queryReference, ...mapListProps } = props;
+  const maps = usePreloadedQuery<selectMapModal_MapsQuery>(
     SelectMapModal_MapsQuery,
-    { titleNeedle: props.filter },
-    { fetchPolicy: "store-and-network" },
+    queryReference,
   );
-  return <MapList {...props} maps={maps} />;
+  return <MapList {...mapListProps} maps={maps} />;
 };
 
 const ActiveMapQueryRenderer = (
   props: Omit<React.ComponentProps<typeof ActiveMap>, "activeMap"> & {
-    activeMapId: string;
+    queryReference: PreloadedQuery<selectMapModal_ActiveMapQuery>;
   },
 ): React.ReactElement | null => {
-  const { activeMapId, ...activeMapProps } = props;
-  const { map } = useLazyLoadQuery<selectMapModal_ActiveMapQuery>(
+  const { queryReference, ...activeMapProps } = props;
+  const { map } = usePreloadedQuery<selectMapModal_ActiveMapQuery>(
     SelectMapModal_ActiveMapQuery,
-    { activeMapId },
-    { fetchPolicy: "store-and-network" },
+    queryReference,
   );
   return map ? <ActiveMap {...activeMapProps} activeMap={map} /> : null;
 };
@@ -297,9 +298,15 @@ export const SelectMapModal = ({
   const [activeMapId, setActiveMapId] = React.useState(loadedMapId);
   const [modalState, setModalState] = React.useState<ModalStates | null>(null);
   const [filter, setFilterValue] = React.useState("");
-
-  // Previous results stay visible while new ones load.
-  const searchedFilter = React.useDeferredValue(filter);
+  const [mapsQueryReference] = useQueryReference<selectMapModal_MapsQuery>(
+    SelectMapModal_MapsQuery,
+    { titleNeedle: filter },
+  );
+  const [activeMapQueryReference] =
+    useQueryReference<selectMapModal_ActiveMapQuery>(
+      SelectMapModal_ActiveMapQuery,
+      activeMapId === null ? null : { activeMapId },
+    );
 
   const [mapImageRequestUpload] =
     useAsyncMutation<selectMapModal_MapImageRequestUploadMutation>(
@@ -440,15 +447,19 @@ export const SelectMapModal = ({
               </div>
               <ErrorBoundary fallback={null}>
                 <React.Suspense fallback={<div className="flex-1" />}>
-                  <MapListQueryRenderer
-                    activeMapId={activeMapId}
-                    liveMapId={liveMapId}
-                    setActiveMapId={setActiveMapId}
-                    filter={searchedFilter}
-                    reportMapsConnectionId={(mapsConnectionId) => {
-                      mapsConnectionIdRef.current = mapsConnectionId;
-                    }}
-                  />
+                  {mapsQueryReference ? (
+                    <MapListQueryRenderer
+                      queryReference={mapsQueryReference}
+                      activeMapId={activeMapId}
+                      liveMapId={liveMapId}
+                      setActiveMapId={setActiveMapId}
+                      reportMapsConnectionId={(mapsConnectionId) => {
+                        mapsConnectionIdRef.current = mapsConnectionId;
+                      }}
+                    />
+                  ) : (
+                    <div className="flex-1" />
+                  )}
                 </React.Suspense>
               </ErrorBoundary>
               <div className="border-t px-3 pt-3">
@@ -462,12 +473,14 @@ export const SelectMapModal = ({
             {activeMapId ? (
               <ErrorBoundary fallback={null}>
                 <React.Suspense fallback={null}>
-                  <ActiveMapQueryRenderer
-                    activeMapId={activeMapId}
-                    setLoadedMapId={setLoadedMapId}
-                    setModalState={setModalState}
-                    deleteMap={deleteMap}
-                  />
+                  {activeMapQueryReference ? (
+                    <ActiveMapQueryRenderer
+                      queryReference={activeMapQueryReference}
+                      setLoadedMapId={setLoadedMapId}
+                      setModalState={setModalState}
+                      deleteMap={deleteMap}
+                    />
+                  ) : null}
                 </React.Suspense>
               </ErrorBoundary>
             ) : (

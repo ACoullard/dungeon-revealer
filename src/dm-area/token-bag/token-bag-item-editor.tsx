@@ -4,6 +4,8 @@ import {
   useFragment,
   useLazyLoadQuery,
   useMutation,
+  usePreloadedQuery,
+  type PreloadedQuery,
 } from "react-relay";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { NumberInput } from "@/components/number-input";
 import { ColorPickerInput } from "../../color-picker-input";
 import { ErrorBoundary } from "../../error-boundary";
+import { useQueryReference } from "../../relay-utilities";
 import { NoteReferenceField } from "../../note-reference-field";
 import { TokenImagePicker } from "../../token-image-picker";
 import { useConfirmationDialog } from "../../hooks/use-confirmation-dialog";
@@ -151,6 +154,10 @@ const createDefaultValues = (kind: TokenBagItemKind): FormValues => ({
 /** Creates or edits a Token Bag item, as requested through the Token Bag context. */
 export const TokenBagItemEditorDialog = (): React.ReactElement | null => {
   const { editor, setEditor } = useRequiredContext(TokenBagContext);
+  const [queryReference] = useQueryReference<tokenBagItemEditorQuery>(
+    TokenBagItemQuery,
+    editor?.type === "edit" ? { id: editor.id } : null,
+  );
   if (editor === null) {
     return null;
   }
@@ -168,7 +175,15 @@ export const TokenBagItemEditorDialog = (): React.ReactElement | null => {
         >
           <React.Suspense fallback={<div className="h-96" />}>
             {editor.type === "edit" ? (
-              <EditTokenBagItem key={editor.id} id={editor.id} close={close} />
+              queryReference ? (
+                <EditTokenBagItem
+                  key={queryReference.variables.id}
+                  queryReference={queryReference}
+                  close={close}
+                />
+              ) : (
+                <div className="h-96" />
+              )
             ) : (
               <CreateTokenBagItem
                 kind={editor.kind}
@@ -210,11 +225,13 @@ const CreateTokenBagItem = (props: {
   );
 };
 
-const EditTokenBagItem = (props: { id: string; close: () => void }) => {
-  const { node } = useLazyLoadQuery<tokenBagItemEditorQuery>(
+const EditTokenBagItem = (props: {
+  queryReference: PreloadedQuery<tokenBagItemEditorQuery>;
+  close: () => void;
+}) => {
+  const { node } = usePreloadedQuery<tokenBagItemEditorQuery>(
     TokenBagItemQuery,
-    { id: props.id },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
   const item = useFragment<tokenBagItemEditor_TokenBagItemFragment$key>(
     TokenBagItemFragment,

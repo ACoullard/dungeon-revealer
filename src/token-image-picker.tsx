@@ -1,5 +1,10 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
+import {
+  graphql,
+  usePaginationFragment,
+  usePreloadedQuery,
+  type PreloadedQuery,
+} from "react-relay";
 import { Search, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +15,7 @@ import {
 } from "@/components/ui/popover";
 import { IconButton } from "@/components/icon-button";
 import { ErrorBoundary } from "./error-boundary";
+import { useQueryReference } from "./relay-utilities";
 import { useTokenImageUpload } from "./dm-area/token-image-upload";
 import { tokenImagePicker_TokenImagesFragment$key } from "./__generated__/tokenImagePicker_TokenImagesFragment.graphql";
 import { tokenImagePicker_TokenImagesQuery } from "./__generated__/tokenImagePicker_TokenImagesQuery.graphql";
@@ -120,19 +126,13 @@ const TokenImageList = (props: {
 };
 
 const TokenImageResults = (props: {
-  titleFilter: string;
+  queryReference: PreloadedQuery<tokenImagePicker_TokenImagesQuery>;
   onSelect: (tokenImageId: string) => void;
   onSelectFile: (file: File, connection: string) => void;
 }) => {
-  // Previous results stay visible while new ones load.
-  const queriedTitleFilter = React.useDeferredValue(props.titleFilter);
-  const data = useLazyLoadQuery<tokenImagePicker_TokenImagesQuery>(
+  const data = usePreloadedQuery<tokenImagePicker_TokenImagesQuery>(
     TokenImagesQuery,
-    {
-      count: 12,
-      titleFilter: queriedTitleFilter === "" ? null : queriedTitleFilter,
-    },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
 
   return (
@@ -152,6 +152,12 @@ export const TokenImagePicker = (props: {
   const [cropperNode, selectFile] = useTokenImageUpload();
   const [isOpen, setIsOpen] = React.useState(false);
   const [titleFilter, setTitleFilter] = React.useState("");
+  const [queryReference] = useQueryReference<tokenImagePicker_TokenImagesQuery>(
+    TokenImagesQuery,
+    isOpen
+      ? { count: 12, titleFilter: titleFilter === "" ? null : titleFilter }
+      : null,
+  );
 
   const select = (tokenImageId: string) => {
     setIsOpen(false);
@@ -193,16 +199,20 @@ export const TokenImagePicker = (props: {
           </div>
           <ErrorBoundary fallback={null}>
             <React.Suspense fallback={<div className="h-52" />}>
-              <TokenImageResults
-                titleFilter={titleFilter}
-                onSelect={select}
-                onSelectFile={(file, connection) => {
-                  setIsOpen(false);
-                  selectFile(file, [connection], ({ tokenImageId }) =>
-                    props.onChange(tokenImageId),
-                  );
-                }}
-              />
+              {queryReference ? (
+                <TokenImageResults
+                  queryReference={queryReference}
+                  onSelect={select}
+                  onSelectFile={(file, connection) => {
+                    setIsOpen(false);
+                    selectFile(file, [connection], ({ tokenImageId }) =>
+                      props.onChange(tokenImageId),
+                    );
+                  }}
+                />
+              ) : (
+                <div className="h-52" />
+              )}
             </React.Suspense>
           </ErrorBoundary>
         </PopoverContent>

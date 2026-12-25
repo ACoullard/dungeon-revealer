@@ -9,7 +9,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { HtmlContainer } from "./components/html-container";
-import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
+import {
+  graphql,
+  useLazyLoadQuery,
+  useMutation,
+  usePreloadedQuery,
+  type PreloadedQuery,
+} from "react-relay";
+import { useQueryReference } from "../relay-utilities";
 import { ErrorBoundary } from "../error-boundary";
 import { selectNoteModal_NotesQuery } from "./__generated__/selectNoteModal_NotesQuery.graphql";
 import { selectNoteModal_ActiveContentQuery } from "./__generated__/selectNoteModal_ActiveContentQuery.graphql";
@@ -91,21 +98,30 @@ type SelectNoteModalProps = {
 
 export const SelectNoteModal = (
   props: SelectNoteModalProps,
-): React.ReactElement => (
-  <ErrorBoundary fallback={null}>
-    <React.Suspense fallback={null}>
-      <SelectNoteModalContent {...props} />
-    </React.Suspense>
-  </ErrorBoundary>
-);
-
-const SelectNoteModalContent = (
-  props: SelectNoteModalProps,
 ): React.ReactElement => {
-  const sideBarData = useLazyLoadQuery<selectNoteModal_NotesQuery>(
+  const [queryReference] = useQueryReference<selectNoteModal_NotesQuery>(
     SelectNoteModal_ReferenceQuery,
     {},
-    { fetchPolicy: "store-and-network" },
+  );
+  return (
+    <ErrorBoundary fallback={null}>
+      <React.Suspense fallback={null}>
+        {queryReference ? (
+          <SelectNoteModalContent {...props} queryReference={queryReference} />
+        ) : null}
+      </React.Suspense>
+    </ErrorBoundary>
+  );
+};
+
+const SelectNoteModalContent = (
+  props: SelectNoteModalProps & {
+    queryReference: PreloadedQuery<selectNoteModal_NotesQuery>;
+  },
+): React.ReactElement => {
+  const sideBarData = usePreloadedQuery<selectNoteModal_NotesQuery>(
+    SelectNoteModal_ReferenceQuery,
+    props.queryReference,
   );
   const [activeNoteId, setActiveNoteId] = React.useState<{
     id: string;

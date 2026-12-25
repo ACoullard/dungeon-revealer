@@ -1,5 +1,5 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql, usePreloadedQuery, type PreloadedQuery } from "react-relay";
 import { BookMarked, ExternalLink, FolderOpen, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ErrorBoundary } from "../error-boundary";
-import { useAsyncMutation } from "../relay-utilities";
+import { useAsyncMutation, useQueryReference } from "../relay-utilities";
 import { useConfirmationDialog } from "../hooks/use-confirmation-dialog";
 import { MonsterSearch, type SelectedMonster } from "./monster-search";
 import { MonsterStatBlock } from "./monster-stat-block";
@@ -148,11 +148,13 @@ const EditionToggle = () => {
   );
 };
 
-const SourceList = (props: { onChanged: () => void }): React.ReactElement => {
-  const data = useLazyLoadQuery<compendiumDialogSourcesQuery>(
+const SourceList = (props: {
+  queryReference: PreloadedQuery<compendiumDialogSourcesQuery>;
+  onChanged: () => void;
+}): React.ReactElement => {
+  const data = usePreloadedQuery<compendiumDialogSourcesQuery>(
     SourcesQuery,
-    {},
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
   const sources = data.compendiumSources.flatMap((source): Source[] => {
     const edition = parseEdition(source.edition);
@@ -318,6 +320,31 @@ const SourceList = (props: { onChanged: () => void }): React.ReactElement => {
   );
 };
 
+const DataTab = (props: { onChanged: () => void }) => {
+  const [queryReference] = useQueryReference<compendiumDialogSourcesQuery>(
+    SourcesQuery,
+    {},
+  );
+  return (
+    <ErrorBoundary
+      fallback={
+        <p className="text-sm text-destructive">
+          The compendium folders could not be loaded.
+        </p>
+      }
+    >
+      <React.Suspense fallback={null}>
+        {queryReference ? (
+          <SourceList
+            queryReference={queryReference}
+            onChanged={props.onChanged}
+          />
+        ) : null}
+      </React.Suspense>
+    </ErrorBoundary>
+  );
+};
+
 const MonsterBrowser = (props: { fetchKey: number }) => {
   const [selected, setSelected] = React.useState<SelectedMonster | null>(null);
   const windowActions = useStatBlockWindowActions();
@@ -404,17 +431,7 @@ export const CompendiumDialog = (props: {
             value="data"
             className="min-h-0 flex-1 overflow-y-auto p-6"
           >
-            <ErrorBoundary
-              fallback={
-                <p className="text-sm text-destructive">
-                  The compendium folders could not be loaded.
-                </p>
-              }
-            >
-              <React.Suspense fallback={null}>
-                <SourceList onChanged={() => setFetchKey((key) => key + 1)} />
-              </React.Suspense>
-            </ErrorBoundary>
+            <DataTab onChanged={() => setFetchKey((key) => key + 1)} />
           </TabsContent>
         </Tabs>
       </DialogContent>

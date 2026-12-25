@@ -6,8 +6,11 @@ import {
   useFragment,
   useLazyLoadQuery,
   useMutation,
+  usePreloadedQuery,
+  type PreloadedQuery,
 } from "react-relay";
 import { ErrorBoundary } from "./error-boundary";
+import { useQueryReference } from "./relay-utilities";
 import create from "zustand";
 import { persist } from "zustand/middleware";
 import { z } from "zod";
@@ -318,11 +321,12 @@ const SharedTokenMenuReferenceNoteQuery = graphql`
   }
 `;
 
-const NoteAsidePreview = (props: { noteId: string }) => {
-  const { note } = useLazyLoadQuery<sharedTokenMenuReferenceNoteQuery>(
+const NoteAsidePreview = (props: {
+  queryReference: PreloadedQuery<sharedTokenMenuReferenceNoteQuery>;
+}) => {
+  const { note } = usePreloadedQuery<sharedTokenMenuReferenceNoteQuery>(
     SharedTokenMenuReferenceNoteQuery,
-    { noteId: props.noteId },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
   const [show, setShow] = useTokenNoteDescriptionState();
   const actions = useNoteWindowActions();
@@ -571,6 +575,11 @@ const SingleTokenPanels = (props: {
 
   const [show, setShow] = useTokenMenuState();
   const columnWidth = props.columnWidth ?? 150;
+  const [noteQueryReference] =
+    useQueryReference<sharedTokenMenuReferenceNoteQuery>(
+      SharedTokenMenuReferenceNoteQuery,
+      token.referenceId == null ? null : { noteId: token.referenceId },
+    );
 
   return (
     <>
@@ -581,10 +590,10 @@ const SingleTokenPanels = (props: {
           </React.Suspense>
         </ErrorBoundary>
       )}
-      {token.referenceId == null ? null : (
+      {token.referenceId == null || noteQueryReference === null ? null : (
         <ErrorBoundary fallback={null}>
           <React.Suspense fallback={null}>
-            <NoteAsidePreview noteId={token.referenceId} />
+            <NoteAsidePreview queryReference={noteQueryReference} />
           </React.Suspense>
         </ErrorBoundary>
       )}
