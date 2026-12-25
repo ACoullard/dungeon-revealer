@@ -27,6 +27,8 @@ export const DmMapKeyboardShortcuts = (props: {
   /** `null` while no Token Bag template is armed. */
   onStopStamping: (() => void) | null;
   onSendToPlayers: () => void;
+  /** `null` while the map is not live. */
+  onShowViewOnDisplays: (() => void) | null;
   controlRef: React.RefObject<MapControlInterface | null>;
   isEnabled: boolean;
 }): null => {
@@ -97,6 +99,15 @@ export const DmMapKeyboardShortcuts = (props: {
       },
     },
     { shortcut: shortcuts.sendToPlayers, onPress: props.onSendToPlayers },
+    {
+      shortcut: shortcuts.showViewOnDisplays,
+      onPress: () => {
+        if (!props.onShowViewOnDisplays) {
+          return false;
+        }
+        props.onShowViewOnDisplays();
+      },
+    },
     {
       shortcut: shortcuts.stopStamping,
       onPress: () => {

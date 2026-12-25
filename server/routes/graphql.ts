@@ -25,6 +25,7 @@ import { createTokenImageUploadRegister } from "../token-image-lib";
 import type { Maps } from "../maps";
 import { createMapImageUploadRegister } from "../map-lib";
 import type { Settings } from "../settings";
+import { createDisplaySessions } from "../display-sessions";
 
 type MaybePromise<T> = Promise<T> | T;
 
@@ -63,6 +64,7 @@ export default ({
   });
 
   const splashImageState = createSplashImageState();
+  const displaySessions = createDisplaySessions();
 
   const router = Router();
 
@@ -133,6 +135,7 @@ export default ({
         maps,
         mapImageUploadRegister,
         settings,
+        displaySessions,
       };
 
       return {

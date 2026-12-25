@@ -16,6 +16,7 @@ import { GridLayer, GridSource } from "./grid-layer";
 import { PingLayer } from "./ping-layer";
 import type { Vector2D } from "./fog-operations";
 import { loadImageBitmap } from "./load-image-bitmap";
+import { coverScale, type Rect } from "./display-view";
 import { TileLayer, TileSource } from "./tile-layer";
 import {
   SELECTION_COLOR,
@@ -39,7 +40,7 @@ import {
   shouldIgnoreShortcut,
 } from "../keyboard-shortcuts";
 
-export type { GridSource, Vector2D };
+export type { GridSource, Rect, Vector2D };
 
 type Size = { width: number; height: number };
 
@@ -118,6 +119,21 @@ const drawBoxSelection = (
   });
 };
 
+const DISPLAY_OUTLINE_COLOR = 0x38bdf8;
+
+const drawDisplayOutline = (
+  graphics: Graphics,
+  { x, y, width, height }: Rect,
+  pixelSize: number,
+) => {
+  graphics
+    .rect(x, y, width, height)
+    .stroke({ width: pixelSize * 5, color: 0x000000, alpha: 0.6 });
+  graphics
+    .rect(x, y, width, height)
+    .stroke({ width: pixelSize * 2, color: DISPLAY_OUTLINE_COLOR });
+};
+
 /** A sprite showing a downscaled image across the whole map. */
 class StretchedImage {
   readonly sprite: Sprite;
@@ -153,10 +169,14 @@ class StretchedImage {
  *
  * Renders only when something changed. Safe to destroy at any time, including
  * while the renderer is initializing.
+ *
+ * A non-interactive engine ignores all input and shows the area given to
+ * `frameArea`, or the whole map.
  */
 export class MapEngine {
   private host: HTMLElement;
   private authorization: string | null;
+  private readonly isInteractive: boolean;
   private renderer: Renderer | null = null;
   private viewport: Viewport | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -166,6 +186,9 @@ export class MapEngine {
   private readonly gridLayer = new GridLayer();
   private readonly pingLayer = new PingLayer();
   private readonly preview = new Graphics();
+  private readonly outlineLayer = new Graphics();
+  private displayOutlines: ReadonlyArray<Rect> = [];
+  private framedArea: Rect | null = null;
   private grid: GridSource | null = null;
   private destroyed = false;
   private needsRender = true;
@@ -199,9 +222,13 @@ export class MapEngine {
   private isPointerOverMap = false;
   private readonly heldPanKeys = new Set<string>();
 
-  constructor(host: HTMLElement, options: { authorization: string | null }) {
+  constructor(
+    host: HTMLElement,
+    options: { authorization: string | null; isInteractive?: boolean },
+  ) {
     this.host = host;
     this.authorization = options.authorization;
+    this.isInteractive = options.isInteractive ?? true;
     void this.initialize().catch((error) => console.error(error));
   }
 
@@ -316,6 +343,43 @@ export class MapEngine {
     return center ? [center.x, center.y] : [0, 0];
   }
 
+  /** The area of the map shown on the canvas. */
+  getVisibleArea(): Rect {
+    const bounds = this.viewport?.getVisibleBounds();
+    return bounds
+      ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }
+      : { x: 0, y: 0, width: 0, height: 0 };
+  }
+
+  /**
+   * Shows `area` centered and as large as the canvas allows without showing
+   * anything outside it; `null` shows the whole map. Kept when the canvas resizes.
+   */
+  frameArea(area: Rect | null) {
+    const previous = this.framedArea;
+    if (
+      previous === area ||
+      (previous &&
+        area &&
+        previous.x === area.x &&
+        previous.y === area.y &&
+        previous.width === area.width &&
+        previous.height === area.height)
+    ) {
+      return;
+    }
+    this.framedArea = area;
+    if (this.viewport && this.imageSize) {
+      this.applyFrame({ animate: true });
+    }
+  }
+
+  /** Outlines areas of the map, e.g. what table displays show. */
+  setDisplayOutlines(areas: ReadonlyArray<Rect>) {
+    this.displayOutlines = areas;
+    this.requestRender();
+  }
+
   /** Converts a position relative to the page viewport to image coordinates. */
   clientToImage([x, y]: Vector2D): Vector2D {
     const viewport = this.viewport;
@@ -384,12 +448,17 @@ export class MapEngine {
       ticker: this.ticker,
       passiveWheel: false,
     });
-    // The right mouse button opens context menus.
-    viewport
-      .drag({ mouseButtons: "left-middle" })
-      .pinch()
-      .wheel()
-      .decelerate({ friction: 0.9 });
+    if (this.isInteractive) {
+      // The right mouse button opens context menus.
+      viewport
+        .drag({ mouseButtons: "left-middle" })
+        .pinch()
+        .wheel()
+        .decelerate({ friction: 0.9 });
+    } else {
+      viewport.eventMode = "none";
+      viewport.interactiveChildren = false;
+    }
     this.fog = new FogLayer({
       renderer,
       authorization: this.authorization,
@@ -412,23 +481,25 @@ export class MapEngine {
       this.gridLayer,
       this.fog.sprite,
       this.tokenLayer,
+      this.outlineLayer,
       this.pingLayer,
       this.preview,
     );
     this.stage.addChild(viewport);
     this.viewport = viewport;
 
-    viewport.on("pointerdown", this.onPointerDown);
-    viewport.on("globalpointermove", this.onPointerMove);
-    viewport.on("pointerup", this.onPointerUp);
-    viewport.on("pointerupoutside", this.onPointerUp);
-    renderer.canvas.addEventListener("pointerenter", this.onPointerEnter);
-    renderer.canvas.addEventListener("pointerleave", this.onPointerLeave);
-    window.addEventListener("keydown", this.onKeyDown);
-    window.addEventListener("keyup", this.onKeyUp);
-    window.addEventListener("blur", this.onBlur);
-
-    this.ticker.add(this.panWithKeyboard);
+    if (this.isInteractive) {
+      viewport.on("pointerdown", this.onPointerDown);
+      viewport.on("globalpointermove", this.onPointerMove);
+      viewport.on("pointerup", this.onPointerUp);
+      viewport.on("pointerupoutside", this.onPointerUp);
+      renderer.canvas.addEventListener("pointerenter", this.onPointerEnter);
+      renderer.canvas.addEventListener("pointerleave", this.onPointerLeave);
+      window.addEventListener("keydown", this.onKeyDown);
+      window.addEventListener("keyup", this.onKeyUp);
+      window.addEventListener("blur", this.onBlur);
+      this.ticker.add(this.panWithKeyboard);
+    }
     this.ticker.add(this.renderFrame);
     this.ticker.start();
 
@@ -471,6 +542,10 @@ export class MapEngine {
     }
     if (this.boxSelection) {
       drawBoxSelection(this.preview, this.boxSelection, 1 / viewport.scale.x);
+    }
+    this.outlineLayer.clear();
+    for (const area of this.displayOutlines) {
+      drawDisplayOutline(this.outlineLayer, area, 1 / viewport.scale.x);
     }
     renderer.render(this.stage);
   };
@@ -749,6 +824,10 @@ export class MapEngine {
   }
 
   private updateZoomLimits(size: Size) {
+    // Framing must reach any scale, so a display never shows more than its area.
+    if (!this.isInteractive) {
+      return;
+    }
     const fit = this.fitScale(size);
     this.viewport?.clampZoom({
       minScale: fit / 4,
@@ -779,10 +858,38 @@ export class MapEngine {
       size.height,
     );
     this.updateZoomLimits(size);
-    viewport.setZoom(this.fitScale(size));
-    viewport.moveCenter(size.width / 2, size.height / 2);
+    this.applyFrame({ animate: false });
     this.applyFog();
     this.drawGrid();
+  }
+
+  /** Shows the framed area, or the whole map. Requires the image size. */
+  private applyFrame({ animate }: { animate: boolean }) {
+    const viewport = this.viewport!;
+    const size = this.imageSize!;
+    const area = this.framedArea;
+    const scale = area
+      ? coverScale(area, {
+          width: viewport.screenWidth,
+          height: viewport.screenHeight,
+        })
+      : this.fitScale(size);
+    const center = area
+      ? { x: area.x + area.width / 2, y: area.y + area.height / 2 }
+      : { x: size.width / 2, y: size.height / 2 };
+    if (animate) {
+      viewport.animate({
+        position: center,
+        scale,
+        time: ANIMATION_TIME,
+        ease: "easeInOutSine",
+      });
+    } else {
+      viewport.plugins.remove("animate");
+      viewport.setZoom(scale);
+      viewport.moveCenter(center.x, center.y);
+    }
+    this.requestRender();
   }
 
   private drawGrid() {
@@ -808,7 +915,9 @@ export class MapEngine {
     const center = viewport.center;
     renderer.resize(width, height);
     viewport.resize(width, height);
-    if (size) {
+    if (size && !this.isInteractive) {
+      this.applyFrame({ animate: false });
+    } else if (size) {
       // Keep the zoom relative to the fitted view, so the map scales with the canvas.
       this.updateZoomLimits(size);
       viewport.setZoom((viewport.scale.x / previousFit) * this.fitScale(size));

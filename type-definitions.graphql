@@ -223,6 +223,11 @@ type Query {
   The DM's Token Bag, ordered by title.
   """
   tokenBagItems(titleFilter: String): [TokenBagItem!]!
+
+  """
+  The connected table displays.
+  """
+  displays: [Display!]!
   node(id: ID!): Node
 }
 
@@ -376,6 +381,11 @@ type Map {
   grid: MapGrid
   showGrid: Boolean!
   showGridToPlayers: Boolean!
+
+  """
+  The area shown on table displays. Is 'null' until the DM shows one.
+  """
+  displayView: MapArea
   tokens: [MapToken!]!
 }
 
@@ -416,6 +426,23 @@ type MapGrid {
   offsetY: Float!
   columnWidth: Float!
   columnHeight: Float!
+}
+
+"""
+An area of the map in image pixels.
+"""
+type MapArea {
+  """
+  The left edge.
+  """
+  x: Float!
+
+  """
+  The top edge.
+  """
+  y: Float!
+  width: Float!
+  height: Float!
 }
 
 """
@@ -669,6 +696,23 @@ type CompendiumMonsterFilterOptions {
   sources: [String!]!
 }
 
+"""
+A connected table display.
+"""
+type Display {
+  id: ID!
+
+  """
+  The width of its screen in CSS pixels.
+  """
+  width: Float!
+
+  """
+  The height of its screen in CSS pixels.
+  """
+  height: Float!
+}
+
 type Mutation {
   logIn(input: LogInInput): LogInResult!
   changeName(input: ChangeNameInput!): ChangeNameResult!
@@ -727,6 +771,13 @@ type Mutation {
   mapUpdateGrid(input: MapUpdateGridInput!): MapUpdateGridResult!
 
   """
+  Show an area of the map on the table displays.
+  """
+  mapUpdateDisplayView(
+    input: MapUpdateDisplayViewInput!
+  ): MapUpdateDisplayViewResult!
+
+  """
   Ping a point on the map.
   """
   mapPing(input: MapPingInput!): Boolean
@@ -769,6 +820,11 @@ type Mutation {
   Detach a map token from its Token Bag item. It keeps its properties.
   """
   mapTokenUnlink(input: MapTokenReferenceInput!): Boolean
+
+  """
+  Registers the connection as a table display, or updates its screen size.
+  """
+  displayConnect(input: DisplayConnectInput!): Boolean
 }
 
 type LogInResult {
@@ -1110,6 +1166,18 @@ input GridInput {
   columnHeight: Float!
 }
 
+type MapUpdateDisplayViewResult {
+  updatedMap: Map!
+}
+
+input MapUpdateDisplayViewInput {
+  mapId: ID!
+  x: Float!
+  y: Float!
+  width: Float!
+  height: Float!
+}
+
 input MapPingInput {
   mapId: ID!
   x: Float!
@@ -1199,6 +1267,11 @@ input TokenBagItemPlaceInput {
   mapId: ID!
   x: Float!
   y: Float!
+}
+
+input DisplayConnectInput {
+  width: Float!
+  height: Float!
 }
 
 type Subscription {

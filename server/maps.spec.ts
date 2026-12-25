@@ -9,6 +9,7 @@ import { Settings } from "./settings";
 import { schema } from "./graphql";
 import type { ViewerRole } from "./auth";
 import { createResourceTaskProcessor } from "./util";
+import { mapUpdateDisplayView } from "./map-lib";
 
 const fixtureDirectory = path.join(__dirname, "..", "e2e", "fixtures", "data");
 const uploadImage = path.join(
@@ -299,5 +300,62 @@ describe("MapToken.notes", () => {
       notes: null,
       monsterId: null,
     });
+  });
+});
+
+describe("Map.displayView", () => {
+  const view = { x: 100, y: 50, width: 800, height: 450 };
+
+  const createDeps = (role: ViewerRole) => ({
+    session: { id: "test", role },
+    maps: createMaps(),
+    settings: new Settings({ dataDirectory }),
+    liveQueryStore: { invalidate: vi.fn(async () => {}) },
+  });
+
+  it("is null for maps stored without one", () => {
+    expect(createMaps().get(mapA)?.displayView).toBe(null);
+  });
+
+  it("ignores invalid stored views", () => {
+    const settingsPath = path.join(
+      dataDirectory,
+      "maps",
+      mapA,
+      "settings.json",
+    );
+    fs.writeJsonSync(settingsPath, {
+      ...fs.readJsonSync(settingsPath),
+      displayView: { x: 0, y: 0, width: 0, height: 10 },
+    });
+    expect(createMaps().get(mapA)?.displayView).toBe(null);
+  });
+
+  it("is stored by the DM and survives a reload", async () => {
+    const deps = createDeps("admin");
+    await mapUpdateDisplayView(deps, { mapId: mapA, view });
+
+    expect(deps.liveQueryStore.invalidate).toHaveBeenCalledWith([
+      `Map:${mapA}`,
+    ]);
+    expect(createMaps().get(mapA)?.displayView).toEqual(view);
+  });
+
+  it("cannot be changed by players", async () => {
+    await expect(
+      mapUpdateDisplayView(createDeps("user"), { mapId: mapA, view }),
+    ).rejects.toThrow("Insufficient permissions.");
+  });
+
+  it("is visible to players", async () => {
+    const deps = createDeps("admin");
+    await mapUpdateDisplayView(deps, { mapId: mapA, view });
+    const result = await graphql({
+      schema,
+      source: `{ activeMap { displayView { x y width height } } }`,
+      contextValue: { ...deps, session: { id: "test", role: "user" } },
+    });
+    expect(result.errors).toBeUndefined();
+    expect(result.data).toEqual({ activeMap: { displayView: view } });
   });
 });

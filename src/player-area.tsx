@@ -1,5 +1,4 @@
 import * as React from "react";
-import useAsyncEffect from "@n1ru4l/use-async-effect";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import { BookOpen, Compass, ZoomIn, ZoomOut } from "lucide-react";
 import {
@@ -10,15 +9,14 @@ import {
   ToolbarLongPressButton,
 } from "./toolbar";
 import { SplashScreen } from "./splash-screen";
-import { AuthenticationScreen } from "./authentication-screen";
-import { ApiFetch, fetchApi } from "./dm-area/fetch-context";
+import type { ApiFetch } from "./dm-area/fetch-context";
+import { PcAuthenticationGate } from "./pc-authentication-gate";
 import { AuthenticatedAppShell } from "./authenticated-app-shell";
 import { useSocket } from "./socket";
 import { animated, useSpring, to } from "@react-spring/web";
 import type { MapControlInterface } from "./map-engine/map-control";
 import { useGesture } from "react-use-gesture";
 import { useWindowDimensions } from "./hooks/use-window-dimensions";
-import { usePersistedState } from "./hooks/use-persisted-state";
 import {
   ComponentWithPropsTuple,
   FlatContextProvider,
@@ -312,22 +310,6 @@ const PlayerMap = ({
   );
 };
 
-const usePcPassword = () =>
-  usePersistedState<string>("pcPassword", {
-    encode: (value) => JSON.stringify(value),
-    decode: (rawValue) => {
-      if (typeof rawValue === "string") {
-        try {
-          const parsedValue = JSON.parse(rawValue);
-          if (typeof parsedValue === "string") {
-            return parsedValue;
-          }
-        } catch {}
-      }
-      return "";
-    },
-  });
-
 const AuthenticatedContent: React.FC<
   React.PropsWithChildren<{
     pcPassword: string;
@@ -353,72 +335,17 @@ const AuthenticatedContent: React.FC<
   );
 };
 
-export const PlayerArea: React.FC<
-  React.PropsWithChildren<{
-    password: string | null;
-    isMapOnly: boolean;
-  }>
-> = (props) => {
-  const [pcPassword, setPcPassword] = usePcPassword();
-  const initialPcPassword = React.useRef(pcPassword);
-  let usedPassword = pcPassword;
-  // the password in the query parameters has priority.
-  if (pcPassword === initialPcPassword.current && props.password) {
-    usedPassword = props.password;
-  }
-
-  const [mode, setMode] = React.useState("LOADING");
-
-  const localFetch = React.useCallback(
-    (path: string, init?: RequestInit) => {
-      return fetchApi(usedPassword, path, init).then((res) => {
-        if (res.status === 401) {
-          console.error("Unauthenticated access.");
-          setMode("AUTHENTICATE");
-        }
-        return res;
-      });
-    },
-    [usedPassword],
-  );
-
-  useAsyncEffect(
-    function* () {
-      const result: any = yield localFetch("/auth").then((res) => res.json());
-      if (!result.data.role) {
-        setMode("AUTHENTICATE");
-        return;
-      }
-      setMode("READY");
-    },
-    [localFetch],
-  );
-
-  if (mode === "LOADING") {
-    return <SplashScreen text="Loading..." />;
-  }
-
-  if (mode === "AUTHENTICATE") {
-    return (
-      <AuthenticationScreen
-        requiredRole="PC"
-        fetch={localFetch}
-        onAuthenticate={(password) => {
-          setPcPassword(password);
-        }}
-      />
-    );
-  }
-
-  if (mode === "READY") {
-    return (
+export const PlayerArea = (props: {
+  password: string | null;
+  isMapOnly: boolean;
+}): React.ReactElement => (
+  <PcAuthenticationGate password={props.password}>
+    {({ password, fetch }) => (
       <AuthenticatedContent
-        localFetch={localFetch}
-        pcPassword={usedPassword}
+        localFetch={fetch}
+        pcPassword={password}
         isMapOnly={props.isMapOnly}
       />
-    );
-  }
-
-  throw new Error("Invalid mode.");
-};
+    )}
+  </PcAuthenticationGate>
+);

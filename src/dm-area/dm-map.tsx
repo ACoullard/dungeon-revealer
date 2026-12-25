@@ -18,6 +18,7 @@ import {
   ImageIcon,
   LayoutGrid,
   MapIcon,
+  Monitor,
   Move,
   Pause,
   PenTool,
@@ -118,6 +119,7 @@ import { TokenBagContext } from "./token-bag/token-bag-context";
 import { TokenBagWindow } from "./token-bag/token-bag-window";
 import { TokenBagItemEditorDialog } from "./token-bag/token-bag-item-editor";
 import { TokenBagDropTarget } from "./token-bag/token-bag-drop-target";
+import { useTableDisplays } from "./table-display";
 
 type ToolMapRecord = {
   name: string;
@@ -529,6 +531,12 @@ const MapPingMutation = graphql`
 const DMMapFragment = graphql`
   fragment dmMap_DMMapFragment on Map {
     id
+    displayView {
+      x
+      y
+      width
+      height
+    }
     grid {
       offsetX
       offsetY
@@ -588,6 +596,13 @@ export const DmMap = (props: {
 
   const isCurrentMapLive = map.id !== null && map.id === props.liveMapId;
   const isOtherMapLive = props.liveMapId !== null;
+
+  const tableDisplays = useTableDisplays({
+    mapId: map.id,
+    isLive: isCurrentMapLive,
+    displayView: map.displayView ?? null,
+    controlRef,
+  });
 
   const asyncClipBoardApi = useAsyncClipboardApi();
 
@@ -710,6 +725,7 @@ export const DmMap = (props: {
           controlRef={controlRef}
           fogOpacity={0.5}
           onFogChange={props.saveFogProgress}
+          displayOutlines={tableDisplays.outlines}
         />
       </TokenBagDropTarget>
       <DmMapKeyboardShortcuts
@@ -718,6 +734,9 @@ export const DmMap = (props: {
         onSelectTool={selectTool}
         onStopStamping={tokenStamp ? () => setTokenStamp(null) : null}
         onSendToPlayers={sendLiveMap}
+        onShowViewOnDisplays={
+          isCurrentMapLive ? tableDisplays.showViewOnDisplays : null
+        }
         controlRef={controlRef}
         isEnabled={toolOverride !== ConfigureGridMapTool}
       />
@@ -836,6 +855,13 @@ export const DmMap = (props: {
                   onClick={copyMapToClipboard}
                 />
               ) : null}
+              <ToolbarButton
+                icon={<Monitor />}
+                label="To Display"
+                shortcut={shortcuts.showViewOnDisplays}
+                disabled={!isCurrentMapLive}
+                onClick={tableDisplays.showViewOnDisplays}
+              />
               <ToolbarButton
                 icon={<Send />}
                 label="Send"

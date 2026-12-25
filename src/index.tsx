@@ -27,6 +27,13 @@ const main = async () => {
       component = <DmArea />;
       break;
     }
+    case "/display": {
+      const { DisplayArea } = await import("./display-area");
+      component = (
+        <DisplayArea password={urlSearchParameter.get("password") || null} />
+      );
+      break;
+    }
     default: {
       const isMapOnly = urlSearchParameter.get("map_only") !== null;
       const password = urlSearchParameter.get("password");

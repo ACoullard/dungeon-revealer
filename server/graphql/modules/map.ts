@@ -2,7 +2,12 @@ import { z } from "zod";
 import * as Relay from "./relay-spec";
 import { t } from "../types-factory";
 import * as lib from "../../map-lib";
-import { MapEntity, MapGridEntity, MapTokenEntity } from "../../maps";
+import {
+  MapAreaEntity,
+  MapEntity,
+  MapGridEntity,
+  MapTokenEntity,
+} from "../../maps";
 import type { MapImageInfo, TileManifest } from "../../map-tiles";
 import { decodeImageId, GraphQLTokenImageType } from "./token-image";
 import { getTokenImageById } from "../../token-image-lib";
@@ -301,6 +306,28 @@ const GraphQLMapUpdateGridInputType = t.inputObjectType({
   }),
 });
 
+const GraphQLMapUpdateDisplayViewInputType = t.inputObjectType({
+  name: "MapUpdateDisplayViewInput",
+  fields: () => ({
+    mapId: { type: t.NonNullInput(t.ID) },
+    x: { type: t.NonNullInput(t.Float) },
+    y: { type: t.NonNullInput(t.Float) },
+    width: { type: t.NonNullInput(t.Float) },
+    height: { type: t.NonNullInput(t.Float) },
+  }),
+});
+
+const GraphQLMapUpdateDisplayViewResultType = t.objectType<MapEntity>({
+  name: "MapUpdateDisplayViewResult",
+  fields: () => [
+    t.field({
+      name: "updatedMap",
+      type: t.NonNull(GraphQLMapType),
+      resolve: (map) => map,
+    }),
+  ],
+});
+
 const GraphQLMapPingInputType = t.inputObjectType({
   name: "MapPingInput",
   fields: () => ({
@@ -422,6 +449,16 @@ export const mutationFields = [
     resolve: (_, { input }, context) => lib.mapUpdateGrid(context, input),
   }),
   t.field({
+    name: "mapUpdateDisplayView",
+    description: "Show an area of the map on the table displays.",
+    type: t.NonNull(GraphQLMapUpdateDisplayViewResultType),
+    args: {
+      input: t.arg(t.NonNullInput(GraphQLMapUpdateDisplayViewInputType)),
+    },
+    resolve: (_, { input: { mapId, ...view } }, context) =>
+      lib.mapUpdateDisplayView(context, { mapId, view }),
+  }),
+  t.field({
     name: "mapPing",
     description: "Ping a point on the map.",
     type: t.Boolean,
@@ -462,6 +499,25 @@ const GraphQLMapGridType = t.objectType<MapGridEntity>({
       name: "columnHeight",
       type: t.NonNull(t.Float),
     }),
+  ],
+});
+
+const GraphQLMapAreaType = t.objectType<MapAreaEntity>({
+  name: "MapArea",
+  description: "An area of the map in image pixels.",
+  fields: () => [
+    t.field({
+      name: "x",
+      description: "The left edge.",
+      type: t.NonNull(t.Float),
+    }),
+    t.field({
+      name: "y",
+      description: "The top edge.",
+      type: t.NonNull(t.Float),
+    }),
+    t.field({ name: "width", type: t.NonNull(t.Float) }),
+    t.field({ name: "height", type: t.NonNull(t.Float) }),
   ],
 });
 
@@ -688,6 +744,12 @@ const GraphQLMapType = t.objectType<MapEntity>({
     t.field({
       name: "showGridToPlayers",
       type: t.NonNull(t.Boolean),
+    }),
+    t.field({
+      name: "displayView",
+      description:
+        "The area shown on table displays. Is 'null' until the DM shows one.",
+      type: GraphQLMapAreaType,
     }),
     t.field({
       name: "tokens",

@@ -36,7 +36,7 @@ import {
   useApplyTokenChangesLocally,
 } from "../update-token-context";
 import type { MapControlInterface } from "./map-control";
-import { MapEngine, MapEngineEvents, Vector2D } from "./map-engine";
+import { MapEngine, MapEngineEvents, Rect, Vector2D } from "./map-engine";
 import type { TokenData } from "./token-layer";
 import type { EngineTool } from "./tools";
 import type { pixiMapView_MapFragment$key } from "./__generated__/pixiMapView_MapFragment.graphql";
@@ -113,6 +113,8 @@ const MapPingSubscription = graphql`
 `;
 
 const PAN_TOOL: EngineTool = { type: "pan" };
+
+const noOutlines: ReadonlyArray<Rect> = [];
 
 /** Size of token labels without a grid, in image pixels. */
 const DEFAULT_COLUMN_WIDTH = 150;
@@ -228,6 +230,12 @@ export const PixiMapView = (props: {
   fogOpacity: number;
   /** Called with the encoded fog after the DM edits it with a tool. */
   onFogChange?: (fogImage: Blob) => void;
+  /** `false` ignores all input; defaults to `true`. */
+  isInteractive?: boolean;
+  /** For a non-interactive view: the area to show, `null` for the whole map. */
+  framedArea?: Rect | null;
+  /** Areas outlined on the map, e.g. what table displays show. */
+  displayOutlines?: ReadonlyArray<Rect>;
 }): React.ReactElement => {
   const map = useFragment(PixiMapViewFragment, props.map);
   const accessToken = useAccessToken();
@@ -235,13 +243,28 @@ export const PixiMapView = (props: {
   const hostRef = React.useRef<HTMLDivElement | null>(null);
   const [engine, setEngine] = React.useState<MapEngine | null>(null);
 
+  const isInteractive = props.isInteractive ?? true;
   React.useEffect(() => {
     const engine = new MapEngine(hostRef.current!, {
       authorization: accessToken,
+      isInteractive,
     });
     setEngine(engine);
     return () => engine.destroy();
-  }, [accessToken]);
+  }, [accessToken, isInteractive]);
+
+  // Before the map image, so a new map starts at its own framed area.
+  const { framedArea } = props;
+  React.useEffect(() => {
+    if (framedArea !== undefined) {
+      engine?.frameArea(framedArea);
+    }
+  }, [engine, framedArea]);
+
+  const displayOutlines = props.displayOutlines ?? noOutlines;
+  React.useEffect(() => {
+    engine?.setDisplayOutlines(displayOutlines);
+  }, [engine, displayOutlines]);
 
   const { mapImage } = map;
   // Relay keeps the identity of unchanged objects across updates.
@@ -421,6 +444,7 @@ export const PixiMapView = (props: {
       clientToImage: (point) => engine.clientToImage(point),
       getPointerPosition: () => engine.getPointerPosition(),
       getViewCenter: () => engine.getViewCenter(),
+      getVisibleArea: () => engine.getVisibleArea(),
     };
     return () => {
       controlRef.current = null;

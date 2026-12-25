@@ -20,6 +20,7 @@ export const shortcuts = {
   pasteTokens: { key: "v", mod: true },
   deleteTokens: { key: ["delete", "backspace"] },
   sendToPlayers: { key: "s", mod: true },
+  showViewOnDisplays: { key: "g" },
   stopStamping: { key: "escape" },
   zoomIn: { key: ["=", "+"], mod: true },
   zoomOut: { key: ["-", "_"], mod: true },

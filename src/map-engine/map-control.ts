@@ -1,4 +1,5 @@
 import type { FogMode } from "../canvas-draw-utilities";
+import type { Rect } from "./display-view";
 
 /** Lets the surrounding UI control the map renderer. */
 export type MapControlInterface = {
@@ -21,4 +22,6 @@ export type MapControlInterface = {
   getPointerPosition: () => [number, number] | null;
   /** The image coordinates shown in the center of the view. */
   getViewCenter: () => [number, number];
+  /** The area of the map shown on the canvas, in image coordinates. */
+  getVisibleArea: () => Rect;
 };

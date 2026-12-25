@@ -2,6 +2,7 @@ import path from "path";
 import fs from "fs-extra";
 import junk from "junk";
 import { randomUUID } from "crypto";
+import { z } from "zod";
 import type { MapTiles } from "./map-tiles";
 
 const isDirectory = (source: string) => fs.lstatSync(source).isDirectory();
@@ -183,6 +184,26 @@ const prepareGrid = (
   };
 };
 
+/** An area of the map in image pixels; `x` and `y` are its top-left corner. */
+export type MapAreaEntity = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+const MapAreaModel = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+});
+
+const prepareDisplayView = (raw: unknown): MapAreaEntity | null => {
+  const result = MapAreaModel.safeParse(raw);
+  return result.success ? result.data : null;
+};
+
 type LegacyMapEntity = {
   id: string;
   title: string;
@@ -208,6 +229,8 @@ export type MapEntity = {
   showGrid: boolean;
   showGridToPlayers: boolean;
   grid: null | MapGridEntity;
+  /** The area the DM last showed on table displays. */
+  displayView: MapAreaEntity | null;
   tokens: Array<MapTokenEntity>;
   /** Unique Token Bag tokens on the map; `MapView` resolves them into tokens. */
   placements: Array<MapTokenPlacementEntity>;
@@ -305,6 +328,9 @@ export class Maps {
           rawMap.grid,
           "gridColor" in rawMap ? rawMap.gridColor : null,
         ),
+        displayView: prepareDisplayView(
+          "displayView" in rawMap ? rawMap.displayView : null,
+        ),
         tokens: "tokens" in rawMap ? rawMap.tokens.map(prepareToken) : [],
         placements:
           "placements" in rawMap ? rawMap.placements.map(preparePlacement) : [],
@@ -365,6 +391,7 @@ export class Maps {
         grid: null,
         showGrid: false,
         showGridToPlayers: false,
+        displayView: null,
         tokens: [],
         placements: [],
         fogProgressRevision: randomUUID(),

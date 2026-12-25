@@ -256,6 +256,7 @@ export const bootstrapServer = async (env: ReturnType<typeof getEnv>) => {
 
   app.get("/", sendIndexHtml);
   app.get("/dm", sendIndexHtml);
+  app.get("/display", sendIndexHtml);
 
   // Consider all URLs under /public/ as static files, and return them raw.
   app.use(

@@ -245,7 +245,7 @@ const DiceRollNotes = React.lazy(() =>
   })),
 );
 
-type ConnectionMode =
+export type ConnectionMode =
   | "connected"
   | "authenticating"
   | "authenticated"
@@ -259,24 +259,23 @@ const RoleContext = React.createContext<AuthenticatedRole>("Player");
 export const useViewerRole = (): AuthenticatedRole =>
   React.useContext(RoleContext);
 
-export const AuthenticatedAppShell: React.FC<
-  React.PropsWithChildren<{
-    socket: IOSocket;
-    password: string;
-    isMapOnly: boolean;
-    role: AuthenticatedRole;
-  }>
-> = ({ socket, password, isMapOnly, role, children }) => {
-  const relayEnvironment = useStaticRef(() => createEnvironment(socket));
-  // WebSocket connection state
+/**
+ * Authenticates the socket, also after reconnecting.
+ *
+ * With `isExclusiveTab`, only one tab is used at a time: the others are
+ * disconnected upon opening dungeon-revealer in another tab, which prevents
+ * message, user connect and music sound effect spamming. Use incognito mode for
+ * a second tab.
+ */
+export const useSocketAuthentication = (
+  socket: IOSocket,
+  password: string,
+  role: AuthenticatedRole,
+  { isExclusiveTab }: { isExclusiveTab: boolean },
+): ConnectionMode => {
   const [connectionMode, setConnectionMode] =
     React.useState<ConnectionMode>("connecting");
 
-  /**
-   * We only use one tab at a time. The others will be disconnected automatically upon opening dungeon-revealer in another tab.
-   * You can still use dungeon-revealer in two tabs by using the incognito mode of the browser.
-   * We do this in order to prevent message/user connect/music sound effect spamming.
-   */
   React.useEffect(() => {
     const authenticate = () => {
       socket.emit("authenticate", {
@@ -300,34 +299,59 @@ export const AuthenticatedAppShell: React.FC<
       authenticate();
     }
 
-    const tabId = String(
-      parseInt(localStorage.getItem("app.tabId") || "0", 10) + 1,
-    );
-    localStorage.setItem("app.tabId", tabId);
-    localStorage.setItem("app.activeTabId", tabId);
-
-    const onStorage = (ev: StorageEvent) => {
-      if (ev.key === "app.activeTabId" && ev.newValue !== tabId) {
-        socket.disconnect();
-      }
-    };
-    const onFocus = () => {
-      localStorage.setItem("app.activeTabId", tabId);
-      if (!socket.connected) {
-        socket.connect();
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    window.addEventListener("focus", onFocus);
+    const cleanUpExclusiveTab = isExclusiveTab
+      ? disconnectOtherTabs(socket)
+      : undefined;
 
     return () => {
       socket.off("connect", onConnect);
       socket.off("authenticated", onAuthenticated);
       socket.off("disconnect", onDisconnect);
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener("focus", onFocus);
+      cleanUpExclusiveTab?.();
     };
-  }, [socket, password, role]);
+  }, [socket, password, role, isExclusiveTab]);
+
+  return connectionMode;
+};
+
+const disconnectOtherTabs = (socket: IOSocket) => {
+  const tabId = String(
+    parseInt(localStorage.getItem("app.tabId") || "0", 10) + 1,
+  );
+  localStorage.setItem("app.tabId", tabId);
+  localStorage.setItem("app.activeTabId", tabId);
+
+  const onStorage = (ev: StorageEvent) => {
+    if (ev.key === "app.activeTabId" && ev.newValue !== tabId) {
+      socket.disconnect();
+    }
+  };
+  const onFocus = () => {
+    localStorage.setItem("app.activeTabId", tabId);
+    if (!socket.connected) {
+      socket.connect();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("focus", onFocus);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("focus", onFocus);
+  };
+};
+
+export const AuthenticatedAppShell: React.FC<
+  React.PropsWithChildren<{
+    socket: IOSocket;
+    password: string;
+    isMapOnly: boolean;
+    role: AuthenticatedRole;
+  }>
+> = ({ socket, password, isMapOnly, role, children }) => {
+  const relayEnvironment = useStaticRef(() => createEnvironment(socket));
+  const connectionMode = useSocketAuthentication(socket, password, role, {
+    isExclusiveTab: true,
+  });
 
   if (connectionMode !== "authenticated") {
     return <SplashScreen text={connectionMode} />;

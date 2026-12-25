@@ -79,6 +79,10 @@ The "Token Bag" in the bottom toolbar holds tokens to reuse across maps. Right-c
 - **Templates** are stamps: click a template in the bag, then click the map to place as many independent copies as you like (optionally numbered, e.g. "Goblin 1", "Goblin 2"). Each copy can then be edited on its own. Press `Esc` to stop stamping.
 - **Unique tokens** are single figures, such as player characters or a recurring villain. Drag one from the bag onto a map to take it out; it can be on several maps, once per map. Its title, color, image, linked note, stat block and DM notes are the same on every map, so editing them on one map updates all others, while position, size, visibility and locks are set per map. "Unlink" in the token panel turns a token back into an ordinary one.
 
+##### Table display
+
+For a TV or monitor that everyone at the table watches, open the server's URL followed by `/display` on it (it uses the player password, which can also be given as `?password=`). It shows the live map as players see it, without toolbars or chat, and can't be panned or zoomed by hand. To choose what it shows, frame the map on your screen and press `G` ("To Display" in the bottom toolbar). The display shows your view cropped to its own aspect ratio, so it never shows more of the map than your screen did. An outline on your map marks what each connected display shows. Each map remembers its last view; until one is sent, displays show the whole map.
+
 ##### Shortcuts
 
 | Key                       | Functionality                                                |
@@ -100,6 +104,7 @@ The "Token Bag" in the bottom toolbar holds tokens to reuse across maps. Right-c
 | `Ctrl/Cmd + V`            | paste the copied tokens at the mouse pointer or view center. |
 | `Delete` / `Backspace`    | delete the selected tokens.                                  |
 | `Ctrl/Cmd + S`            | push map to players.                                         |
+| `G`                       | show the current view on the table displays (live map only). |
 | `Esc`                     | cancel the current brush stroke, area or box selection.      |
 | `Esc`                     | stop stamping a Token Bag template.                          |
 

@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import * as path from "path";
 import * as fs from "fs-extra";
 import type { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store";
-import type { MapEntity, MapGridEntity, Maps } from "./maps";
+import type { MapAreaEntity, MapEntity, MapGridEntity, Maps } from "./maps";
 import * as auth from "./auth";
 import type { Settings } from "./settings";
 import {
@@ -13,7 +13,7 @@ import {
 type MapsDependency = auth.SessionDependency & { maps: Maps };
 
 type MapWriteDependencies = MapsDependency & {
-  liveQueryStore: InMemoryLiveQueryStore;
+  liveQueryStore: Pick<InMemoryLiveQueryStore, "invalidate">;
 };
 
 export const updateManyMapToken = async (
@@ -252,6 +252,21 @@ export const mapUpdateGrid = async (
   });
   await deps.liveQueryStore.invalidate([`Map:${updatedMap.id}`]);
   return { updatedMap };
+};
+
+export const mapUpdateDisplayView = async (
+  deps: MapWriteDependencies,
+  params: { mapId: string; view: MapAreaEntity },
+): Promise<MapEntity> => {
+  auth.requireAdmin(deps);
+  if (!(params.view.width > 0 && params.view.height > 0)) {
+    throw new Error("The display view must have a positive size.");
+  }
+  const updatedMap = await deps.maps.updateMapSettings(params.mapId, {
+    displayView: params.view,
+  });
+  await deps.liveQueryStore.invalidate([`Map:${updatedMap.id}`]);
+  return updatedMap;
 };
 
 export const getActiveMap = (deps: MapsDependency & { settings: Settings }) => {

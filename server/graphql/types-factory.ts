@@ -12,6 +12,7 @@ import type { InMemoryLiveQueryStore } from "@n1ru4l/in-memory-live-query-store"
 import type { SplashImageState } from "../splash-image-state";
 import type { Maps } from "../maps";
 import type { Settings } from "../settings";
+import type { DisplaySessions } from "../display-sessions";
 
 export type PubSubConfig = MapPubSubConfig &
   UserPubSubConfig &
@@ -34,6 +35,7 @@ export type GraphQLContextType = {
   fileStoragePath: string;
   maps: Maps;
   settings: Settings;
+  displaySessions: DisplaySessions;
 };
 
 export const t = createTypesFactory<GraphQLContextType>();
