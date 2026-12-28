@@ -1,10 +1,11 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql, usePreloadedQuery, type PreloadedQuery } from "react-relay";
 import { useSplashShareImageAction } from "./hooks/use-splash-share-image-action";
 import type { splashShareImageSharedSplashImageQuery } from "./__generated__/splashShareImageSharedSplashImageQuery.graphql";
 import { buildApiUrl } from "./public-url";
 import { toast } from "sonner";
 import { useViewerRole } from "./authenticated-app-shell";
+import { useLiveQueryReference } from "./relay-utilities";
 
 const SplashShareImage_SplashShareImageQuery = graphql`
   query splashShareImageSharedSplashImageQuery @live {
@@ -16,11 +17,23 @@ const SplashShareImage_SplashShareImageQuery = graphql`
 `;
 
 export const SplashShareImage = (): React.ReactElement | null => {
-  const { sharedSplashImage } =
-    useLazyLoadQuery<splashShareImageSharedSplashImageQuery>(
+  const [queryReference] =
+    useLiveQueryReference<splashShareImageSharedSplashImageQuery>(
       SplashShareImage_SplashShareImageQuery,
       {},
-      { fetchPolicy: "store-and-network" },
+    );
+  return queryReference ? (
+    <SharedSplashImage queryReference={queryReference} />
+  ) : null;
+};
+
+const SharedSplashImage = (props: {
+  queryReference: PreloadedQuery<splashShareImageSharedSplashImageQuery>;
+}): React.ReactElement | null => {
+  const { sharedSplashImage } =
+    usePreloadedQuery<splashShareImageSharedSplashImageQuery>(
+      SplashShareImage_SplashShareImageQuery,
+      props.queryReference,
     );
   const splashShareImage = useSplashShareImageAction();
   const role = useViewerRole();

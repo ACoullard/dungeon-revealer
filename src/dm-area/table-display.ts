@@ -1,12 +1,17 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
+import {
+  graphql,
+  useMutation,
+  usePreloadedQuery,
+  type PreloadedQuery,
+} from "react-relay";
 import { toast } from "sonner";
 import { fitAspect, type Rect } from "../map-engine/display-view";
 import type { MapControlInterface } from "../map-engine/map-control";
 import type { tableDisplay_DisplaysQuery } from "./__generated__/tableDisplay_DisplaysQuery.graphql";
 import type { tableDisplay_MapUpdateDisplayViewMutation } from "./__generated__/tableDisplay_MapUpdateDisplayViewMutation.graphql";
 
-const DisplaysQuery = graphql`
+export const DisplaysQuery = graphql`
   query tableDisplay_DisplaysQuery @live {
     displays {
       id
@@ -39,15 +44,15 @@ const MapUpdateDisplayViewMutation = graphql`
  * shows. Displays only show the live map, so both only apply to it.
  */
 export const useTableDisplays = (params: {
+  displaysQueryReference: PreloadedQuery<tableDisplay_DisplaysQuery>;
   mapId: string;
   isLive: boolean;
   displayView: Rect | null;
   controlRef: React.RefObject<MapControlInterface | null>;
 }) => {
-  const { displays } = useLazyLoadQuery<tableDisplay_DisplaysQuery>(
+  const { displays } = usePreloadedQuery<tableDisplay_DisplaysQuery>(
     DisplaysQuery,
-    {},
-    { fetchPolicy: "store-and-network" },
+    params.displaysQueryReference,
   );
   const [updateDisplayView] =
     useMutation<tableDisplay_MapUpdateDisplayViewMutation>(

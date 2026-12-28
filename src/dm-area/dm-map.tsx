@@ -1,6 +1,11 @@
 import * as React from "react";
 import { z } from "zod";
-import { graphql, useFragment, useMutation } from "react-relay";
+import {
+  graphql,
+  useFragment,
+  useMutation,
+  type PreloadedQuery,
+} from "react-relay";
 import { toast } from "sonner";
 import { animated, to } from "@react-spring/web";
 import {
@@ -120,6 +125,7 @@ import { TokenBagWindow } from "./token-bag/token-bag-window";
 import { TokenBagItemEditorDialog } from "./token-bag/token-bag-item-editor";
 import { TokenBagDropTarget } from "./token-bag/token-bag-drop-target";
 import { useTableDisplays } from "./table-display";
+import type { tableDisplay_DisplaysQuery } from "./__generated__/tableDisplay_DisplaysQuery.graphql";
 
 type ToolMapRecord = {
   name: string;
@@ -554,6 +560,7 @@ const DMMapFragment = graphql`
 
 export const DmMap = (props: {
   map: dmMap_DMMapFragment$key;
+  displaysQueryReference: PreloadedQuery<tableDisplay_DisplaysQuery>;
   password: string;
   liveMapId: string | null;
   hideMap: () => void;
@@ -598,6 +605,7 @@ export const DmMap = (props: {
   const isOtherMapLive = props.liveMapId !== null;
 
   const tableDisplays = useTableDisplays({
+    displaysQueryReference: props.displaysQueryReference,
     mapId: map.id,
     isLive: isCurrentMapLive,
     displayView: map.displayView ?? null,

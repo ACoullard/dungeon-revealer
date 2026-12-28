@@ -2,7 +2,12 @@ import * as React from "react";
 import useAsyncEffect from "@n1ru4l/use-async-effect";
 import { commitMutation } from "relay-runtime";
 
-import { graphql, useLazyLoadQuery, useRelayEnvironment } from "react-relay";
+import {
+  graphql,
+  usePreloadedQuery,
+  useRelayEnvironment,
+  type PreloadedQuery,
+} from "react-relay";
 import { SelectMapModal } from "./select-map-modal";
 import { ImportFileModal } from "./import-file-modal";
 import { MediaLibrary } from "./media-library";
@@ -22,8 +27,11 @@ import { isFileDrag } from "../hooks/use-drop-zone";
 import { useNoteWindowActions } from "./token-info-aside";
 import type { MapControlInterface } from "../map-engine/map-control";
 import { useTokenImageUpload } from "./token-image-upload";
+import { useLiveQueryReference } from "../relay-utilities";
 import { dmAreaTokenAddManyMutation } from "./__generated__/dmAreaTokenAddManyMutation.graphql";
 import { dmArea_MapQuery } from "./__generated__/dmArea_MapQuery.graphql";
+import type { tableDisplay_DisplaysQuery } from "./__generated__/tableDisplay_DisplaysQuery.graphql";
+import { DisplaysQuery } from "./table-display";
 
 const useLoadedMapId = () =>
   usePersistedState<string | null>("loadedMapId", {
@@ -96,24 +104,50 @@ const DmArea_MapQuery = graphql`
   }
 `;
 
-const Content = ({
-  socket,
-  password: dmPassword,
-}: {
+const Content = (props: {
   socket: Socket;
   password: string;
 }): React.ReactElement => {
   const [loadedMapId, setLoadedMapId] = useLoadedMapId();
-
   // The current map stays visible while the next one loads.
-  const queriedMapId = React.useDeferredValue(loadedMapId);
-  const data = useLazyLoadQuery<dmArea_MapQuery>(
+  const [queryReference] = useLiveQueryReference<dmArea_MapQuery>(
     DmArea_MapQuery,
-    {
-      loadedMapId: queriedMapId ?? "",
-      noMap: queriedMapId === null,
-    },
-    { fetchPolicy: "store-and-network" },
+    { loadedMapId: loadedMapId ?? "", noMap: loadedMapId === null },
+  );
+  const [displaysQueryReference] =
+    useLiveQueryReference<tableDisplay_DisplaysQuery>(DisplaysQuery, {});
+
+  return queryReference && displaysQueryReference ? (
+    <MapContent
+      {...props}
+      queryReference={queryReference}
+      displaysQueryReference={displaysQueryReference}
+      loadedMapId={loadedMapId}
+      setLoadedMapId={setLoadedMapId}
+    />
+  ) : (
+    <SplashScreen text="Loading..." />
+  );
+};
+
+const MapContent = ({
+  socket,
+  password: dmPassword,
+  queryReference,
+  displaysQueryReference,
+  loadedMapId,
+  setLoadedMapId,
+}: {
+  socket: Socket;
+  password: string;
+  queryReference: PreloadedQuery<dmArea_MapQuery>;
+  displaysQueryReference: PreloadedQuery<tableDisplay_DisplaysQuery>;
+  loadedMapId: string | null;
+  setLoadedMapId: (loadedMapId: string | null) => void;
+}): React.ReactElement => {
+  const data = usePreloadedQuery<dmArea_MapQuery>(
+    DmArea_MapQuery,
+    queryReference,
   );
 
   const activeMapId = data.activeMap?.id;
@@ -427,6 +461,7 @@ const Content = ({
               controlRef={controlRef}
               password={dmPassword}
               map={data.map}
+              displaysQueryReference={displaysQueryReference}
               liveMapId={data.activeMap?.id ?? null}
               sendLiveMap={sendLiveMap}
               saveFogProgress={saveFogProgress}

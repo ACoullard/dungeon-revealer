@@ -1,7 +1,9 @@
 import * as React from "react";
 import {
+  loadQuery,
   useMutation,
   useQueryLoader,
+  useRelayEnvironment,
   type PreloadedQuery,
   type PreloadFetchPolicy,
   type UseMutationConfig,
@@ -44,6 +46,80 @@ export const useQueryReference = <TQuery extends OperationType>(
   }, [variablesKey, fetchKey, fetchPolicy, loadQuery, disposeQuery]);
 
   return [queryReference ?? null, isPending];
+};
+
+/**
+ * `useQueryReference` for `@live` queries. Relay only cancels the requests of
+ * queries it compiles as live (`metadata.live`), which our `@live` directive
+ * doesn't produce, so its hooks would release a live query's data while its
+ * request keeps running. A later load with the same variables then joins that
+ * request instead of fetching, and waits for an update to replace whatever
+ * data the garbage collector removed meanwhile.
+ *
+ * Each load is disposed, cancelling its request, once a newer one is rendered
+ * or the component unmounts.
+ */
+export const useLiveQueryReference = <TQuery extends OperationType>(
+  query: GraphQLTaggedNode,
+  variables: VariablesOf<TQuery> | null,
+  options: {
+    fetchPolicy?: "store-and-network" | "store-only";
+    fetchKey?: number;
+  } = {},
+): [queryReference: PreloadedQuery<TQuery> | null, isPending: boolean] => {
+  const environment = useRelayEnvironment();
+  const [queryReference, setQueryReference] =
+    React.useState<PreloadedQuery<TQuery> | null>(null);
+  const [isPending, startTransition] = React.useTransition();
+  const [supersededReferences] = React.useState(
+    () => new Set<PreloadedQuery<TQuery>>(),
+  );
+  const variablesKey = JSON.stringify(variables);
+  const fetchPolicy = options.fetchPolicy ?? "store-and-network";
+  const { fetchKey } = options;
+
+  React.useEffect(() => {
+    const variables = JSON.parse(variablesKey) as VariablesOf<TQuery> | null;
+    const reference =
+      variables === null
+        ? null
+        : loadQuery<TQuery>(environment, query, variables, { fetchPolicy });
+    startTransition(() => setQueryReference(reference));
+    return () => {
+      if (reference) {
+        supersededReferences.add(reference);
+      }
+    };
+  }, [
+    environment,
+    query,
+    variablesKey,
+    fetchPolicy,
+    fetchKey,
+    supersededReferences,
+  ]);
+
+  React.useEffect(() => {
+    for (const reference of supersededReferences) {
+      if (reference !== queryReference) {
+        reference.dispose();
+        supersededReferences.delete(reference);
+      }
+    }
+  }, [supersededReferences, queryReference]);
+
+  // Declared after the loading effect, whose cleanup marks the last load superseded first.
+  React.useEffect(
+    () => () => {
+      for (const reference of supersededReferences) {
+        reference.dispose();
+      }
+      supersededReferences.clear();
+    },
+    [supersededReferences],
+  );
+
+  return [queryReference, isPending];
 };
 
 /**

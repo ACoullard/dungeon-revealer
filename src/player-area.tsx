@@ -1,5 +1,10 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
+import {
+  graphql,
+  useMutation,
+  usePreloadedQuery,
+  type PreloadedQuery,
+} from "react-relay";
 import { BookOpen, Compass, ZoomIn, ZoomOut } from "lucide-react";
 import {
   TOOLBAR_THICKNESS,
@@ -9,6 +14,7 @@ import {
   ToolbarLongPressButton,
 } from "./toolbar";
 import { SplashScreen } from "./splash-screen";
+import { useLiveQueryReference } from "./relay-utilities";
 import type { ApiFetch } from "./dm-area/fetch-context";
 import { PcAuthenticationGate } from "./pc-authentication-gate";
 import { AuthenticatedAppShell } from "./authenticated-app-shell";
@@ -46,28 +52,21 @@ const MapPingMutation = graphql`
   }
 `;
 
-const PlayerMap = ({
-  fetch,
-  socket,
-  isMapOnly,
-}: {
+type PlayerMapProps = {
   fetch: ApiFetch;
   socket: ReturnType<typeof useSocket>;
   isMapOnly: boolean;
-}) => {
+};
+
+const PlayerMap = (props: PlayerMapProps) => {
   // Refetched when the tab becomes visible, as the connection may have been dropped meanwhile.
   const [fetchKey, setFetchKey] = React.useState(0);
-  const { activeMap } = useLazyLoadQuery<playerArea_PlayerMap_ActiveMapQuery>(
-    PlayerMap_ActiveMapQuery,
-    {},
-    { fetchPolicy: "store-and-network", fetchKey },
-  );
-  const [mapPing] = useMutation<playerArea_MapPingMutation>(MapPingMutation);
-
-  const mapId = activeMap?.id ?? null;
-  const showSplashScreen = mapId === null;
-
-  const controlRef = React.useRef<MapControlInterface | null>(null);
+  const [queryReference] =
+    useLiveQueryReference<playerArea_PlayerMap_ActiveMapQuery>(
+      PlayerMap_ActiveMapQuery,
+      {},
+      { fetchKey },
+    );
 
   React.useEffect(() => {
     const listener = () => {
@@ -81,6 +80,32 @@ const PlayerMap = ({
     return () =>
       window.document.removeEventListener("visibilitychange", listener, false);
   }, []);
+
+  return queryReference ? (
+    <PlayerMapContent {...props} queryReference={queryReference} />
+  ) : (
+    <SplashScreen text="Loading..." />
+  );
+};
+
+const PlayerMapContent = ({
+  fetch,
+  socket,
+  isMapOnly,
+  queryReference,
+}: PlayerMapProps & {
+  queryReference: PreloadedQuery<playerArea_PlayerMap_ActiveMapQuery>;
+}) => {
+  const { activeMap } = usePreloadedQuery<playerArea_PlayerMap_ActiveMapQuery>(
+    PlayerMap_ActiveMapQuery,
+    queryReference,
+  );
+  const [mapPing] = useMutation<playerArea_MapPingMutation>(MapPingMutation);
+
+  const mapId = activeMap?.id ?? null;
+  const showSplashScreen = mapId === null;
+
+  const controlRef = React.useRef<MapControlInterface | null>(null);
 
   const updateToken = React.useCallback(
     ({ id, ...updates }: { id: string } & TokenChanges) => {

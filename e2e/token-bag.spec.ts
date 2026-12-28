@@ -263,3 +263,39 @@ test("the DM adds a compendium monster to the Token Bag as a template", async ({
       }),
     ]);
 });
+
+test("the Token Bag shows every item again after its filter changed many times", async ({
+  page,
+}) => {
+  const [alpha, bravo, charlie] = ["Alpha", "Bravo", "Charlie"].map((name) =>
+    uniqueTitle(`Bag ${name}`),
+  );
+  await openDm(page);
+  await page.getByRole("button", { name: "Token Bag" }).first().click();
+  const bag = page.getByRole("dialog", { name: "Token Bag" });
+  for (const name of [alpha, bravo, charlie]) {
+    await bag.getByRole("button", { name: "New" }).click();
+    await page.getByRole("menuitem", { name: "Template" }).click();
+    await saveNewTemplate(page, name);
+  }
+  const item = (name: string) =>
+    bag.getByRole("button", { name: new RegExp(`^${name}`) });
+  const filter = bag.getByLabel("Filter Token Bag");
+
+  // Enough distinct filters for Relay to garbage collect the unfiltered list's items.
+  for (let cut = 0; cut < 7; cut++) {
+    for (const [shown, hidden] of [
+      [alpha, bravo],
+      [bravo, alpha],
+    ]) {
+      await filter.fill(shown.slice(0, shown.length - cut));
+      await expect(item(shown)).toBeVisible();
+      await expect(item(hidden)).toBeHidden();
+    }
+  }
+
+  await filter.fill("");
+  for (const name of [alpha, bravo, charlie]) {
+    await expect(item(name)).toBeVisible();
+  }
+});

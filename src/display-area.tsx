@@ -2,8 +2,9 @@ import * as React from "react";
 import {
   graphql,
   RelayEnvironmentProvider,
-  useLazyLoadQuery,
   useMutation,
+  usePreloadedQuery,
+  type PreloadedQuery,
 } from "react-relay";
 import { Socket as IOSocket } from "socket.io-client";
 import { useSocketAuthentication } from "./authenticated-app-shell";
@@ -14,6 +15,7 @@ import { useWindowDimensions } from "./hooks/use-window-dimensions";
 import { PixiMapView } from "./map-engine/pixi-map-view";
 import { PcAuthenticationGate } from "./pc-authentication-gate";
 import { createEnvironment } from "./relay-environment";
+import { useLiveQueryReference } from "./relay-utilities";
 import { useSocket } from "./socket";
 import { SplashScreen } from "./splash-screen";
 import type { displayArea_ActiveMapQuery } from "./__generated__/displayArea_ActiveMapQuery.graphql";
@@ -55,10 +57,10 @@ const DisplayMap = (): React.ReactElement => {
   useDisplayConnection();
   // Refetched when the tab becomes visible, as the connection may have been dropped meanwhile.
   const [fetchKey, setFetchKey] = React.useState(0);
-  const { activeMap } = useLazyLoadQuery<displayArea_ActiveMapQuery>(
+  const [queryReference] = useLiveQueryReference<displayArea_ActiveMapQuery>(
     ActiveMapQuery,
     {},
-    { fetchPolicy: "store-and-network", fetchKey },
+    { fetchKey },
   );
 
   React.useEffect(() => {
@@ -70,6 +72,21 @@ const DisplayMap = (): React.ReactElement => {
     document.addEventListener("visibilitychange", listener, false);
     return () => document.removeEventListener("visibilitychange", listener);
   }, []);
+
+  return queryReference ? (
+    <DisplayMapContent queryReference={queryReference} />
+  ) : (
+    <SplashScreen text="Loading..." />
+  );
+};
+
+const DisplayMapContent = (props: {
+  queryReference: PreloadedQuery<displayArea_ActiveMapQuery>;
+}): React.ReactElement => {
+  const { activeMap } = usePreloadedQuery<displayArea_ActiveMapQuery>(
+    ActiveMapQuery,
+    props.queryReference,
+  );
 
   if (!activeMap) {
     return <SplashScreen text="Ready." />;

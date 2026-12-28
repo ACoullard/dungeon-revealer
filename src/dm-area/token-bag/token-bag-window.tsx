@@ -1,5 +1,5 @@
 import * as React from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql, usePreloadedQuery, type PreloadedQuery } from "react-relay";
 import { Backpack, Crosshair, MapPin, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { IconButton } from "@/components/icon-button";
 import { cn } from "@/lib/utils";
 import { DraggableWindow } from "../../draggable-window";
 import { ErrorBoundary } from "../../error-boundary";
+import { useLiveQueryReference } from "../../relay-utilities";
 import { useRequiredContext } from "../../hooks/use-required-context";
 import { TokenStampContext } from "../../map-tools/token-stamp";
 import { useTokenSelectionActions } from "../../shared-token-state";
@@ -77,7 +78,10 @@ export const TokenBagWindow = (props: {
   const { setIsOpen, setEditor } = useRequiredContext(TokenBagContext);
   const { setStamp } = useRequiredContext(TokenStampContext);
   const [filter, setFilter] = React.useState("");
-  const titleFilter = React.useDeferredValue(filter);
+  const [queryReference] = useLiveQueryReference<tokenBagWindowItemsQuery>(
+    TokenBagItemsQuery,
+    { titleFilter: filter || null },
+  );
 
   return (
     <DraggableWindow
@@ -135,11 +139,13 @@ export const TokenBagWindow = (props: {
               }
             >
               <React.Suspense fallback={null}>
-                <TokenBagItemList
-                  titleFilter={titleFilter}
-                  mapId={props.mapId}
-                  controlRef={props.controlRef}
-                />
+                {queryReference ? (
+                  <TokenBagItemList
+                    queryReference={queryReference}
+                    mapId={props.mapId}
+                    controlRef={props.controlRef}
+                  />
+                ) : null}
               </React.Suspense>
             </ErrorBoundary>
           </div>
@@ -150,14 +156,13 @@ export const TokenBagWindow = (props: {
 };
 
 const TokenBagItemList = (props: {
-  titleFilter: string;
+  queryReference: PreloadedQuery<tokenBagWindowItemsQuery>;
   mapId: string;
   controlRef: React.RefObject<MapControlInterface | null>;
 }) => {
-  const data = useLazyLoadQuery<tokenBagWindowItemsQuery>(
+  const data = usePreloadedQuery<tokenBagWindowItemsQuery>(
     TokenBagItemsQuery,
-    { titleFilter: props.titleFilter || null },
-    { fetchPolicy: "store-and-network" },
+    props.queryReference,
   );
   const templates = data.tokenBagItems.filter(
     (item) => item.kind === "TEMPLATE",

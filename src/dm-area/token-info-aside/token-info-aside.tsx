@@ -2,10 +2,12 @@ import * as React from "react";
 import {
   graphql,
   useFragment,
-  useLazyLoadQuery,
   useMutation,
+  usePreloadedQuery,
+  type PreloadedQuery,
 } from "react-relay";
 import { ErrorBoundary } from "../../error-boundary";
+import { useLiveQueryReference } from "../../relay-utilities";
 import {
   BookOpen,
   ChevronLeft,
@@ -205,7 +207,7 @@ const NoteAccessSettings = (props: {
   );
 };
 
-const WindowRenderer = (props: {
+type WindowRendererProps = {
   windowId: string;
   noteId: string | null;
   close: () => void;
@@ -214,16 +216,39 @@ const WindowRenderer = (props: {
   navigateBack: null | (() => void);
   replaceCurrent: (noteId: string | null) => void;
   initialShowLibrary: boolean;
-}) => {
+};
+
+const WindowRenderer = (props: WindowRendererProps) => {
   // The current note stays visible while the next one loads.
-  const noteId = React.useDeferredValue(props.noteId);
-  const isSkipped = noteId === null;
-  const isLoading = noteId !== props.noteId;
-  const { note: node } = useLazyLoadQuery<tokenInfoAside_nodeQuery>(
+  const [queryReference, isLoading] =
+    useLiveQueryReference<tokenInfoAside_nodeQuery>(
+      TokenInfoAside_nodeQuery,
+      { documentId: props.noteId ?? "" },
+      // Without a note, the query only reads the store, which is like skipping it.
+      {
+        fetchPolicy: props.noteId === null ? "store-only" : "store-and-network",
+      },
+    );
+  return queryReference ? (
+    <NoteWindow
+      {...props}
+      queryReference={queryReference}
+      isLoading={isLoading}
+    />
+  ) : null;
+};
+
+const NoteWindow = (
+  props: WindowRendererProps & {
+    queryReference: PreloadedQuery<tokenInfoAside_nodeQuery>;
+    isLoading: boolean;
+  },
+) => {
+  const { isLoading } = props;
+  const isSkipped = props.queryReference.variables.documentId === "";
+  const { note: node } = usePreloadedQuery<tokenInfoAside_nodeQuery>(
     TokenInfoAside_nodeQuery,
-    { documentId: noteId ?? "" },
-    // Without a note, the query only reads the store, which is like skipping it.
-    { fetchPolicy: isSkipped ? "store-only" : "store-and-network" },
+    props.queryReference,
   );
 
   const [showLibrary, setShowLibrary] = React.useState(
