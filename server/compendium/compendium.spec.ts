@@ -4,9 +4,11 @@ import * as path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { graphql } from "graphql";
 import type { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
 import { initialize } from "../database";
 import { schema } from "../graphql";
 import type { ViewerRole } from "../auth";
+import * as compendiumDb from "./compendium-db";
 import { buildDataset } from "./compendium-import";
 import * as lib from "./compendium-lib";
 import type { Edition } from "./creature";
@@ -456,6 +458,48 @@ describe("compendiumMonsters", () => {
     expect(JSON.parse(compendiumMonster.legendaryGroup).name).toBe(
       "Brute Lair",
     );
+  });
+
+  it("stores stat blocks apart from the monster rows that searches scan", () => {
+    const monsterCount = 500;
+    const data = JSON.stringify({ entries: ["x".repeat(3000)] });
+    compendiumDb.replaceDataset(
+      { db },
+      {
+        edition: "2014",
+        importedAt: 0,
+        dataset: {
+          entities: [],
+          warnings: [],
+          monsters: Array.from({ length: monsterCount }, (_, index) => ({
+            id: `monster ${index}|hb`,
+            name: `Monster ${index}`,
+            source: "HB",
+            edition: "2014",
+            isReprinted: false,
+            cr: "1",
+            crValue: 1,
+            type: "beast",
+            size: "M",
+            tokenUrl: null,
+            imageUrl: null,
+            data,
+            fluff: null,
+            legendaryGroup: null,
+          })),
+        },
+      },
+    );
+    const { bytes } = z
+      .object({ bytes: z.number() })
+      .parse(
+        db
+          .prepare(
+            `SELECT sum("pgsize") AS "bytes" FROM "dbstat" WHERE "name" = 'compendium_monsters'`,
+          )
+          .get(),
+      );
+    expect(bytes).toBeLessThan((monsterCount * data.length) / 20);
   });
 });
 

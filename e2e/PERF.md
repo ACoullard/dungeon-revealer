@@ -113,3 +113,29 @@ loaded with the DM and player chunks instead.
 | 12000² | 994 ms      | 88 ms        | 174 ms       | 0 ms             |
 
 Production JavaScript: 2.40 MB (CSS 66 KB).
+
+## Monster search while typing (2026-12-27)
+
+Machine: Windows 11, 14 GB RAM. "Monster search while typing" imports a generated bestiary
+of 4500 monsters per edition (stat blocks of 1–3 KB) for both editions, types "ancient red
+dragon" into the Compendium search with the given pause between keys, and measures from the
+last key until every search sent has been answered and the results show. Each key sends a
+search; the server answers them one at a time.
+
+Before, the stat block JSON was stored inline in `compendium_monsters`, so the columns every
+search scans (three scans per key: the results and the type and source filter options) were
+spread over the whole data. SQLite's default 2 MB page cache cannot hold it, so each search
+re-read it from the file and blocked the server, and searches sent while typing queued up.
+The stat blocks now live in `compendium_monster_details`.
+
+| Pause between keys | Before  | After |
+| ------------------ | ------- | ----- |
+| 0 ms               | 1011 ms | 53 ms |
+| 60 ms              | 341 ms  | 55 ms |
+| 150 ms             | 162 ms  | 66 ms |
+
+On a copy of a real database (5etools data for both editions, 8501 monsters) one search took
+about 125 ms before and 16 ms after. In the Docker image with the data directory bind-mounted
+from Windows, where every file read crosses into the VM, one key's searches took about 1.9 s
+before (10,400 read calls, 43 MB read) and 10 ms after; typing "adult red dragon" showed its
+results 21–27 s after the last key before and about 45 ms after.

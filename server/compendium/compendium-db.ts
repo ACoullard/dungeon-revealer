@@ -103,7 +103,11 @@ const transaction = <T>(db: DatabaseSync, run: () => T): T => {
 };
 
 const deleteDatasetRows = (db: DatabaseSync, name: string) => {
-  for (const table of ["compendium_entities", "compendium_monsters"]) {
+  for (const table of [
+    "compendium_entities",
+    "compendium_monsters",
+    "compendium_monster_details",
+  ]) {
     db.prepare(`DELETE FROM "${table}" WHERE "dataset" = ?`).run(name);
   }
 };
@@ -136,14 +140,18 @@ export const replaceDataset = (
     const insertMonster = db.prepare(/* SQL */ `
       INSERT INTO "compendium_monsters" (
         "dataset", "id", "name", "source", "edition", "is_reprinted", "cr",
-        "cr_value", "type", "size", "token_url", "image_url", "data", "fluff",
-        "legendary_group"
+        "cr_value", "type", "size", "token_url", "image_url"
       )
       VALUES (
         $dataset, $id, $name, $source, $edition, $isReprinted, $cr,
-        $crValue, $type, $size, $tokenUrl, $imageUrl, $data, $fluff,
-        $legendaryGroup
+        $crValue, $type, $size, $tokenUrl, $imageUrl
       )
+    `);
+    const insertMonsterDetails = db.prepare(/* SQL */ `
+      INSERT INTO "compendium_monster_details" (
+        "dataset", "id", "data", "fluff", "legendary_group"
+      )
+      VALUES ($dataset, $id, $data, $fluff, $legendaryGroup)
     `);
     for (const monster of params.dataset.monsters) {
       insertMonster.run({
@@ -159,6 +167,10 @@ export const replaceDataset = (
         $size: monster.size,
         $tokenUrl: monster.tokenUrl,
         $imageUrl: monster.imageUrl,
+      });
+      insertMonsterDetails.run({
+        $dataset: name,
+        $id: monster.id,
         $data: monster.data,
         $fluff: monster.fluff,
         $legendaryGroup: monster.legendaryGroup,
@@ -402,7 +414,7 @@ export const getMonsterDetails = (
       .prepare(
         /* SQL */ `
         SELECT "data", "fluff", "legendary_group" AS "legendaryGroup"
-        FROM "compendium_monsters"
+        FROM "compendium_monster_details"
         WHERE "dataset" = $dataset AND "id" = $id
       `,
       )
